@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32mm" height="32mm" viewBox="-16 -16 32 32" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<title>Соединение с корпусом</title>
+<desc>Учебный образец. Нормативная геометрия требует сверки.</desc>
+<g id="chassis" data-symbol="chassis" data-status="draft" data-pins-mm="{&quot;CH&quot;:[0,-10]}" transform="translate(0 0) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="CH" d="M0 -10 L0 0"/>
+<path d="M-5 0 H5 M-5 0 l-2 4 M0 0 l-2 4 M5 0 l-2 4"/>
+</g>
+</svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32mm" height="32mm" viewBox="-16 -16 32 32" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<title>Термопара</title>
+<desc>Учебный образец. Нормативная геометрия требует сверки.</desc>
+<g id="thermocouple" data-symbol="thermocouple" data-status="draft" data-pins-mm="{&quot;A&quot;:[-5,-12],&quot;B&quot;:[5,-12]}" transform="translate(0 0) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="A" d="M-5 -12 L-5 -4"/>
+<path data-port="B" d="M5 -12 L5 -4"/>
+<path d="M-5 -4 L0 6 L5 -4"/>
+</g>
+</svg>

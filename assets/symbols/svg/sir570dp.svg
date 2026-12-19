@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="42mm" height="34mm" viewBox="-21 -17 42 34" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<title>SiR570DP</title>
+<desc>Учебный образец. Нормативная геометрия требует сверки.</desc>
+<g id="sir570dp" data-symbol="sir570dp" data-status="draft" data-pins-mm="{&quot;D&quot;:[4,-14],&quot;G&quot;:[-16,5],&quot;S&quot;:[4,14]}" transform="translate(0 0) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="D" d="M4 -14 L4 -5"/>
+<path data-port="G" d="M-16 5 L-4 5"/>
+<path data-port="S" d="M4 14 L4 5"/>
+<path d="M-4 -1 V5 M-2 -5 H4 M-2 5 H4 M-2 -6 V-4 M-2 -1 V1 M-2 4 V6"/><path d="M4 0 V5"/><circle cx="4" cy="5" r="0.65" fill="black" stroke="none"/><path d="M4 0 L-2 0" stroke-width="0.35" stroke="black"/><path d="M0 0 L-2.4 -0.84 V0.84 Z" transform="translate(-2 0) rotate(180)" fill="black" stroke="none"/><circle cx="4" cy="-5" r="0.65" fill="black" stroke="none"/><path d="M4 -5 H11 V-2 M9 -2 H13 M9 2 L11 -2 L13 2 Z M11 -2 V5 H4"/><text x="-11" y="3.13514" font-family="osifont, Liberation Sans, sans-serif" font-size="3.38848" font-weight="normal" font-style="italic" fill="#111111" stroke="none" text-anchor="middle">4</text><text x="6.5" y="-8.86486" font-family="osifont, Liberation Sans, sans-serif" font-size="3.38848" font-weight="normal" font-style="italic" fill="#111111" stroke="none" text-anchor="start">5–8</text><text x="6.5" y="11.1351" font-family="osifont, Liberation Sans, sans-serif" font-size="3.38848" font-weight="normal" font-style="italic" fill="#111111" stroke="none" text-anchor="start">1–3</text>
+</g>
+</svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32mm" height="32mm" viewBox="-16 -16 32 32" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<title>Размыкающий контакт</title>
+<desc>Учебный образец. Нормативная геометрия требует сверки.</desc>
+<g id="nc" data-symbol="nc" data-status="draft" data-pins-mm="{&quot;COM&quot;:[-12,0],&quot;NC&quot;:[12,0]}" transform="translate(0 0) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="COM" d="M-12 0 L-4 0"/>
+<path data-port="NC" d="M12 0 L4 0"/>
+<path d="M-4 0 L6 -5 M4 0 V-6"/>
+</g>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32mm" height="32mm" viewBox="-16 -16 32 32" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<title>Штырь</title>
+<desc>Учебный образец. Нормативная геометрия требует сверки.</desc>
+<g id="pin" data-symbol="pin" data-status="draft" data-pins-mm="{&quot;P&quot;:[-12,0]}" transform="translate(0 0) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="P" d="M-12 0 L-4 0"/>
+<rect x="-4" y="-1.5" width="10" height="3"/>
+</g>
+</svg>

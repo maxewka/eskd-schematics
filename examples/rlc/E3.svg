@@ -1,0 +1,254 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420mm" height="297mm" viewBox="0 0 420 297" fill="none" stroke="black" stroke-width=".35" stroke-linecap="round" stroke-linejoin="round">
+<g id="frame">
+<rect x="20" y="5" width="395" height="287" stroke-width="0.7"/>
+<rect x="20" y="5" width="70" height="14" stroke-width="0.7"/>
+<text x="55" y="13.715" transform="rotate(180 55 12)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">ПРИМЕР Э3</text>
+<rect x="8" y="267" width="12" height="25" stroke-width="0.5"/>
+<text x="10.5" y="280.725" transform="rotate(-90 10.5 279.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">Инв. № подл.</text>
+<rect x="8" y="232" width="12" height="35" stroke-width="0.5"/>
+<text x="10.5" y="250.725" transform="rotate(-90 10.5 249.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">Подп. и дата</text>
+<rect x="8" y="207" width="12" height="25" stroke-width="0.5"/>
+<text x="10.5" y="220.725" transform="rotate(-90 10.5 219.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">Взам. инв. №</text>
+<rect x="8" y="182" width="12" height="25" stroke-width="0.5"/>
+<text x="10.5" y="195.725" transform="rotate(-90 10.5 194.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">Инв. № дубл.</text>
+<rect x="8" y="147" width="12" height="35" stroke-width="0.5"/>
+<text x="10.5" y="165.725" transform="rotate(-90 10.5 164.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">Подп. и дата</text>
+<path d="M13 292 L13 147" stroke-width="0.35"/>
+<text x="403" y="295.625" transform="rotate(0 403 294.4)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">Формат A3</text>
+<text x="108" y="295.625" transform="rotate(0 108 294.4)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">Копировал</text>
+<rect x="230" y="237" width="185" height="55" stroke-width="0.7"/>
+<path d="M405 237 L405 252" stroke-width="0.6"/>
+<path d="M405 242 L415 242" stroke-width="0.35"/>
+<text x="410" y="240.725" transform="rotate(0 410 239.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">Вер.</text>
+<text x="410" y="248.225" transform="rotate(0 410 247)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">1</text>
+<path d="M237 237 L237 262" stroke-width="0.5"/>
+<path d="M247 237 L247 292" stroke-width="0.5"/>
+<path d="M270 237 L270 292" stroke-width="0.5"/>
+<path d="M285 237 L285 292" stroke-width="0.5"/>
+<path d="M295 237 L295 292" stroke-width="0.5"/>
+<path d="M230 242 L295 242" stroke-width="0.25"/>
+<path d="M230 247 L295 247" stroke-width="0.25"/>
+<path d="M230 252 L295 252" stroke-width="0.25"/>
+<path d="M230 257 L295 257" stroke-width="0.6"/>
+<path d="M230 262 L295 262" stroke-width="0.25"/>
+<text x="233.5" y="260.725" transform="rotate(0 233.5 259.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">Изм.</text>
+<text x="242" y="260.725" transform="rotate(0 242 259.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">Лист</text>
+<text x="258.5" y="260.725" transform="rotate(0 258.5 259.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">№ докум.</text>
+<text x="277.5" y="260.725" transform="rotate(0 277.5 259.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">Подп.</text>
+<text x="290" y="260.725" transform="rotate(0 290 259.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">Дата</text>
+<path d="M230 262 L295 262" stroke-width="0.6"/>
+<text x="238.5" y="265.725" transform="rotate(0 238.5 264.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">Разраб.</text>
+<path d="M230 267 L295 267" stroke-width="0.25"/>
+<text x="238.5" y="270.725" transform="rotate(0 238.5 269.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">Пров.</text>
+<path d="M230 272 L295 272" stroke-width="0.25"/>
+<text x="238.5" y="275.725" transform="rotate(0 238.5 274.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">Т. контр.</text>
+<path d="M230 277 L295 277" stroke-width="0.25"/>
+<text x="238.5" y="280.725" transform="rotate(0 238.5 279.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848"></text>
+<path d="M230 282 L295 282" stroke-width="0.25"/>
+<text x="238.5" y="285.725" transform="rotate(0 238.5 284.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">Н. контр.</text>
+<path d="M230 287 L295 287" stroke-width="0.25"/>
+<text x="238.5" y="290.725" transform="rotate(0 238.5 289.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">Утв.</text>
+<path d="M295 252 L415 252" stroke-width="0.7"/>
+<path d="M365 252 L365 292" stroke-width="0.7"/>
+<path d="M295 277 L415 277" stroke-width="0.6"/>
+<path d="M380 252 L380 272" stroke-width="0.6"/>
+<path d="M397 252 L397 272" stroke-width="0.6"/>
+<path d="M370 257 L370 272" stroke-width="0.25"/>
+<path d="M375 257 L375 272" stroke-width="0.25"/>
+<path d="M365 257 L415 257" stroke-width="0.5"/>
+<path d="M365 272 L415 272" stroke-width="0.5"/>
+<path d="M385 272 L385 277" stroke-width="0.5"/>
+<text x="372.5" y="255.725" transform="rotate(0 372.5 254.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">Лит.</text>
+<text x="388.5" y="255.725" transform="rotate(0 388.5 254.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">Масса</text>
+<text x="406" y="255.725" transform="rotate(0 406 254.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">Масштаб</text>
+<text x="375" y="275.725" transform="rotate(0 375 274.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">Лист </text>
+<text x="400" y="275.725" transform="rotate(0 400 274.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">Листов 1</text>
+<text x="330" y="260.715" transform="rotate(0 330 259)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">Плата RLC</text>
+<text x="330" y="266.715" transform="rotate(0 330 265)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">Схема электрическая</text>
+<text x="330" y="272.715" transform="rotate(0 330 271)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">принципиальная</text>
+<text x="350" y="246.95" transform="rotate(0 350 244.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="6.77697">ПРИМЕР Э3</text>
+</g>
+<text x="390" y="286.215" transform="rotate(0 390 284.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">Учебный пример</text>
+<text x="144" y="19.45" transform="rotate(0 144 17)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="6.77697">Выходной фильтр</text>
+<text x="284" y="19.45" transform="rotate(0 284 17)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="6.77697">Батарея конденсаторов</text>
+<g data-eskd="part" data-ref="J1" data-position="XT1" data-pins="{&quot;1&quot;:[66,45],&quot;2&quot;:[66,53]}" data-connector="compact" data-side="right"><rect x="41" y="33.0" width="25" height="24" stroke-width="0.5"/><path d="M56 33.0 L56 57.0" stroke-width="0.35"/><path d="M41 41.0 L66 41.0" stroke-width="0.5"/><path d="M41 49.0 L66 49.0" stroke-width="0.35"/><text x="61.0" y="38.225" transform="rotate(0 61.0 37)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">Конт.</text><text x="48.5" y="38.225" transform="rotate(0 48.5 37)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">Цепь</text><text x="61.0" y="46.225" transform="rotate(0 61.0 45)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">1</text><text x="48.5" y="46.225" transform="rotate(0 48.5 45)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">PH_A</text><text x="61.0" y="54.225" transform="rotate(0 61.0 53)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">2</text><text x="48.5" y="54.225" transform="rotate(0 48.5 53)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">PH_B</text><text x="41" y="29.715" transform="rotate(0 41 28.0)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">XT1   Вход</text></g>
+<g data-eskd="part" data-ref="J3" data-position="XT2" data-pins="{&quot;1&quot;:[368,45],&quot;2&quot;:[368,53]}" data-connector="compact" data-side="left"><rect x="368" y="33.0" width="25" height="24" stroke-width="0.5"/><path d="M378 33.0 L378 57.0" stroke-width="0.35"/><path d="M368 41.0 L393 41.0" stroke-width="0.5"/><path d="M368 49.0 L393 49.0" stroke-width="0.35"/><text x="373.0" y="38.225" transform="rotate(0 373.0 37)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">Конт.</text><text x="385.5" y="38.225" transform="rotate(0 385.5 37)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">Цепь</text><text x="373.0" y="46.225" transform="rotate(0 373.0 45)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">1</text><text x="385.5" y="46.225" transform="rotate(0 385.5 45)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">OUT_A</text><text x="373.0" y="54.225" transform="rotate(0 373.0 53)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">2</text><text x="385.5" y="54.225" transform="rotate(0 385.5 53)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">PH_B</text><text x="368" y="29.715" transform="rotate(0 368 28.0)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">XT2   Выход</text></g>
+<line data-eskd="wire" x1="66" y1="45" x2="92" y2="45"/>
+<circle data-eskd="junction" cx="80" cy="45" r=".92" fill="black" stroke="none"/>
+<g data-eskd="part" data-ref="L4" data-position="L4" data-pins="{&quot;1&quot;:[92,45],&quot;2&quot;:[108,45]}" data-value="10 мкГн"><path d="M92 45 a2 2 0 0 1 4 0 a2 2 0 0 1 4 0 a2 2 0 0 1 4 0 a2 2 0 0 1 4 0"/><path d="M92 41.4 L108 41.4" stroke-width="0.65"/><text x="100" y="32.715" transform="rotate(0 100 31)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">L4</text><text x="100" y="38.715" transform="rotate(0 100 37)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="normal" font-size="4.74388">10 мкГн</text></g>
+<line data-eskd="wire" x1="108" y1="45" x2="122" y2="45"/>
+<g data-eskd="part" data-ref="L5" data-position="L5" data-pins="{&quot;1&quot;:[122,45],&quot;2&quot;:[138,45]}" data-value="10 мкГн"><path d="M122 45 a2 2 0 0 1 4 0 a2 2 0 0 1 4 0 a2 2 0 0 1 4 0 a2 2 0 0 1 4 0"/><path d="M122 41.4 L138 41.4" stroke-width="0.65"/><text x="130" y="32.715" transform="rotate(0 130 31)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">L5</text><text x="130" y="38.715" transform="rotate(0 130 37)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="normal" font-size="4.74388">10 мкГн</text></g>
+<line data-eskd="wire" x1="138" y1="45" x2="152" y2="45"/>
+<g data-eskd="part" data-ref="L6" data-position="L6" data-pins="{&quot;1&quot;:[152,45],&quot;2&quot;:[168,45]}" data-value="1 мкГн"><path d="M152 45 a2 2 0 0 1 4 0 a2 2 0 0 1 4 0 a2 2 0 0 1 4 0 a2 2 0 0 1 4 0"/><path d="M152 41.4 L168 41.4" stroke-width="0.65"/><text x="160" y="32.715" transform="rotate(0 160 31)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">L6</text><text x="160" y="38.715" transform="rotate(0 160 37)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="normal" font-size="4.74388">1 мкГн</text></g>
+<line data-eskd="wire" x1="168" y1="45" x2="182" y2="45"/>
+<g data-eskd="part" data-ref="L7" data-position="L7" data-pins="{&quot;1&quot;:[182,45],&quot;2&quot;:[198,45]}" data-value="1 мкГн"><path d="M182 45 a2 2 0 0 1 4 0 a2 2 0 0 1 4 0 a2 2 0 0 1 4 0 a2 2 0 0 1 4 0"/><path d="M182 41.4 L198 41.4" stroke-width="0.65"/><text x="190" y="32.715" transform="rotate(0 190 31)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">L7</text><text x="190" y="38.715" transform="rotate(0 190 37)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="normal" font-size="4.74388">1 мкГн</text></g>
+<line data-eskd="wire" x1="198" y1="45" x2="368" y2="45"/>
+<line data-eskd="wire" x1="80" y1="45" x2="80" y2="92"/>
+<line data-eskd="wire" x1="210" y1="45" x2="210" y2="113"/>
+<line data-eskd="wire" x1="210" y1="113" x2="34" y2="113"/>
+<line data-eskd="wire" x1="34" y1="113" x2="34" y2="139"/>
+<line data-eskd="wire" x1="34" y1="139" x2="57" y2="139"/>
+<circle data-eskd="junction" cx="210" cy="45" r=".92" fill="black" stroke="none"/>
+<g data-eskd="part" data-ref="C8" data-position="C8" data-pins="{&quot;1&quot;:[144.25,62],&quot;2&quot;:[145.75,62]}" data-value="10 нФ"><path d="M144.25 58 L144.25 66" stroke-width="0.35"/><path d="M145.75 58 L145.75 66" stroke-width="0.35"/><text x="137" y="56.715" transform="rotate(0 137 55)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">C8</text><text x="153" y="56.715" transform="rotate(0 153 55)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="normal" font-size="4.74388">10 нФ</text></g>
+<line data-eskd="wire" x1="80" y1="62" x2="144.25" y2="62"/>
+<line data-eskd="wire" x1="145.75" y1="62" x2="210" y2="62"/>
+<circle data-eskd="junction" cx="210" cy="62" r=".92" fill="black" stroke="none"/>
+<circle data-eskd="junction" cx="80" cy="62" r=".92" fill="black" stroke="none"/>
+<g data-eskd="part" data-ref="C9" data-position="C9" data-pins="{&quot;1&quot;:[144.25,77],&quot;2&quot;:[145.75,77]}" data-value="1,8 нФ"><path d="M144.25 73 L144.25 81" stroke-width="0.35"/><path d="M145.75 73 L145.75 81" stroke-width="0.35"/><text x="137" y="71.715" transform="rotate(0 137 70)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">C9</text><text x="153" y="71.715" transform="rotate(0 153 70)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="normal" font-size="4.74388">1,8 нФ</text></g>
+<line data-eskd="wire" x1="80" y1="77" x2="144.25" y2="77"/>
+<line data-eskd="wire" x1="145.75" y1="77" x2="210" y2="77"/>
+<circle data-eskd="junction" cx="210" cy="77" r=".92" fill="black" stroke="none"/>
+<circle data-eskd="junction" cx="80" cy="77" r=".92" fill="black" stroke="none"/>
+<g data-eskd="part" data-ref="C10" data-position="C10" data-pins="{&quot;1&quot;:[144.25,92],&quot;2&quot;:[145.75,92]}" data-value="1 нФ"><path d="M144.25 88 L144.25 96" stroke-width="0.35"/><path d="M145.75 88 L145.75 96" stroke-width="0.35"/><text x="137" y="86.715" transform="rotate(0 137 85)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">C10</text><text x="153" y="86.715" transform="rotate(0 153 85)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="normal" font-size="4.74388">1 нФ</text></g>
+<line data-eskd="wire" x1="80" y1="92" x2="144.25" y2="92"/>
+<line data-eskd="wire" x1="145.75" y1="92" x2="210" y2="92"/>
+<circle data-eskd="junction" cx="210" cy="92" r=".92" fill="black" stroke="none"/>
+<line data-eskd="wire" x1="66" y1="53" x2="71" y2="53"/>
+<line data-eskd="wire" x1="71" y1="53" x2="71" y2="102"/>
+<line data-eskd="wire" x1="71" y1="102" x2="397" y2="102"/>
+<line data-eskd="wire" x1="397" y1="102" x2="397" y2="209"/>
+<line data-eskd="wire" x1="397" y1="209" x2="258" y2="209"/>
+<line data-eskd="wire" x1="368" y1="53" x2="361" y2="53"/>
+<line data-eskd="wire" x1="361" y1="53" x2="361" y2="102"/>
+<circle data-eskd="junction" cx="361" cy="102" r=".92" fill="black" stroke="none"/>
+<g data-eskd="part" data-ref="C11" data-position="C11" data-pins="{&quot;1&quot;:[225,74.25],&quot;2&quot;:[225,75.75]}" data-value="100 нФ"><path d="M221 74.25 L229 74.25" stroke-width="0.35"/><path d="M221 75.75 L229 75.75" stroke-width="0.35"/><text x="230" y="71.715" transform="rotate(0 230 70)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">C11</text><text x="229" y="81.225" transform="rotate(0 229 80)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="normal" font-size="3.38848">100 нФ</text></g>
+<line data-eskd="wire" x1="225" y1="45" x2="225" y2="74.25"/>
+<line data-eskd="wire" x1="225" y1="75.75" x2="225" y2="102"/>
+<circle data-eskd="junction" cx="225" cy="45" r=".92" fill="black" stroke="none"/>
+<circle data-eskd="junction" cx="225" cy="102" r=".92" fill="black" stroke="none"/>
+<g data-eskd="part" data-ref="C12" data-position="C12" data-pins="{&quot;1&quot;:[245,74.25],&quot;2&quot;:[245,75.75]}" data-value="100 нФ"><path d="M241 74.25 L249 74.25" stroke-width="0.35"/><path d="M241 75.75 L249 75.75" stroke-width="0.35"/><text x="250" y="71.715" transform="rotate(0 250 70)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">C12</text><text x="249" y="81.225" transform="rotate(0 249 80)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="normal" font-size="3.38848">100 нФ</text></g>
+<line data-eskd="wire" x1="245" y1="45" x2="245" y2="74.25"/>
+<line data-eskd="wire" x1="245" y1="75.75" x2="245" y2="102"/>
+<circle data-eskd="junction" cx="245" cy="45" r=".92" fill="black" stroke="none"/>
+<circle data-eskd="junction" cx="245" cy="102" r=".92" fill="black" stroke="none"/>
+<g data-eskd="part" data-ref="C13" data-position="C13" data-pins="{&quot;1&quot;:[265,74.25],&quot;2&quot;:[265,75.75]}" data-value="100 нФ"><path d="M261 74.25 L269 74.25" stroke-width="0.35"/><path d="M261 75.75 L269 75.75" stroke-width="0.35"/><text x="270" y="71.715" transform="rotate(0 270 70)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">C13</text><text x="269" y="81.225" transform="rotate(0 269 80)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="normal" font-size="3.38848">100 нФ</text></g>
+<line data-eskd="wire" x1="265" y1="45" x2="265" y2="74.25"/>
+<line data-eskd="wire" x1="265" y1="75.75" x2="265" y2="102"/>
+<circle data-eskd="junction" cx="265" cy="45" r=".92" fill="black" stroke="none"/>
+<circle data-eskd="junction" cx="265" cy="102" r=".92" fill="black" stroke="none"/>
+<g data-eskd="part" data-ref="C14" data-position="C14" data-pins="{&quot;1&quot;:[285,74.25],&quot;2&quot;:[285,75.75]}" data-value="47 нФ"><path d="M281 74.25 L289 74.25" stroke-width="0.35"/><path d="M281 75.75 L289 75.75" stroke-width="0.35"/><text x="290" y="71.715" transform="rotate(0 290 70)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">C14</text><text x="289" y="81.225" transform="rotate(0 289 80)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="normal" font-size="3.38848">47 нФ</text></g>
+<line data-eskd="wire" x1="285" y1="45" x2="285" y2="74.25"/>
+<line data-eskd="wire" x1="285" y1="75.75" x2="285" y2="102"/>
+<circle data-eskd="junction" cx="285" cy="45" r=".92" fill="black" stroke="none"/>
+<circle data-eskd="junction" cx="285" cy="102" r=".92" fill="black" stroke="none"/>
+<g data-eskd="part" data-ref="C15" data-position="C15" data-pins="{&quot;1&quot;:[305,74.25],&quot;2&quot;:[305,75.75]}" data-value="15 нФ"><path d="M301 74.25 L309 74.25" stroke-width="0.35"/><path d="M301 75.75 L309 75.75" stroke-width="0.35"/><text x="310" y="71.715" transform="rotate(0 310 70)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">C15</text><text x="309" y="81.225" transform="rotate(0 309 80)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="normal" font-size="3.38848">15 нФ</text></g>
+<line data-eskd="wire" x1="305" y1="45" x2="305" y2="74.25"/>
+<line data-eskd="wire" x1="305" y1="75.75" x2="305" y2="102"/>
+<circle data-eskd="junction" cx="305" cy="45" r=".92" fill="black" stroke="none"/>
+<circle data-eskd="junction" cx="305" cy="102" r=".92" fill="black" stroke="none"/>
+<g data-eskd="part" data-ref="C16" data-position="C16" data-pins="{&quot;1&quot;:[325,74.25],&quot;2&quot;:[325,75.75]}" data-value="15 нФ"><path d="M321 74.25 L329 74.25" stroke-width="0.35"/><path d="M321 75.75 L329 75.75" stroke-width="0.35"/><text x="330" y="71.715" transform="rotate(0 330 70)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">C16</text><text x="329" y="81.225" transform="rotate(0 329 80)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="normal" font-size="3.38848">15 нФ</text></g>
+<line data-eskd="wire" x1="325" y1="45" x2="325" y2="74.25"/>
+<line data-eskd="wire" x1="325" y1="75.75" x2="325" y2="102"/>
+<circle data-eskd="junction" cx="325" cy="45" r=".92" fill="black" stroke="none"/>
+<circle data-eskd="junction" cx="325" cy="102" r=".92" fill="black" stroke="none"/>
+<g data-eskd="part" data-ref="C17" data-position="C17" data-pins="{&quot;1&quot;:[345,74.25],&quot;2&quot;:[345,75.75]}" data-value="15 нФ"><path d="M341 74.25 L349 74.25" stroke-width="0.35"/><path d="M341 75.75 L349 75.75" stroke-width="0.35"/><text x="350" y="71.715" transform="rotate(0 350 70)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">C17</text><text x="349" y="81.225" transform="rotate(0 349 80)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="normal" font-size="3.38848">15 нФ</text></g>
+<line data-eskd="wire" x1="345" y1="45" x2="345" y2="74.25"/>
+<line data-eskd="wire" x1="345" y1="75.75" x2="345" y2="102"/>
+<circle data-eskd="junction" cx="345" cy="45" r=".92" fill="black" stroke="none"/>
+<circle data-eskd="junction" cx="345" cy="102" r=".92" fill="black" stroke="none"/>
+<text x="227" y="41.715" transform="rotate(0 227 40)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">OUT_A</text>
+<text x="380" y="98.715" transform="rotate(0 380 97)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">PH_B</text>
+<g data-eskd="part" data-ref="L1" data-position="L1" data-pins="{&quot;1&quot;:[57,139],&quot;2&quot;:[73,139]}" data-value="6,8 мкГн"><path d="M57 139 a2 2 0 0 1 4 0 a2 2 0 0 1 4 0 a2 2 0 0 1 4 0 a2 2 0 0 1 4 0"/><path d="M57 135.4 L73 135.4" stroke-width="0.65"/><text x="65" y="126.715" transform="rotate(0 65 125)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">L1</text><text x="65" y="132.715" transform="rotate(0 65 131)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="normal" font-size="4.74388">6,8 мкГн</text></g>
+<line data-eskd="wire" x1="73" y1="139" x2="87" y2="139"/>
+<g data-eskd="part" data-ref="L2" data-position="L2" data-pins="{&quot;1&quot;:[87,139],&quot;2&quot;:[103,139]}" data-value="6,8 мкГн"><path d="M87 139 a2 2 0 0 1 4 0 a2 2 0 0 1 4 0 a2 2 0 0 1 4 0 a2 2 0 0 1 4 0"/><path d="M87 135.4 L103 135.4" stroke-width="0.65"/><text x="95" y="126.715" transform="rotate(0 95 125)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">L2</text><text x="95" y="132.715" transform="rotate(0 95 131)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="normal" font-size="4.74388">6,8 мкГн</text></g>
+<line data-eskd="wire" x1="103" y1="139" x2="117" y2="139"/>
+<g data-eskd="part" data-ref="L3" data-position="L3" data-pins="{&quot;1&quot;:[117,139],&quot;2&quot;:[133,139]}" data-value="6,8 мкГн"><path d="M117 139 a2 2 0 0 1 4 0 a2 2 0 0 1 4 0 a2 2 0 0 1 4 0 a2 2 0 0 1 4 0"/><path d="M117 135.4 L133 135.4" stroke-width="0.65"/><text x="125" y="126.715" transform="rotate(0 125 125)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">L3</text><text x="125" y="132.715" transform="rotate(0 125 131)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="normal" font-size="4.74388">6,8 мкГн</text></g>
+<line data-eskd="wire" x1="133" y1="139" x2="231" y2="139"/>
+<text x="189" y="127.45" transform="rotate(0 189 125)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="6.77697">Резистивная нагрузка</text>
+<text x="305" y="127.45" transform="rotate(0 305 125)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="6.77697">Ёмкость нагрузки</text>
+<g data-eskd="part" data-ref="R1" data-position="R1" data-pins="{&quot;1&quot;:[151,161],&quot;2&quot;:[151,171]}" data-value="10 Ом"><rect x="149" y="161" width="4" height="10" stroke-width="0.35"/><text x="156" y="164.715" transform="rotate(0 156 163)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">R1</text><text x="156" y="170.225" transform="rotate(0 156 169)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="normal" font-size="3.38848">10 Ом</text></g>
+<line data-eskd="wire" x1="151" y1="139" x2="151" y2="161"/>
+<line data-eskd="wire" x1="151" y1="171" x2="151" y2="193"/>
+<circle data-eskd="junction" cx="151" cy="193" r=".92" fill="black" stroke="none"/>
+<circle data-eskd="junction" cx="151" cy="139" r=".92" fill="black" stroke="none"/>
+<g data-eskd="part" data-ref="R2" data-position="R2" data-pins="{&quot;1&quot;:[171,161],&quot;2&quot;:[171,171]}" data-value="10 Ом"><rect x="169" y="161" width="4" height="10" stroke-width="0.35"/><text x="176" y="164.715" transform="rotate(0 176 163)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">R2</text><text x="176" y="170.225" transform="rotate(0 176 169)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="normal" font-size="3.38848">10 Ом</text></g>
+<line data-eskd="wire" x1="171" y1="139" x2="171" y2="161"/>
+<line data-eskd="wire" x1="171" y1="171" x2="171" y2="193"/>
+<circle data-eskd="junction" cx="171" cy="193" r=".92" fill="black" stroke="none"/>
+<circle data-eskd="junction" cx="171" cy="139" r=".92" fill="black" stroke="none"/>
+<g data-eskd="part" data-ref="R3" data-position="R3" data-pins="{&quot;1&quot;:[191,161],&quot;2&quot;:[191,171]}" data-value="10 Ом"><rect x="189" y="161" width="4" height="10" stroke-width="0.35"/><text x="196" y="164.715" transform="rotate(0 196 163)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">R3</text><text x="196" y="170.225" transform="rotate(0 196 169)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="normal" font-size="3.38848">10 Ом</text></g>
+<line data-eskd="wire" x1="191" y1="139" x2="191" y2="161"/>
+<line data-eskd="wire" x1="191" y1="171" x2="191" y2="193"/>
+<circle data-eskd="junction" cx="191" cy="193" r=".92" fill="black" stroke="none"/>
+<circle data-eskd="junction" cx="191" cy="139" r=".92" fill="black" stroke="none"/>
+<g data-eskd="part" data-ref="R4" data-position="R4" data-pins="{&quot;1&quot;:[211,161],&quot;2&quot;:[211,171]}" data-value="10 Ом"><rect x="209" y="161" width="4" height="10" stroke-width="0.35"/><text x="216" y="164.715" transform="rotate(0 216 163)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">R4</text><text x="216" y="170.225" transform="rotate(0 216 169)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="normal" font-size="3.38848">10 Ом</text></g>
+<line data-eskd="wire" x1="211" y1="139" x2="211" y2="161"/>
+<line data-eskd="wire" x1="211" y1="171" x2="211" y2="193"/>
+<circle data-eskd="junction" cx="211" cy="193" r=".92" fill="black" stroke="none"/>
+<circle data-eskd="junction" cx="211" cy="139" r=".92" fill="black" stroke="none"/>
+<g data-eskd="part" data-ref="R5" data-position="R5" data-pins="{&quot;1&quot;:[231,161],&quot;2&quot;:[231,171]}" data-value="10 Ом"><rect x="229" y="161" width="4" height="10" stroke-width="0.35"/><text x="236" y="164.715" transform="rotate(0 236 163)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">R5</text><text x="236" y="170.225" transform="rotate(0 236 169)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="normal" font-size="3.38848">10 Ом</text></g>
+<line data-eskd="wire" x1="231" y1="139" x2="231" y2="161"/>
+<line data-eskd="wire" x1="231" y1="171" x2="231" y2="193"/>
+<circle data-eskd="junction" cx="231" cy="193" r=".92" fill="black" stroke="none"/>
+<g data-eskd="part" data-ref="J2" data-position="XP1" data-pins="{&quot;1&quot;:[80,171],&quot;2&quot;:[80,179]}" data-connector="compact" data-side="right"><rect x="51" y="159.0" width="29" height="24" stroke-width="0.5"/><path d="M70 159.0 L70 183.0" stroke-width="0.35"/><path d="M51 167.0 L80 167.0" stroke-width="0.5"/><path d="M51 175.0 L80 175.0" stroke-width="0.35"/><text x="75.0" y="164.225" transform="rotate(0 75.0 163)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">Конт.</text><text x="60.5" y="164.225" transform="rotate(0 60.5 163)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">Цепь</text><text x="75.0" y="172.225" transform="rotate(0 75.0 171)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">1</text><text x="60.5" y="172.225" transform="rotate(0 60.5 171)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">R_SENSE_P</text><text x="75.0" y="180.225" transform="rotate(0 75.0 179)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">2</text><text x="60.5" y="180.225" transform="rotate(0 60.5 179)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">R_SENSE_N</text><text x="51" y="155.715" transform="rotate(0 51 154.0)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">XP1   Отводы Кельвина</text></g>
+<line data-eskd="wire" x1="80" y1="171" x2="140" y2="171"/>
+<line data-eskd="wire" x1="140" y1="171" x2="140" y2="139"/>
+<circle data-eskd="junction" cx="140" cy="139" r=".92" fill="black" stroke="none"/>
+<line data-eskd="wire" x1="80" y1="179" x2="102" y2="179"/>
+<line data-eskd="wire" x1="102" y1="179" x2="102" y2="193"/>
+<line data-eskd="wire" x1="102" y1="193" x2="247" y2="193"/>
+<line data-eskd="wire" x1="247" y1="193" x2="247" y2="139"/>
+<line data-eskd="wire" x1="247" y1="139" x2="348" y2="139"/>
+<text x="111" y="167.715" transform="rotate(0 111 166)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">R_SENSE_P</text>
+<text x="121" y="189.715" transform="rotate(0 121 188)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">R_SENSE_N</text>
+<g data-eskd="part" data-ref="C1" data-position="C1" data-pins="{&quot;1&quot;:[258,172.25],&quot;2&quot;:[258,173.75]}" data-value="47 нФ"><path d="M254 172.25 L262 172.25" stroke-width="0.35"/><path d="M254 173.75 L262 173.75" stroke-width="0.35"/><text x="263" y="169.715" transform="rotate(0 263 168)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">C1</text><text x="262" y="179.225" transform="rotate(0 262 178)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="normal" font-size="3.38848">47 нФ</text></g>
+<line data-eskd="wire" x1="258" y1="139" x2="258" y2="172.25"/>
+<line data-eskd="wire" x1="258" y1="173.75" x2="258" y2="209"/>
+<circle data-eskd="junction" cx="258" cy="139" r=".92" fill="black" stroke="none"/>
+<g data-eskd="part" data-ref="C2" data-position="C2" data-pins="{&quot;1&quot;:[280,172.25],&quot;2&quot;:[280,173.75]}" data-value="47 нФ"><path d="M276 172.25 L284 172.25" stroke-width="0.35"/><path d="M276 173.75 L284 173.75" stroke-width="0.35"/><text x="285" y="169.715" transform="rotate(0 285 168)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">C2</text><text x="284" y="179.225" transform="rotate(0 284 178)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="normal" font-size="3.38848">47 нФ</text></g>
+<line data-eskd="wire" x1="280" y1="139" x2="280" y2="172.25"/>
+<line data-eskd="wire" x1="280" y1="173.75" x2="280" y2="209"/>
+<circle data-eskd="junction" cx="280" cy="139" r=".92" fill="black" stroke="none"/>
+<circle data-eskd="junction" cx="280" cy="209" r=".92" fill="black" stroke="none"/>
+<g data-eskd="part" data-ref="C3" data-position="C3" data-pins="{&quot;1&quot;:[302,172.25],&quot;2&quot;:[302,173.75]}" data-value="47 нФ"><path d="M298 172.25 L306 172.25" stroke-width="0.35"/><path d="M298 173.75 L306 173.75" stroke-width="0.35"/><text x="307" y="169.715" transform="rotate(0 307 168)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">C3</text><text x="306" y="179.225" transform="rotate(0 306 178)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="normal" font-size="3.38848">47 нФ</text></g>
+<line data-eskd="wire" x1="302" y1="139" x2="302" y2="172.25"/>
+<line data-eskd="wire" x1="302" y1="173.75" x2="302" y2="209"/>
+<circle data-eskd="junction" cx="302" cy="139" r=".92" fill="black" stroke="none"/>
+<circle data-eskd="junction" cx="302" cy="209" r=".92" fill="black" stroke="none"/>
+<g data-eskd="part" data-ref="C4" data-position="C4" data-pins="{&quot;1&quot;:[324,172.25],&quot;2&quot;:[324,173.75]}" data-value="47 нФ"><path d="M320 172.25 L328 172.25" stroke-width="0.35"/><path d="M320 173.75 L328 173.75" stroke-width="0.35"/><text x="329" y="169.715" transform="rotate(0 329 168)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">C4</text><text x="328" y="179.225" transform="rotate(0 328 178)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="normal" font-size="3.38848">47 нФ</text></g>
+<line data-eskd="wire" x1="324" y1="139" x2="324" y2="172.25"/>
+<line data-eskd="wire" x1="324" y1="173.75" x2="324" y2="209"/>
+<circle data-eskd="junction" cx="324" cy="139" r=".92" fill="black" stroke="none"/>
+<circle data-eskd="junction" cx="324" cy="209" r=".92" fill="black" stroke="none"/>
+<g data-eskd="part" data-ref="C5" data-position="C5" data-pins="{&quot;1&quot;:[348,149.25],&quot;2&quot;:[348,150.75]}" data-value="47 нФ"><path d="M344 149.25 L352 149.25" stroke-width="0.35"/><path d="M344 150.75 L352 150.75" stroke-width="0.35"/><text x="353" y="146.715" transform="rotate(0 353 145)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">C5</text><text x="352" y="156.225" transform="rotate(0 352 155)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="normal" font-size="3.38848">47 нФ</text></g>
+<g data-eskd="part" data-ref="C6" data-position="C6" data-pins="{&quot;1&quot;:[348,175.25],&quot;2&quot;:[348,176.75]}" data-value="47 нФ"><path d="M344 175.25 L352 175.25" stroke-width="0.35"/><path d="M344 176.75 L352 176.75" stroke-width="0.35"/><text x="353" y="172.715" transform="rotate(0 353 171)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">C6</text><text x="352" y="182.225" transform="rotate(0 352 181)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="normal" font-size="3.38848">47 нФ</text></g>
+<g data-eskd="part" data-ref="C7" data-position="C7" data-pins="{&quot;1&quot;:[348,196.25],&quot;2&quot;:[348,197.75]}" data-value="47 нФ"><path d="M344 196.25 L352 196.25" stroke-width="0.35"/><path d="M344 197.75 L352 197.75" stroke-width="0.35"/><text x="353" y="193.715" transform="rotate(0 353 192)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">C7</text><text x="352" y="203.225" transform="rotate(0 352 202)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="normal" font-size="3.38848">47 нФ</text></g>
+<line data-eskd="wire" x1="348" y1="139" x2="348" y2="149.25"/>
+<line data-eskd="wire" x1="348" y1="150.75" x2="348" y2="175.25"/>
+<line data-eskd="wire" x1="348" y1="176.75" x2="348" y2="196.25"/>
+<line data-eskd="wire" x1="348" y1="197.75" x2="348" y2="209"/>
+<circle data-eskd="junction" cx="348" cy="209" r=".92" fill="black" stroke="none"/>
+<circle data-eskd="junction" cx="348" cy="163" r=".92" fill="black" stroke="none"/>
+<line data-eskd="wire" x1="348" y1="163" x2="377" y2="163"/>
+<line data-eskd="wire" x1="377" y1="163" x2="377" y2="180"/>
+<line data-eskd="wire" x1="377" y1="188" x2="377" y2="209"/>
+<circle data-eskd="junction" cx="377" cy="209" r=".92" fill="black" stroke="none"/>
+<g data-eskd="part" data-ref="JP1" data-position="X1" data-pins="{&quot;1&quot;:[377,188],&quot;2&quot;:[377,180]}"><circle cx="377" cy="180" r=".92" fill="black" stroke="none"/><circle cx="377" cy="188" r=".92" fill="black" stroke="none"/><path d="M377 180 L377 188" stroke-width="0.35"/><text x="381" y="185.715" transform="rotate(0 381 184)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">X1</text></g>
+<text x="268" y="205.715" transform="rotate(0 268 204)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">PH_B</text>
+<rect x="32" y="224" width="77" height="45" stroke-width="0.55"/>
+<path d="M32 238.25 L109 238.25" stroke-width="0.35"/>
+<path d="M32 239.75 L109 239.75" stroke-width="0.35"/>
+<path d="M32 254 L109 254" stroke-width="0.35"/>
+<path d="M65 224 L65 269" stroke-width="0.5"/>
+<text x="48.5" y="233.215" transform="rotate(0 48.5 231.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">X1</text>
+<text x="87" y="233.215" transform="rotate(0 87 231.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">Ёмкость C1–C7</text>
+<text x="48.5" y="248.215" transform="rotate(0 48.5 246.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">Замкнута</text>
+<text x="87" y="248.215" transform="rotate(0 87 246.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="normal" font-size="4.74388">235 нФ</text>
+<text x="48.5" y="263.215" transform="rotate(0 48.5 261.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">Разомкнута</text>
+<text x="87" y="263.215" transform="rotate(0 87 261.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="normal" font-size="4.74388">203,67 нФ</text>
+<rect x="118" y="224" width="96" height="45" stroke-width="0.55"/>
+<path d="M118 238.25 L214 238.25" stroke-width="0.35"/>
+<path d="M118 239.75 L214 239.75" stroke-width="0.35"/>
+<path d="M118 254 L214 254" stroke-width="0.35"/>
+<path d="M173 224 L173 269" stroke-width="0.5"/>
+<text x="145.5" y="233.215" transform="rotate(0 145.5 231.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">Цепь</text>
+<text x="193.5" y="233.215" transform="rotate(0 193.5 231.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">Контакты</text>
+<text x="145.5" y="248.215" transform="rotate(0 145.5 246.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">Напряжение нагрузки</text>
+<text x="193.5" y="248.215" transform="rotate(0 193.5 246.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">XT2:1 – XT2:2</text>
+<text x="145.5" y="263.215" transform="rotate(0 145.5 261.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">Напряжение на R1–R5</text>
+<text x="193.5" y="263.215" transform="rotate(0 193.5 261.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">XP1:1 – XP1:2</text>
+<text x="123" y="279.715" transform="rotate(0 123 278)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">Отводы XP1 выполнены от площадок R3.</text>
+<text x="238" y="217.715" transform="rotate(0 238 216.0)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">1. Перемычка X1 (на плате JP1) показана замкнутой для режима 100 кГц, 50 Вт.</text>
+<text x="238" y="225.215" transform="rotate(0 238 223.5)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">2. Изменять состояние X1 пайкой после отключения питания и разряда конденсаторов.</text>
+<text x="238" y="232.715" transform="rotate(0 238 231.0)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">3. Резисторы R1–R5 установить на радиатор.</text>
+</svg>

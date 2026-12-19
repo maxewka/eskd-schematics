@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32mm" height="32mm" viewBox="-16 -16 32 32" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<title>Идеальный источник напряжения</title>
+<desc>Учебный образец. Нормативная геометрия требует сверки.</desc>
+<g id="u_source" data-symbol="u_source" data-status="draft" data-pins-mm="{&quot;A&quot;:[0,-12],&quot;B&quot;:[0,12]}" transform="translate(0 0) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="A" d="M0 -12 L0 -5"/>
+<path data-port="B" d="M0 12 L0 5"/>
+<circle cx="0" cy="0" r="5"/><path d="M0 -5 L0 5" stroke-width="0.35" stroke="black"/>
+</g>
+</svg>

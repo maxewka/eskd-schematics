@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="38mm" height="28mm" viewBox="-19 -14 38 28" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<title>Усилитель с К = −1</title>
+<desc>Учебный образец. Нормативная геометрия требует сверки.</desc>
+<g id="amp_inv" data-symbol="amp_inv" data-status="draft" data-pins-mm="{&quot;IN&quot;:[-15,0],&quot;OUT&quot;:[15,0]}" transform="translate(0 0) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="IN" d="M-15 0 L-6 0"/>
+<path data-port="OUT" d="M15 0 L8 0"/>
+<rect x="-6" y="-9" width="12" height="18"/><path d="M-4 -7 V-4 L-1 -5.5 Z"/><text x="1.7" y="-4.36486" font-family="osifont, Liberation Sans, sans-serif" font-size="3.38848" font-weight="normal" font-style="italic" fill="#111111" stroke="none" text-anchor="middle">1</text><circle cx="7" cy="0" r="1"/>
+</g>
+</svg>

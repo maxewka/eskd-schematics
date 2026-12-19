@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="38mm" height="28mm" viewBox="-19 -14 38 28" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<title>Суммирование</title>
+<desc>Учебный образец. Нормативная геометрия требует сверки.</desc>
+<g id="sum" data-symbol="sum" data-status="draft" data-pins-mm="{&quot;A&quot;:[-15,-3],&quot;B&quot;:[-15,3],&quot;Y&quot;:[15,0]}" transform="translate(0 0) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="A" d="M-15 -3 L-6 -3"/>
+<path data-port="B" d="M-15 3 L-6 3"/>
+<path data-port="Y" d="M15 0 L6 0"/>
+<rect x="-6" y="-9" width="12" height="18"/><text x="0" y="-4.16" font-family="osifont, Liberation Sans, sans-serif" font-size="4" font-weight="normal" font-style="italic" fill="#111111" stroke="none" text-anchor="middle">Σ</text>
+</g>
+</svg>

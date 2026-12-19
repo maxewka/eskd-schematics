@@ -1,0 +1,168 @@
+"""Cross-sheet netlist and PDF regression tests on disposable projects."""
+import csv
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+from circuit import Circuit
+from multisheet import build, check, port
+from pe3pdf import FONTS
+
+DEMO = Path(__file__).resolve().parents[1] / "examples" / "multisheet"
+
+
+class MultisheetTests(unittest.TestCase):
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.root = Path(work.name)
+        self.project = shutil.copytree(DEMO, self.root / "source")
+
+    def change(self, file, old, new):
+        path = self.project / file
+        data = path.read_text(encoding="utf-8")
+        self.assertIn(old, data)
+        path.write_text(data.replace(old, new), encoding="utf-8")
+
+    def test_reference(self):
+        result = check(self.project)
+        self.assertEqual(result["counts"], dict(parts=9, pins=18, nets=6, transitions=2, sheets=2))
+        self.assertEqual(result["values_checked"], 7)
+        self.assertEqual(result["sheets"][1]["transitions"][1]["caption"], "ОБЩ (1)")
+
+    def test_editable_sources(self):
+        fresh = self.root / "new"
+        subprocess.run([sys.executable, "-B", DEMO / "redraw.py", fresh],
+                       check=True, stdout=subprocess.PIPE)
+        for file in ("01.svg", "02.svg"):
+            self.assertEqual((fresh / file).read_bytes(), (DEMO / file).read_bytes())
+
+    def test_through_three_sheets(self):
+        meta = json.loads((self.project / "project.json").read_text(encoding="utf-8"))
+        meta["sheets"].insert(1, {"name": "Переход", "svg": "middle.svg"})
+        (self.project / "project.json").write_text(json.dumps(meta), encoding="utf-8")
+        sheet = Circuit("A4")
+        sheet.frame(meta["code"], meta["name"], 2, 3, meta["version"])
+        for y, key, net in [(100, "supply", "ПИТ"), (180, "common", "ОБЩ")]:
+            port(sheet, key, net, 1, 31, y, "left")
+            sheet.wire((31, y), (194, y))
+            port(sheet, key+"2", net, 3, 194, y, "right")
+            self.change("02.svg", "@"+key, "@"+key+"2")
+        sheet.write(self.project / "middle.svg")
+        self.change("02.svg", 'data-to="1"', 'data-to="2"')
+        self.change("02.svg", " (1)</text>", " (2)</text>")
+        self.assertEqual(check(self.project)["counts"]["transitions"], 4)
+
+    def test_orphan_port(self):
+        self.change("02.svg", "@supply", "@alternate")
+        with self.assertRaisesRegex(ValueError, "два конца"):
+            check(self.project)
+
+    def test_address(self):
+        self.change("01.svg", 'data-to="2"', 'data-to="3"')
+        self.change("01.svg", " (2)</text>", " (3)</text>")
+        with self.assertRaisesRegex(ValueError, "встречные адреса"):
+            check(self.project)
+
+    def test_caption(self):
+        self.change("02.svg", "ПИТ (1)", "ПИТ (7)")
+        with self.assertRaisesRegex(ValueError, "надпись"):
+            check(self.project)
+
+    def test_arrow(self):
+        self.change("01.svg", 'x2="194"', 'marker-end="url(#arrow)" x2="194"')
+        with self.assertRaisesRegex(ValueError, "стрелок"):
+            check(self.project)
+
+    def test_crossed_ports(self):
+        for old, new in [("[31,100]", "[31,999]"), ("[31,180]", "[31,100]"), ("[31,999]", "[31,180]")]:
+            self.change("02.svg", old, new)
+        with self.assertRaisesRegex(ValueError, "Обрыв|Объединены"):
+            check(self.project)
+
+    def test_both_labels_wrong(self):
+        for page in ("01.svg", "02.svg"):
+            self.change(page, "ПИТ", "ДРУГАЯ")
+        with self.assertRaisesRegex(ValueError, "по эталону"):
+            check(self.project)
+
+    def test_reciprocal_zones(self):
+        for file, a, b, target in [("01.svg", "1A", "2A", 2), ("02.svg", "2A", "1A", 1)]:
+            self.change(file, 'data-zone="" data-target-zone=""',
+                        f'data-zone="{a}" data-target-zone="{b}"')
+            self.change(file, f" ({target})</text>", f" ({target}, {b})</text>")
+        with self.assertRaisesRegex(ValueError, "графу"):
+            check(self.project)
+        listing = self.project / "PE3.csv"
+        with listing.open(encoding="utf-8", newline="") as stream:
+            rows = list(csv.reader(stream))
+        with listing.open("w", encoding="utf-8", newline="") as stream:
+            writer = csv.writer(stream)
+            writer.writerow(["Зона", *rows[0]])
+            for row in rows[1:]:
+                zone = "1A" if row[0] in ("C1", "FU1", "VD1", "XS1") else "2A"
+                writer.writerow([zone if row[0] else "", *row])
+        self.assertTrue(check(self.project)["zones"])
+        self.change("02.svg", 'data-zone="2A"', 'data-zone="4A"')
+        with self.assertRaisesRegex(ValueError, "встречные адреса"):
+            check(self.project)
+
+    def test_dangling_wire(self):
+        self.change("01.svg", 'x2="194"', 'x2="193"')
+        with self.assertRaises(ValueError):
+            check(self.project)
+
+    def test_reused_position(self):
+        self.change("02.svg", 'data-position="C2"', 'data-position="C1"')
+        with self.assertRaisesRegex(ValueError, "Повтор"):
+            check(self.project)
+
+    def test_wrong_rating(self):
+        self.change("PE3.csv", "10 мкФ", "100 мкФ")
+        with self.assertRaisesRegex(ValueError, "Номинал"):
+            check(self.project)
+
+    def test_missing_position(self):
+        self.change("PE3.csv", "L1,", "L2,")
+        with self.assertRaisesRegex(ValueError, "нет позиции"):
+            check(self.project)
+
+    def test_source_reference(self):
+        bad = self.root / "ref.csv"
+        bad.write_text((DEMO / "pins.csv").read_text(encoding="utf-8").replace("C2,1,OUT", "C2,1,IN"),
+                       encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "Обрыв|Объединены"):
+            check(self.project, bad)
+
+    @unittest.skipUnless(shutil.which("inkscape") and any(path.is_file() for path in FONTS),
+                         "Нужны Inkscape и osifont")
+    def test_pdf_round_trip(self):
+        import fitz
+        out = self.root / "out"
+        build(self.project, out)
+        with fitz.open(out / "E3.pdf") as doc:
+            self.assertEqual(len(doc), 2)
+            self.assertEqual(len(doc.get_toc()), 2)
+            for i, page in enumerate(doc):
+                self.assertEqual([link["page"] for link in page.get_links()], [1-i, 1-i])
+        with fitz.open(out / "PE3.pdf") as doc:
+            self.assertEqual(len(doc), 1)
+            y = {w[4]: w[1]*25.4/72 for w in doc[0].get_text("words") if w[0]*25.4/72 < 40}
+            self.assertAlmostEqual(y["C2"]-y["C1"], 8, delta=.25)
+            for a, b in zip(("C2", "FU1", "HL1", "L1", "R1", "VD1"),
+                            ("FU1", "HL1", "L1", "R1", "VD1", "XS1")):
+                self.assertAlmostEqual(y[b]-y[a], 16, delta=.25)
+        with self.assertRaises(FileExistsError):
+            build(self.project, out)
+        self.change("01.svg", ">Листов 2<", ">Листов 3<")
+        with self.assertRaisesRegex(ValueError, "Листов"):
+            build(self.project, self.root / "failed")
+        self.assertFalse((self.root / "failed").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

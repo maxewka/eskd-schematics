@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32mm" height="32mm" viewBox="-16 -16 32 32" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<title>Шунт с отводами</title>
+<desc>Учебный образец. Нормативная геометрия требует сверки.</desc>
+<g id="shunt4" data-symbol="shunt4" data-status="draft" data-pins-mm="{&quot;I1&quot;:[-12,0],&quot;I2&quot;:[12,0],&quot;V1&quot;:[-5,-10],&quot;V2&quot;:[5,-10]}" transform="translate(0 0) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="I1" d="M-12 0 L-5 0"/>
+<path data-port="I2" d="M12 0 L5 0"/>
+<path data-port="V1" d="M-5 -10 L-5 -2"/>
+<path data-port="V2" d="M5 -10 L5 -2"/>
+<rect x="-5" y="-2" width="10" height="4"/>
+</g>
+</svg>

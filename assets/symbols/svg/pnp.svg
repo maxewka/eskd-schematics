@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32mm" height="32mm" viewBox="-16 -16 32 32" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<title>Биполярный PNP</title>
+<desc>Учебный образец. Нормативная геометрия требует сверки.</desc>
+<g id="pnp" data-symbol="pnp" data-status="draft" data-pins-mm="{&quot;B&quot;:[-12,0],&quot;C&quot;:[6,-12],&quot;E&quot;:[6,12]}" transform="translate(0 0) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="B" d="M-12 0 L-4.5 0"/>
+<path data-port="C" d="M6 -12 L6 -7.5"/>
+<path data-port="E" d="M6 12 L6 7.5"/>
+<path d="M-4.5 -5.25 L-4.5 5.25" stroke-width="0.35" stroke="black"/><path d="M-4.5 -2 L6 -7.5" stroke-width="0.35" stroke="black"/><path d="M6 7.5 L-4.5 2" stroke-width="0.35" stroke="black"/><path d="M0 0 L-3.4 -1.19 V1.19 Z" transform="translate(-4.5 2) rotate(-152.354)" fill="black" stroke="none"/>
+</g>
+</svg>

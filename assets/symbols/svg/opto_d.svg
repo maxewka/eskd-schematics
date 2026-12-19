@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32mm" height="32mm" viewBox="-16 -16 32 32" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<title>Диодный оптрон</title>
+<desc>Учебный образец. Нормативная геометрия требует сверки.</desc>
+<g id="opto_d" data-symbol="opto_d" data-status="draft" data-pins-mm="{&quot;A&quot;:[-7,-12],&quot;K&quot;:[-7,12],&quot;A2&quot;:[7,-12],&quot;K2&quot;:[7,12]}" transform="translate(0 0) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="A" d="M-7 -12 L-7 -2"/>
+<path data-port="K" d="M-7 12 L-7 2"/>
+<path data-port="A2" d="M7 -12 L7 -2"/>
+<path data-port="K2" d="M7 12 L7 2"/>
+<rect x="-12" y="-5" width="24" height="10" rx="5"/><path d="M-9.3 -2 H-4.7 L-7 2 Z M-9.3 2 H-4.7 M-7 -2 V2"/><path d="M-3 -1.5 L3 -1.5" stroke-width="0.35" stroke="black"/><path d="M0 0 L-2.2 -0.77 V0.77 Z" transform="translate(3 -1.5) rotate(0)" fill="black" stroke="none"/><path d="M-3 1.5 L3 1.5" stroke-width="0.35" stroke="black"/><path d="M0 0 L-2.2 -0.77 V0.77 Z" transform="translate(3 1.5) rotate(0)" fill="black" stroke="none"/><path d="M4.7 -2 H9.3 L7 2 Z M4.7 2 H9.3 M7 -2 V2"/>
+</g>
+</svg>

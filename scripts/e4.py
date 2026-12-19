@@ -1,0 +1,441 @@
+"""Э4 по монтажному CSV. Плоские двухсторонние соединения с таблицами контактов."""
+import argparse
+from collections import Counter
+from hashlib import sha256
+from html import escape
+import json
+import math
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+import xml.etree.ElementTree as ET
+
+import fitz
+from circuit import Circuit
+from connectivity import read_pins
+from connectors import ROW, HEIGHT, MARGIN, column_width, header_lines
+from pdfcheck import MM, check_frame, inspect, read_version
+from pe3pdf import Lettering
+from wiring import endpoint, generate as table_pdf, read_schedule
+
+
+# Millimetres in A3 landscape, coordinates measured from the top left.
+MID, LEFT = 217.5, 117
+MAX_ROWS, USABLE = 12, 202
+TRUNK = 154
+
+
+def cable_usage(rows):
+    """Recognise only simple «марка N×S» cable notation, across the entire document."""
+    counts = Counter(w.group for w in rows if w.kind == "Кабель")
+    partial = {}
+    for wire in rows:
+        if wire.kind != "Кабель":
+            continue
+        spec = re.fullmatch(r".+\s([1-9][0-9]*)\s*[×хxХX]\s*[0-9]+(?:[.,][0-9]+)?", wire.values[3])
+        if spec:
+            n, limit = counts[wire.group], int(spec[1])
+            if n > limit:
+                raise ValueError(f"{wire.title}. Соединений {n}, указано жил {limit}")
+            if n < limit:
+                partial[wire.group] = n
+    return partial
+
+
+def plan(rows):
+    """Keep terminal pairs together. Split large groups without reusing a pin."""
+    groups, routes, cables, used, labels = {}, {}, {}, set(), set()
+    for wire in rows:
+        mark, start, stop, data, _ = wire.values
+        pair = endpoint(start)[0], endpoint(stop)[0]
+        if pair[0] == pair[1] or start in used or stop in used:
+            raise ValueError(f"Нужна ручная разводка петли или ответвления {start} — {stop}")
+        used.update((start, stop))
+        key = wire.kind, wire.group
+        if key + (mark,) in labels:
+            raise ValueError(f"Неоднозначная маркировка {wire.title} {mark}")
+        labels.add(key + (mark,))
+        if wire.group:
+            if not re.fullmatch(r"[1-9][0-9]*", wire.group):
+                raise ValueError(f"Для этой графики нужен номер группы, получено {wire.title}")
+            if routes.setdefault(key, pair) != pair:
+                raise ValueError(f"{wire.title} требует единой пары позиций и направления")
+            if wire.kind == "Кабель" and cables.setdefault(key, data) != data:
+                raise ValueError(f"Разные данные жил одного кабеля {wire.group}")
+        groups.setdefault(key + pair, []).append(wire)
+
+    pages, free = [[]], USABLE
+    for group in groups.values():
+        for offset in range(0, len(group), MAX_ROWS):
+            block = group[offset:offset+MAX_ROWS]
+            height = 15 + ROW*(len(block)+1)
+            # A continuation carries the same cable ID and belongs on its own sheet.
+            if offset or height > free:
+                pages.append([])
+                free = USABLE
+            pages[-1].append((block, height, offset // MAX_ROWS + 1,
+                              (len(group) + MAX_ROWS - 1) // MAX_ROWS))
+            free -= height
+    return pages
+
+
+def text_size(font, text, width, heights=(3.5, 2.5)):
+    if not text.strip() or any(ord(c) < 32 for c in text) or '  ' in text:
+        raise ValueError(f"Проверь пробелы, управляющие символы или пустое поле {text!r}")
+    for h in heights:
+        x, _, right, _ = font.bounds(text, h)
+        if right - x <= width:
+            return h
+    raise ValueError(f"Не помещается в {width} мм поле {text!r}")
+
+
+class Sheet(Circuit):
+    """Keep independent print probes for marks, pin numbers, leaders and strokes."""
+
+    def __init__(self, font, double_head=False):
+        self.double_head = double_head
+        super().__init__("A3")
+        self.font = font
+        self.labels, self.segments, self.circles = [], [], []
+        self.table_lines, self.table_cells = [], []
+
+    def fit(self, text, available, normal):
+        # Frame fields must use the same OSIFont metrics as the drawing.
+        heights = (5, 3.5, 2.5) if normal >= 5 else (3.5, 2.5)
+        return text_size(self.font, text, available, heights)
+
+    def field(self, x, y, text, width, heights=(3.5, 2.5)):
+        size = text_size(self.font, text, width, heights)
+        self.label(x, y, text, size)
+        a, _, b, _ = self.font.bounds(text, size)
+        self.labels.append((x, y, min(width, b-a+1), text))
+
+    def stroke(self, a, b, weight=.5):
+        if a != b:
+            self.line(*a, *b, weight)
+            self.segments.append((a, b))
+
+    def table_line(self, x, y, a, b, weight=.35):
+        self.line(x, y, a, b, weight)
+        self.table_lines.append(((x, y), (a, b)))
+
+    def terminals(self, block, pins, y, side, edge):
+        """Measure each physical connector from its own pin labels and actual notes."""
+        direction = -1 if side == 1 else 1
+        ref = endpoint(block[0].values[side])[0]
+        columns = [("Конт.", [endpoint(w.values[side])[1] for w in block])]
+        if pins:
+            columns.append(("Цепь", [pins[endpoint(w.values[side])] for w in block]))
+        else:
+            columns.append(("Провод", [w.values[0] for w in block]))
+        notes = [w.values[4].strip() for w in block]
+        if any(notes):
+            columns.append(("Примечание", notes))
+        fields = [(title, column_width(title, values), values) for title, values in columns]
+        width = sum(col[1] for col in fields)
+        outer = edge + direction * width
+        if not 25 <= outer <= 410:
+            raise ValueError(f"{ref}. Таблица шириной {width:g} мм не помещается на поле схемы")
+        bottom = y + (len(block)+1)*ROW
+        approach = "right" if side == 1 else "left"
+        self.data.append(f'<g data-ref="{ref}" data-connector="compact" data-side="{approach}">')
+        self.box(min(outer, edge), y, width, bottom-y, .5)
+        self.table_lines.extend([((edge, y), (outer, y)), ((edge, bottom), (outer, bottom)),
+                                 ((edge, y), (edge, bottom)), ((outer, y), (outer, bottom))])
+        self.field((edge+outer)/2, y-5, ref, width-2, (3.5, HEIGHT))
+        for v in header_lines(y+ROW,self.double_head):
+            self.table_line(edge, v, outer, v, .5)
+        for i in range(2, len(block)+1):
+            v = y + i*ROW
+            self.table_line(edge, v, outer, v)
+        x = edge
+        for title, span, cells in fields:
+            if x != edge:
+                self.table_line(x, y, x, bottom)
+            cx = x + direction*span/2
+            for i, value in enumerate([title] + cells):
+                if value:
+                    cy = y+(i+.5)*ROW
+                    self.field(cx, cy, value, span-2*MARGIN, (HEIGHT,))
+                    self.table_cells.append((cx, cy, span, value))
+            x += direction*span
+        self.data.append('</g>')
+
+    def trunk(self, wire, y, length, common, occupied):
+        """Draw the trunk only between breakouts. No electrical junctions."""
+        last = TRUNK + 3*(length-1)
+        centre = last + 9
+        if wire.kind == 'Кабель':
+            radius = 5
+            for x in (centre, 2*MID-centre):
+                self.data.append(f'<circle cx="{x}" cy="{y}" r="{radius}" stroke-width=".5"/>')
+                self.circles.append((x, y, radius))
+                self.field(x, y, wire.group, 7)
+            self.stroke((TRUNK, y), (centre-radius, y), .85)
+            self.stroke((centre+radius, y), (2*MID-centre-radius, y), .85)
+            self.stroke((2*MID-centre+radius, y), (2*MID-TRUNK, y), .85)
+            # Centre the designation and optional occupancy box together.
+            # Raise wide labels above the number circles on a dense fan-out.
+            limit = 2*(MID-last)-5
+            extra = 12 if occupied else 0
+            h = text_size(self.font, common, limit-extra)
+            a, _, b, _ = self.font.bounds(common, h)
+            total = b-a + extra
+            level = y - (5.5 if total <= 2*(MID-centre)-14 else 11)
+            self.field(MID-extra/2, level, common, b-a, (h,))
+            if occupied:
+                right = MID+total/2
+                self.box(right-10, level-3.5, 10, 7, .5)
+                self.field(right-5, level, str(occupied), 8)
+        else:
+            self.stroke((TRUNK, y), (2*MID-TRUNK, y), .85)
+            for x, sign in ((centre, 1), (2*MID-centre, -1)):
+                elbow = x + sign*7
+                self.stroke((x, y), (elbow, y-10), .35)
+                self.stroke((elbow, y-10), (elbow+sign*14, y-10), .35)
+                self.field(elbow+sign*7, y-14, wire.group, 12)
+            if common:
+                self.field(MID, y+5, common, 2*(MID-last)-5)
+
+    def route(self, block, pins, y, part, total, index, occupied):
+        first = block[0]
+        title = first.title or "Отдельные провода"
+        if total > 1:
+            title += f" ({part}/{total})"
+        self.data.append(f'<g id="route-{index}">')
+        self.field(MID, y-5, title, 110, (3.5,))
+        n = len(block)
+        centre = y + ROW*(1+n/2)
+        common = first.values[3] if len({w.values[3] for w in block}) == 1 else None
+
+        # A second label below a wire would collide with the next row at 8 mm pitch.
+        # Put different harness materials beside the wire IDs and reserve both widths.
+        def span(column):
+            bounds = [self.font.bounds(w.values[column], HEIGHT) for w in block]
+            return math.ceil(max(b-a for a, _, b, _ in bounds))
+
+        mark_width = max(10, span(0))
+        material_width = span(3) if first.group and not common else 0
+        reserve = mark_width + (material_width + 4 if material_width else 0)
+        left = min(LEFT, TRUNK - 10 - reserve)
+        right = 2*MID - left
+        self.terminals(block, pins, y, 1, left)
+        self.terminals(block, pins, y, 2, right)
+        if first.group:
+            self.trunk(first, centre, n, common, occupied.get(first.group))
+        for i, wire in enumerate(block):
+            mark, start, stop, data, _ = wire.values
+            v = y + ROW*(1.5+i)
+            self.data.append(f'<g id="link-{index}-{i+1}" data-from="{start}" data-to="{stop}" '
+                             f'data-mark="{escape(mark)}" data-order="{wire.order}">')
+            offset = 3 + mark_width/2
+            for x in (left+offset, right-offset):
+                self.field(x, v-ROW/2, mark, mark_width, (HEIGHT,))
+            if wire.group:
+                if material_width:
+                    self.field(left + 7 + mark_width + material_width/2, v-ROW/2,
+                               data, material_width, (HEIGHT,))
+                # Outer conductors turn further out. Offset opposing joins by 3 mm.
+                join = TRUNK + 3*(abs(2*i+1-n) - int(i < n//2))
+                for x, sign in ((left, 1), (right, -1)):
+                    end = join if sign == 1 else 2*MID-join
+                    if v == centre:
+                        self.stroke((x, v), (end, v))
+                    else:
+                        bend = end-4*sign
+                        cut = centre + (4 if v > centre else -4)
+                        self.stroke((x, v), (bend, v))
+                        self.stroke((bend, v), (bend, cut))
+                        self.stroke((bend, cut), (end, centre))
+            else:
+                self.stroke((left, v), (right, v))
+                self.field(MID, v-ROW/2, data, 126)
+            self.data.append('</g>')
+        self.data.append('</g>')
+
+    def check_print(self, page):
+        words = [(MM*(a+c)/2, MM*(b+d)/2, t)
+                 for a, b, c, d, t, *_ in page.get_text("words")]
+        for x, y, width, label in self.labels:
+            local = sorted((a, t) for a, b, t in words
+                           if abs(a-x) < width/2+1 and abs(b-y) < 3)
+            if "".join(t for _, t in local) != "".join(label.split()):
+                raise ValueError(f"Проверь текст {label!r} в PDF у ({x}, {y}) мм")
+        scale = 8
+        pix = page.get_pixmap(matrix=fitz.Matrix(scale*MM, scale*MM), colorspace=fitz.csGRAY)
+        pixels = pix.samples_mv
+        for x, y, radius in self.circles:
+            for angle in range(0, 360, 5):
+                h = int(scale*(x + radius*math.cos(math.radians(angle))))
+                v = int(scale*(y + radius*math.sin(math.radians(angle))))
+                if pixels[v*pix.stride+h] > 170:
+                    raise ValueError(f"Проверь окружность номера кабеля у ({x}, {y}) мм")
+        for x, y, width, text in self.table_cells:
+            # Text extractors still see a label concealed under an opaque white box.
+            start, end = int(scale*(x-width/2+1)), int(scale*(x+width/2-1))
+            top, bottom = int(scale*(y-ROW/2+1)), int(scale*(y+ROW/2-1))
+            if not any(min(pixels[v*pix.stride+start:v*pix.stride+end]) < 170
+                       for v in range(top, bottom)):
+                raise ValueError(f"В PDF не видно текста {text!r} у ({x}, {y}) мм")
+        for (x, y), (a, b) in self.segments + self.table_lines:
+            count = round(max(abs(x-a), abs(y-b))*2)
+            for i in range(count):
+                alpha = (i+.5)/count
+                h = int(scale*(x + alpha*(a-x)))
+                v = int(scale*(y + alpha*(b-y)))
+                if pixels[v*pix.stride+h] > 170:
+                    raise ValueError(f"Разрыв линии в PDF около ({h/scale}, {v/scale}) мм")
+
+
+def draw(font, pins, blocks, page, total, code, name, version, organization, te4, occupied,
+         instructions=(), double_head=False):
+    sheet = Sheet(font,double_head)
+    sheet.frame(code, name, page, total, version or None, kind="соединений")
+    if page == 1:
+        if organization:
+            sheet.field(390, 284.5, organization, 46)
+        if len(instructions) > 2:
+            raise ValueError("Для трёх и более строк технических указаний скорректируй компоновку")
+        for i, line in enumerate(instructions):
+            cy = 231.5 - (len(instructions)-1-i)*6.5
+            size = text_size(font, line, 180)
+            sheet.label(232, cy, line, size, anchor="start")
+            sheet.labels.append((322, cy, 180, line))
+    spare = USABLE - sum(item[1] for item in blocks)
+    gap = spare / (len(blocks) + 1)
+    y = 35 + gap
+    for j, (block, height, part, count) in enumerate(blocks, 1):
+        sheet.route(block, pins, y, part, count, j, occupied)
+        y += height + gap
+    notes = ["Расположение соединителей условное."]
+    if te4:
+        notes.append(f"Адреса соединений см. {te4}.")
+    if not pins:
+        notes.append("Сверка с исходными цепями не выполнена.")
+    for i, line in enumerate(notes):
+        sheet.label(35, 249+8*i, line, anchor="start")
+    return sheet
+
+
+def check_page(page, form, first, version, code):
+    size, _, issues = inspect(page, "A3" if form == "E3" else "A4")
+    issues.extend(check_frame(page, form, first, bool(version)))
+    if version and read_version(page, form, first) != version:
+        issues.append("Не совпала версия в графе 35")
+    if "".join(code.split()) not in "".join(page.get_text().split()):
+        issues.append(f"Нет обозначения {code}")
+    if form == "E3" and any("osifont" not in f[3].lower() for f in page.get_fonts()):
+        issues.append("Проверь подстановку шрифта osifont")
+    if issues:
+        raise ValueError(f"Лист {page.number + 1}, {size}. " + ", ".join(issues))
+
+
+def generate(source, destination, name, code, *, reference=None, version="", organization="",
+             te4=False, instructions=(), double_head=False):
+    if destination.exists() or destination.is_symlink():
+        raise FileExistsError(f"Нужен новый каталог {destination}")
+    if not code.endswith("Э4") or code.endswith("ТЭ4") or not code[:-2].strip():
+        raise ValueError("Укажи обозначение с кириллическим кодом Э4")
+    font = Lettering()
+    text_size(font, name, 66)
+    text_size(font, code, 66)
+    if version:
+        text_size(font, version, 8, (2.5,))
+    sources = {"wiring": source}
+    if reference:
+        sources["reference"] = reference
+
+    def sources_hash():
+        return {key: sha256(path.read_bytes()).hexdigest() for key, path in sources.items()}
+
+    inputs = sources_hash()
+    pins = read_pins(reference) if reference else None
+    rows = read_schedule(source, pins)
+    pages = plan(rows)
+    occupied = cable_usage(rows)
+    table = code[:-2] + "ТЭ4" if te4 else ""
+    report = dict(code=code, version=version, input_sha256=inputs, contacts=2*len(rows),
+                  connections=len(rows), sheets=len(pages), reference_checked=bool(pins),
+                  occupied_in_partial_cables=occupied,
+                  harnesses=len({r.group for r in rows if r.kind == "Жгут"}),
+                  cables=len({r.group for r in rows if r.kind == "Кабель"}))
+    destination.parent.mkdir(exist_ok=True, parents=True)
+    with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
+        folder = Path(tmp).resolve()
+        with fitz.open() as merged:
+            for i, blocks in enumerate(pages, 1):
+                sheet = draw(font, pins, blocks, i, len(pages), code, name, version,
+                             organization, table, occupied, instructions, double_head)
+                svg = folder/f"E4-{i:02d}.svg"
+                sheet.write(svg)
+                pdf = svg.with_suffix(".pdf")
+                job = subprocess.run(["inkscape", str(svg), "--export-area-page", "-o", str(pdf)],
+                                     capture_output=True, timeout=90)
+                if job.returncode:
+                    raise ValueError(job.stderr.decode(errors="replace")[-512:])
+                with fitz.open(pdf) as part:
+                    if len(part) != 1:
+                        raise ValueError("Ожидается один лист на SVG")
+                    merged.insert_pdf(part)
+                pdf.unlink()
+            merged.set_metadata({"title": f"{code} — {name}. Схема электрическая соединений"})
+            merged.save(folder/"E4.pdf", garbage=3, deflate=True)
+        if table:
+            try:
+                _, report["table_sheets"] = table_pdf(source, folder/"TE4.pdf", name, table,
+                                                      reference=reference, organization=organization,
+                                                      version=version)
+            except ValueError as exc:
+                raise ValueError(f"Отдельная таблица ТЭ4. {exc}") from exc
+        # E3 is pdfcheck's key for graphical forms 1 and 2a, also used for Э4.
+        from connectorcheck import inspect as inspect_tables
+        report["connectors"] = []
+        with fitz.open(folder/"E4.pdf") as doc:
+            if len(doc) != len(pages):
+                raise ValueError("Проверь число листов Э4")
+            for i, page in enumerate(doc):
+                check_page(page, "E3", i == 0, version, code)
+                sheet = draw(font, pins, pages[i], i+1, len(pages), code, name, version,
+                             organization, table, occupied, instructions, double_head)
+                sheet.check_print(page)
+                tables = inspect_tables(folder/f"E4-{i+1:02}.svg", page)
+                if len(tables)!=2*len(pages[i]):
+                    raise ValueError(f"Э4. Проверь число таблиц на листе {i+1}")
+                report["connectors"].extend(dict(page=i+1,**row) for row in tables)
+        if table:
+            with fitz.open(folder/"TE4.pdf") as doc:
+                if len(doc) != report["table_sheets"]:
+                    raise ValueError("Проверь число листов ТЭ4")
+                for i, page in enumerate(doc):
+                    check_page(page, "TE4", i == 0, version, table)
+        if sources_hash() != inputs:
+            raise ValueError("Исходные файлы изменились во время сборки")
+        report["sha256"] = {p.name: sha256(p.read_bytes()).hexdigest() for p in sorted(folder.iterdir())}
+        (folder/"checks.json").write_text(json.dumps(report, ensure_ascii=False, indent=2)+"\n",
+                                           encoding="utf-8")
+        folder.rename(destination)
+    return report
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("source", type=Path)
+    cli.add_argument("destination", type=Path, help="Новый каталог комплекта")
+    cli.add_argument("--name", required=True)
+    cli.add_argument("--code", required=True)
+    cli.add_argument("--reference", type=Path, help="Эталон только монтажных контактов")
+    cli.add_argument("--version", default="")
+    cli.add_argument("--organization", default="")
+    cli.add_argument("--te4", action="store_true", help="Одновременно собрать отдельную ТЭ4")
+    cli.add_argument("--double-head", action="store_true", help="Двойная черта под головкой таблиц контактов")
+    cli.add_argument("--instruction", dest="instructions", action="append", default=[],
+                     help="Строка общего технического указания, до двух строк на первом листе")
+    args = cli.parse_args()
+    try:
+        result = generate(**vars(args))
+    except (ValueError, KeyError, OSError, ET.ParseError, subprocess.TimeoutExpired) as exc:
+        sys.exit(f"Проверь данные и экспорт Э4. {exc}")
+    print(f"Соединений {result['connections']}, листов Э4 {result['sheets']}.",
+          "Сверено с эталоном." if result["reference_checked"] else "Без независимой сверки цепей.")

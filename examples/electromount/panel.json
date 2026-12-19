@@ -1,0 +1,19 @@
+{
+  "code": "УЧЕБ.468353.021МЭ",
+  "name": "Панель коммутации",
+  "panel_mm": [330, 136],
+  "cover_mm": [112, 52, 106, 34],
+  "blocks": [
+    {"ref": "XT1", "side": "left",  "x": 44,  "y": 24,  "pitch": 10, "pins": [1, 2, 3]},
+    {"ref": "XS1", "side": "right", "x": 286, "y": 32,  "pitch": 10, "pins": [1, 2, 3]},
+    {"ref": "XT2", "side": "left",  "x": 44,  "y": 94,  "pitch": 10, "pins": [1, 2]},
+    {"ref": "XS2", "side": "right", "x": 286, "y": 102, "pitch": 10, "pins": [1, 2]}
+  ],
+  "wires": [
+    {"mark": "1", "pos": 21, "from": "XT1:1", "to": "XS1:1", "bend_x": 258},
+    {"mark": "2", "pos": 21, "from": "XT1:2", "to": "XS1:2", "bend_x": 246},
+    {"mark": "3", "pos": 21, "from": "XT1:3", "to": "XS1:3", "bend_x": 234},
+    {"mark": "4", "pos": 22, "from": "XT2:1", "to": "XS2:1", "bend_x": 96},
+    {"mark": "5", "pos": 22, "from": "XT2:2", "to": "XS2:2", "bend_x": 84}
+  ]
+}

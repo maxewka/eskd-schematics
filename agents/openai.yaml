@@ -1,0 +1,6 @@
+interface:
+  display_name: "ЕСКД · Электроника"
+  short_description: "ЕСКД и ГОСТ в электронике · схемы, платы, сборки и графики"
+  default_prompt: "Используй $eskd-schematics для оформления и проверки документов электроники по ЕСКД. Сохрани связи и укажи проверенные основания."
+policy:
+  allow_implicit_invocation: true

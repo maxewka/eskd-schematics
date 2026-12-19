@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32mm" height="32mm" viewBox="-16 -16 32 32" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<title>Заземление</title>
+<desc>Учебный образец. Нормативная геометрия требует сверки.</desc>
+<g id="earth" data-symbol="earth" data-status="draft" data-pins-mm="{&quot;E&quot;:[0,-10]}" transform="translate(0 0) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="E" d="M0 -10 L0 0"/>
+<path d="M-6 0 H6 M-4 2 H4 M-2 4 H2"/>
+</g>
+</svg>

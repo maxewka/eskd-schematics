@@ -1,0 +1,139 @@
+"""PDF preflight, not a normative compliance test. Requires PyMuPDF."""
+import argparse
+import re
+import fitz
+
+MM = 25.4 / 72
+FORMATS = {"A4": (210, 297), "A3": (297, 420), "A2": (420, 594),
+           "A1": (594, 841), "A0": (841, 1189)}
+
+
+def reference_tolerance(length):
+    """ГОСТ 2.301-68, table 3. Apply separately to each side."""
+    return 1.5 if length <= 150 else 2 if length <= 600 else 3
+
+
+def inspect(page, required=None, tol=.5):
+    problems = []
+    w, h = page.rect.width * MM, page.rect.height * MM
+    fmt = next((name for name, dims in FORMATS.items()
+                if all(abs(a-b) <= (reference_tolerance(b) if tol is None else tol) for a, b in zip(sorted((w, h)), dims))), None)
+    if not fmt or required and fmt != required:
+        problems.append("проверить размер листа")
+    if fmt == "A4" and w > h:
+        problems.append("А4 горизонтально, проверить применимость")
+    media, crop = page.mediabox, page.cropbox
+    if abs(media.width-crop.width) > 1 or abs(media.height-crop.height) > 1:
+        problems.append("MediaBox и CropBox различаются, проверь обрезку")
+    content = page.get_text()
+    if not content.strip():
+        problems.append("текст не извлекается, проверить визуально")
+    if "\ufffd" in content:
+        problems.append("ошибка кодировки или подстановка глифа")
+    for item in page.get_text("words"):
+        rect = fitz.Rect(item[:4]) * page.rotation_matrix
+        if not (page.rect + (-1, -1, 1, 1)).contains(rect):
+            problems.append(f"текст у обреза {item[4]!r}")
+    fonts = page.get_fonts()
+    for xref, ext, kind, name, *_ in fonts:
+        if not xref or ext == "n/a" and kind != "Type3":
+            problems.append(f"проверить встраивание {name}")
+    refs = set(re.findall(r"(?<!\w)[A-Z]+[1-9][0-9]*(?!\w)", content))
+    return f"{fmt or '?'} {w:.2f} × {h:.2f} мм", refs, sorted(set(problems))
+
+
+def read_version(page, form, first=True):
+    """Read graph 35 in a standard title block with selectable text."""
+    w, h = page.rect.width * MM, page.rect.height * MM
+    x = w - (15 if first else 25)
+    top = h-5-((55 if form=="E3" else 40) if first else 15)
+    chars = []
+    for item in page.get_text("words"):
+        rect = fitz.Rect(item[:4]) * page.rotation_matrix
+        a,b = (rect.x0+rect.x1)*MM/2,(rect.y0+rect.y1)*MM/2
+        if x < a < x+10 and top+5 < b < top+15:
+            chars.append((a,item[4]))
+    return "".join(t for _,t in sorted(chars))
+
+
+def check_frame(page, form, first=True, electronic=False, zones=False):
+    """Raster probes of an ordinary one-sided form. These are engineering checks."""
+    mm_scale = 6
+    pix = page.get_pixmap(matrix=fitz.Matrix(mm_scale*MM, mm_scale*MM),
+                          colorspace=fitz.csGRAY, alpha=False, annots=False)
+    w, h = page.rect.width * MM, page.rect.height * MM
+    x, b = w-190, h-5
+    top = b-((55 if form=="E3" else 40) if first else 15)
+    segments = [
+        ("левая рамка",20,5,20,b), ("правая рамка",w-5,5,w-5,b),
+        ("верхняя рамка",20,5,w-5,5), ("нижняя рамка",20,b,w-5,b),
+        ("верх надписи",x,top,w-5,top), ("левый край надписи",x,top,x,b),
+        ("графа документа",x+65,top,x+65,b),
+    ]
+    if first:
+        segments += [("низ обозначения",x+65,top+15,w-5,top+15),
+                     ("графа наименования",x+135,top+15,x+135,b)]
+    else:
+        segments += [("графа листа",x+175,top,x+175,b)]
+    if electronic:
+        vx = x+(175 if first else 165)
+        segments += [("графа версии",vx,top,vx,top+15),
+                     ("заголовок версии",vx,top+5,vx+10,top+5)]
+    if form == "TE4":
+        segments.extend((f"графа ТЭ4 x={a}",a,5,a,20) for a in (46,79,112,165))
+    if form == "PE3":
+        segments.extend((f"графа ПЭ3 x={a}",a,5,a,top) for a in ((28,48,158,168) if zones else (40,150,160)))
+    data = pix.samples_mv
+    def dark(a, b):
+        return 0 <= a < pix.width and 0 <= b < pix.height and data[b*pix.stride+a] < 170
+    notes = []
+    for label, x1, y1, x2, y2 in segments:
+        count = round(max(abs(x1-x2),abs(y1-y2))*2)
+        hits = 0
+        for i in range(count):
+            u = (i+.5)/count
+            a = round((x1+u*(x2-x1))*mm_scale)
+            b = round((y1+u*(y2-y1))*mm_scale)
+            hits += any(dark(a+j,b) if x1==x2 else dark(a,b+j) for j in range(-2,3))
+        if hits < .95*count:
+            notes.append(f"{label}: линия обнаружена на {hits/count:.0%} длины")
+    return notes
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("pdf")
+    cli.add_argument("--format", choices=FORMATS)
+    cli.add_argument("--pages", type=int)
+    cli.add_argument("--expect", nargs="+", help="Отдельные ожидаемые текстовые метки, например R1 C1")
+    cli.add_argument("--paper-tolerance", action="store_true", help="Допуски сторон по таблице 3 ГОСТ 2.301-68")
+    cli.add_argument("--form", choices=["E3","PE3","TE4"], help="Проверить рамку и часть граф, раздельные PDF")
+    cli.add_argument("--electronic", action="store_true", help="Проверить линии графы 35 вместе с --form")
+    cli.add_argument("--zones", action="store_true", help="ПЭ3 с дополнительной графой Зона")
+    cli.add_argument("--version", help="Ожидаемая версия в графе 35, подразумевает --electronic")
+    args = cli.parse_args()
+    if args.version:
+        args.electronic = True
+    if args.zones and args.form!="PE3":
+        cli.error("--zones требует --form PE3")
+    if args.electronic and not args.form:
+        cli.error("--electronic требует --form")
+    warnings, found = 0, set()
+    with fitz.open(args.pdf) as doc:
+        if args.pages and len(doc) != args.pages:
+            print(f"Ожидалось листов {args.pages}, найдено {len(doc)}")
+            warnings += 1
+        for i, page in enumerate(doc, 1):
+            size, refs, notes = inspect(page, args.format or ("A4" if args.form in ("PE3","TE4") else None),
+                                        None if args.paper_tolerance else .5)
+            if args.form:
+                notes.extend(check_frame(page, args.form, i==1, args.electronic, args.zones))
+                if args.version and read_version(page,args.form,i==1) != args.version:
+                    notes.append("не найдена ожидаемая версия в графе 35")
+            found.update(refs)
+            warnings += len(notes)
+            print(f"Лист {i}, {size}", *notes, sep=" | ")
+    for ref in sorted(set(args.expect or []) - found):
+        print(f"Не найдено в тексте PDF {ref}")
+        warnings += 1
+    raise SystemExit(int(warnings > 0))

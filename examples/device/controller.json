@@ -1,0 +1,27 @@
+{
+  "product": "Индикатор панельный",
+  "designation": "ПРИМЕР.004",
+  "organization": "Учебный пример",
+  "version": "1",
+  "flange_mm": [120, 80, 5],
+  "case_mm": [82, 44, 38],
+  "plug_mm": [20, 12, 14],
+  "panel_mm": [150, 108, 2],
+  "window_mm": [86, 48],
+  "stud_pitch_mm": [104, 64],
+  "hole_mm": 5,
+  "panel_tolerance_mm": 0.1,
+  "stud_length_mm": 12,
+  "washer_mm": [9, 4.3, 0.8],
+  "nut_mm": [7, 3.2],
+  "min_stud_end_mm": 1.5,
+  "screw_pitch_mm": [70, 34],
+  "blind_thread_mm": 7,
+  "min_engagement_mm": 4,
+  "fixings_included": false,
+  "parts": [
+    {"role": "case", "position": 1, "type": "Корпус с разъёмом XP1", "quantity": 1},
+    {"role": "module", "position": 2, "type": "Модуль индикации с четырьмя шпильками М4", "quantity": 1},
+    {"role": "screw", "position": 3, "type": "Винт М3×10 с потайной головкой", "quantity": 4}
+  ]
+}

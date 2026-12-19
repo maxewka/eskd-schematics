@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32mm" height="32mm" viewBox="-16 -16 32 32" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<title>Бесшумное заземление</title>
+<desc>Учебный образец. Нормативная геометрия требует сверки.</desc>
+<g id="quiet" data-symbol="quiet" data-status="draft" data-pins-mm="{&quot;E&quot;:[0,-12]}" transform="translate(0 0) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="E" d="M0 -12 L0 0"/>
+<path d="M-5 0 H5 M-3 2 H3 M-1 4 H1"/><path d="M-7.5 0 A7.5 7.5 0 0 1 7.5 0"/>
+</g>
+</svg>

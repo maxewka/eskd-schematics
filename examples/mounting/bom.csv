@@ -1,0 +1,8 @@
+Reference,Quantity,Value,DNP,Footprint
+C1,1,100n,no,Example:C_0805
+D1,1,LED,no,Example:LED_1206
+J1,1,Terminal 2P,no,Example:Terminal_2x5.08
+J2,1,Header 2P,no,Example:Header_2x2.54
+R1,1,1k,no,Example:R_0805
+R2,0,10k,yes,Example:R_0805
+U1,1,SOIC-8,no,Example:SOIC-8

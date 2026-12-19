@@ -1,0 +1,226 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420mm" height="297mm" viewBox="0 0 420 297" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<title>Источники, датчики и аналоговые узлы</title>
+<desc>Учебный образец. Нормативная геометрия требует сверки.</desc>
+<text x="18" y="15.273" font-family="Liberation Sans, Arial, sans-serif" font-size="3.8" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="start">ЭЛЕКТРОНИКА    /    СПРАВОЧНИК УГО</text>
+<text x="18" y="28.8475" font-family="Liberation Sans, Arial, sans-serif" font-size="8.5" font-weight="bold" font-style="normal" fill="#143442" stroke="none" text-anchor="start">Источники, датчики и аналоговые узлы</text>
+<text x="18" y="37.3735" font-family="Liberation Sans, Arial, sans-serif" font-size="4.1" font-weight="normal" font-style="normal" fill="#405963" stroke="none" text-anchor="start">В нижнем ряду показаны функции. Для реальной микросхемы добавь питание, служебные выводы и номера контактов.</text>
+<text x="402" y="26.675" font-family="Liberation Sans, Arial, sans-serif" font-size="5" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="end">04   /   05</text>
+<path d="M18 44 L402 44" stroke-width="0.6" stroke="#143442"/>
+<text x="56.4" y="52.9065" font-family="Liberation Sans, Arial, sans-serif" font-size="3.9" font-weight="bold" font-style="normal" fill="#143442" stroke="none" text-anchor="middle">Гальванический элемент</text>
+<g id="cell" data-symbol="cell" data-status="draft" data-pins-mm="{&quot;N&quot;:[44.4,72.5],&quot;P&quot;:[68.4,72.5]}" transform="translate(56.4 72.5) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="N" d="M-12 0 L-1 0"/>
+<path data-port="P" d="M12 0 L1 0"/>
+<path d="M-1 -2 V2 M1 -4 V4"/><path d="M3 -4 H6 M4.5 -5.5 V-2.5"/>
+</g>
+<circle cx="44.4" cy="72.5" r="0.85" fill="#006c65" stroke="none"/><text x="41.9" y="73.6055" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="end">N</text><circle cx="68.4" cy="72.5" r="0.85" fill="#006c65" stroke="none"/><text x="70.9" y="73.6055" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="start">P</text>
+<text x="23" y="94.839" font-family="Liberation Sans, Arial, sans-serif" font-size="3.4" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="start">cell</text>
+<text x="89.8" y="94.772" font-family="Liberation Sans, Arial, sans-serif" font-size="3.2" font-weight="normal" font-style="normal" fill="#405963" stroke="none" text-anchor="end">ГОСТ 2.768-90</text>
+<path d="M94.8 49 L94.8 96" stroke-width="0.2" stroke="#9eafb5"/>
+<text x="133.2" y="52.9065" font-family="Liberation Sans, Arial, sans-serif" font-size="3.9" font-weight="bold" font-style="normal" fill="#143442" stroke="none" text-anchor="middle">Батарея элементов</text>
+<g id="battery" data-symbol="battery" data-status="draft" data-pins-mm="{&quot;N&quot;:[121.19999999999999,72.5],&quot;P&quot;:[145.2,72.5]}" transform="translate(133.2 72.5) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="N" d="M-12 0 L-7 0"/>
+<path data-port="P" d="M12 0 L7 0"/>
+<path d="M-7 -2 V2 M-5 -4 V4 M5 -2 V2 M7 -4 V4 M-5 0 H-2.5 M-1 0 H1 M2.5 0 H5"/>
+</g>
+<circle cx="121.19999999999999" cy="72.5" r="0.85" fill="#006c65" stroke="none"/><text x="118.7" y="73.6055" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="end">N</text><circle cx="145.2" cy="72.5" r="0.85" fill="#006c65" stroke="none"/><text x="147.7" y="73.6055" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="start">P</text>
+<text x="99.8" y="94.839" font-family="Liberation Sans, Arial, sans-serif" font-size="3.4" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="start">battery</text>
+<text x="166.6" y="94.772" font-family="Liberation Sans, Arial, sans-serif" font-size="3.2" font-weight="normal" font-style="normal" fill="#405963" stroke="none" text-anchor="end">ГОСТ 2.768-90</text>
+<path d="M171.6 49 L171.6 96" stroke-width="0.2" stroke="#9eafb5"/>
+<text x="210" y="52.9065" font-family="Liberation Sans, Arial, sans-serif" font-size="3.9" font-weight="bold" font-style="normal" fill="#143442" stroke="none" text-anchor="middle">Термопара</text>
+<g id="thermocouple" data-symbol="thermocouple" data-status="draft" data-pins-mm="{&quot;A&quot;:[205.0,60.5],&quot;B&quot;:[215.0,60.5]}" transform="translate(210.0 72.5) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="A" d="M-5 -12 L-5 -4"/>
+<path data-port="B" d="M5 -12 L5 -4"/>
+<path d="M-5 -4 L0 6 L5 -4"/>
+</g>
+<circle cx="205.0" cy="60.5" r="0.85" fill="#006c65" stroke="none"/><text x="205" y="58.4055" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="middle">A</text><circle cx="215.0" cy="60.5" r="0.85" fill="#006c65" stroke="none"/><text x="215" y="58.4055" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="middle">B</text>
+<text x="176.6" y="94.839" font-family="Liberation Sans, Arial, sans-serif" font-size="3.4" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="start">thermocouple</text>
+<text x="243.4" y="94.772" font-family="Liberation Sans, Arial, sans-serif" font-size="3.2" font-weight="normal" font-style="normal" fill="#405963" stroke="none" text-anchor="end">ГОСТ 2.768-90</text>
+<path d="M248.39999999999998 49 L248.39999999999998 96" stroke-width="0.2" stroke="#9eafb5"/>
+<text x="286.8" y="52.9065" font-family="Liberation Sans, Arial, sans-serif" font-size="3.9" font-weight="bold" font-style="normal" fill="#143442" stroke="none" text-anchor="middle">Катушка реле</text>
+<g id="coil" data-symbol="coil" data-status="draft" data-pins-mm="{&quot;A1&quot;:[286.79999999999995,60.5],&quot;A2&quot;:[286.79999999999995,84.5]}" transform="translate(286.79999999999995 72.5) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="A1" d="M0 -12 L0 -3"/>
+<path data-port="A2" d="M0 12 L0 3"/>
+<rect x="-6" y="-3" width="12" height="6"/>
+</g>
+<circle cx="286.79999999999995" cy="60.5" r="0.85" fill="#006c65" stroke="none"/><text x="286.8" y="58.4055" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="middle">A1</text><circle cx="286.79999999999995" cy="84.5" r="0.85" fill="#006c65" stroke="none"/><text x="286.8" y="88.8055" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="middle">A2</text>
+<text x="253.4" y="94.839" font-family="Liberation Sans, Arial, sans-serif" font-size="3.4" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="start">coil</text>
+<text x="320.2" y="94.772" font-family="Liberation Sans, Arial, sans-serif" font-size="3.2" font-weight="normal" font-style="normal" fill="#405963" stroke="none" text-anchor="end">ГОСТ 2.756-76</text>
+<path d="M325.2 49 L325.2 96" stroke-width="0.2" stroke="#9eafb5"/>
+<text x="363.6" y="52.9065" font-family="Liberation Sans, Arial, sans-serif" font-size="3.9" font-weight="bold" font-style="normal" fill="#143442" stroke="none" text-anchor="middle">Пьезоэлемент</text>
+<g id="piezo" data-symbol="piezo" data-status="draft" data-pins-mm="{&quot;A&quot;:[351.59999999999997,72.5],&quot;B&quot;:[375.59999999999997,72.5]}" transform="translate(363.59999999999997 72.5) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="A" d="M-12 0 L-3 0"/>
+<path data-port="B" d="M12 0 L3 0"/>
+<rect x="-1.5" y="-7.5" width="3" height="15"/><path d="M-3 -6 V6 M3 -6 V6"/>
+</g>
+<circle cx="351.59999999999997" cy="72.5" r="0.85" fill="#006c65" stroke="none"/><text x="349.1" y="73.6055" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="end">A</text><circle cx="375.59999999999997" cy="72.5" r="0.85" fill="#006c65" stroke="none"/><text x="378.1" y="73.6055" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="start">B</text>
+<text x="330.2" y="94.839" font-family="Liberation Sans, Arial, sans-serif" font-size="3.4" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="start">piezo</text>
+<text x="397" y="94.772" font-family="Liberation Sans, Arial, sans-serif" font-size="3.2" font-weight="normal" font-style="normal" fill="#405963" stroke="none" text-anchor="end">ГОСТ 2.736-68</text>
+<path d="M18 100 L402 100" stroke-width="0.22" stroke="#9eafb5"/>
+<text x="56.4" y="107.906" font-family="Liberation Sans, Arial, sans-serif" font-size="3.9" font-weight="bold" font-style="normal" fill="#143442" stroke="none" text-anchor="middle">Лампа накаливания</text>
+<g id="lamp" data-symbol="lamp" data-status="draft" data-pins-mm="{&quot;A&quot;:[44.4,127.5],&quot;B&quot;:[68.4,127.5]}" transform="translate(56.4 127.5) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="A" d="M-12 0 L-5 0"/>
+<path data-port="B" d="M12 0 L5 0"/>
+<circle cx="0" cy="0" r="5"/><path d="M-3.536 -3.536 L3.536 3.536 M-3.536 3.536 L3.536 -3.536"/>
+</g>
+<circle cx="44.4" cy="127.5" r="0.85" fill="#006c65" stroke="none"/><text x="41.9" y="128.606" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="end">A</text><circle cx="68.4" cy="127.5" r="0.85" fill="#006c65" stroke="none"/><text x="70.9" y="128.606" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="start">B</text>
+<text x="23" y="149.839" font-family="Liberation Sans, Arial, sans-serif" font-size="3.4" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="start">lamp</text>
+<text x="89.8" y="149.772" font-family="Liberation Sans, Arial, sans-serif" font-size="3.2" font-weight="normal" font-style="normal" fill="#405963" stroke="none" text-anchor="end">ГОСТ 2.732-68</text>
+<path d="M94.8 104 L94.8 151" stroke-width="0.2" stroke="#9eafb5"/>
+<text x="133.2" y="107.906" font-family="Liberation Sans, Arial, sans-serif" font-size="3.9" font-weight="bold" font-style="normal" fill="#143442" stroke="none" text-anchor="middle">Несимметричная антенна</text>
+<g id="antenna" data-symbol="antenna" data-status="draft" data-pins-mm="{&quot;RF&quot;:[133.2,139.5]}" transform="translate(133.2 127.5) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="RF" d="M0 12 L0 0"/>
+<path d="M-5 -8.66 L0 0 L5 -8.66 M0 0 V-8.66"/>
+</g>
+<circle cx="133.2" cy="139.5" r="0.85" fill="#006c65" stroke="none"/><text x="133.2" y="143.805" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="middle">RF</text>
+<text x="99.8" y="149.839" font-family="Liberation Sans, Arial, sans-serif" font-size="3.4" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="start">antenna</text>
+<text x="166.6" y="149.772" font-family="Liberation Sans, Arial, sans-serif" font-size="3.2" font-weight="normal" font-style="normal" fill="#405963" stroke="none" text-anchor="end">ГОСТ 2.735-68</text>
+<path d="M171.6 104 L171.6 151" stroke-width="0.2" stroke="#9eafb5"/>
+<text x="210" y="107.906" font-family="Liberation Sans, Arial, sans-serif" font-size="3.9" font-weight="bold" font-style="normal" fill="#143442" stroke="none" text-anchor="middle">Терморезистор, ТКС &gt; 0</text>
+<g id="ptc" data-symbol="ptc" data-status="draft" data-pins-mm="{&quot;A&quot;:[198.0,127.5],&quot;B&quot;:[222.0,127.5]}" transform="translate(210.0 127.5) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="A" d="M-12 0 L-5 0"/>
+<path data-port="B" d="M12 0 L5 0"/>
+<rect x="-5" y="-2" width="10" height="4"/><path d="M-9 5 H-5 L5 -5"/><text x="1" y="6.13514" font-family="osifont, Liberation Sans, sans-serif" font-size="3.38848" font-weight="normal" font-style="italic" fill="#111111" stroke="none" text-anchor="middle">t°</text>
+</g>
+<circle cx="198.0" cy="127.5" r="0.85" fill="#006c65" stroke="none"/><text x="195.5" y="128.606" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="end">A</text><circle cx="222.0" cy="127.5" r="0.85" fill="#006c65" stroke="none"/><text x="224.5" y="128.606" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="start">B</text>
+<text x="176.6" y="149.839" font-family="Liberation Sans, Arial, sans-serif" font-size="3.4" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="start">ptc</text>
+<text x="243.4" y="149.772" font-family="Liberation Sans, Arial, sans-serif" font-size="3.2" font-weight="normal" font-style="normal" fill="#405963" stroke="none" text-anchor="end">ГОСТ 2.728-74</text>
+<path d="M248.39999999999998 104 L248.39999999999998 151" stroke-width="0.2" stroke="#9eafb5"/>
+<text x="286.8" y="107.906" font-family="Liberation Sans, Arial, sans-serif" font-size="3.9" font-weight="bold" font-style="normal" fill="#143442" stroke="none" text-anchor="middle">Терморезистор, ТКС &lt; 0</text>
+<g id="ntc" data-symbol="ntc" data-status="draft" data-pins-mm="{&quot;A&quot;:[274.79999999999995,127.5],&quot;B&quot;:[298.79999999999995,127.5]}" transform="translate(286.79999999999995 127.5) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="A" d="M-12 0 L-5 0"/>
+<path data-port="B" d="M12 0 L5 0"/>
+<rect x="-5" y="-2" width="10" height="4"/><path d="M-9 5 H-5 L5 -5"/><text x="1" y="6.13514" font-family="osifont, Liberation Sans, sans-serif" font-size="3.38848" font-weight="normal" font-style="italic" fill="#111111" stroke="none" text-anchor="middle">−t°</text>
+</g>
+<circle cx="274.79999999999995" cy="127.5" r="0.85" fill="#006c65" stroke="none"/><text x="272.3" y="128.606" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="end">A</text><circle cx="298.79999999999995" cy="127.5" r="0.85" fill="#006c65" stroke="none"/><text x="301.3" y="128.606" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="start">B</text>
+<text x="253.4" y="149.839" font-family="Liberation Sans, Arial, sans-serif" font-size="3.4" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="start">ntc</text>
+<text x="320.2" y="149.772" font-family="Liberation Sans, Arial, sans-serif" font-size="3.2" font-weight="normal" font-style="normal" fill="#405963" stroke="none" text-anchor="end">ГОСТ 2.728-74</text>
+<path d="M325.2 104 L325.2 151" stroke-width="0.2" stroke="#9eafb5"/>
+<text x="363.6" y="107.906" font-family="Liberation Sans, Arial, sans-serif" font-size="3.9" font-weight="bold" font-style="normal" fill="#143442" stroke="none" text-anchor="middle">Варистор</text>
+<g id="varistor" data-symbol="varistor" data-status="draft" data-pins-mm="{&quot;A&quot;:[351.59999999999997,127.5],&quot;B&quot;:[375.59999999999997,127.5]}" transform="translate(363.59999999999997 127.5) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="A" d="M-12 0 L-5 0"/>
+<path data-port="B" d="M12 0 L5 0"/>
+<rect x="-5" y="-2" width="10" height="4"/><path d="M-9 5 H-5 L5 -5"/><text x="1" y="6.13514" font-family="osifont, Liberation Sans, sans-serif" font-size="3.38848" font-weight="normal" font-style="italic" fill="#111111" stroke="none" text-anchor="middle">U</text>
+</g>
+<circle cx="351.59999999999997" cy="127.5" r="0.85" fill="#006c65" stroke="none"/><text x="349.1" y="128.606" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="end">A</text><circle cx="375.59999999999997" cy="127.5" r="0.85" fill="#006c65" stroke="none"/><text x="378.1" y="128.606" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="start">B</text>
+<text x="330.2" y="149.839" font-family="Liberation Sans, Arial, sans-serif" font-size="3.4" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="start">varistor</text>
+<text x="397" y="149.772" font-family="Liberation Sans, Arial, sans-serif" font-size="3.2" font-weight="normal" font-style="normal" fill="#405963" stroke="none" text-anchor="end">ГОСТ 2.728-74</text>
+<path d="M18 155 L402 155" stroke-width="0.22" stroke="#9eafb5"/>
+<text x="56.4" y="162.906" font-family="Liberation Sans, Arial, sans-serif" font-size="3.9" font-weight="bold" font-style="normal" fill="#143442" stroke="none" text-anchor="middle">Фоторезистор</text>
+<g id="photo_r" data-symbol="photo_r" data-status="draft" data-pins-mm="{&quot;A&quot;:[44.4,182.5],&quot;B&quot;:[68.4,182.5]}" transform="translate(56.4 182.5) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="A" d="M-12 0 L-5 0"/>
+<path data-port="B" d="M12 0 L5 0"/>
+<rect x="-5" y="-2" width="10" height="4"/><path d="M-7 -9 L-2 -4" stroke-width="0.35" stroke="black"/><path d="M0 0 L-1.8 -0.63 V0.63 Z" transform="translate(-2 -4) rotate(45)" fill="black" stroke="none"/><path d="M-4 -9 L1 -4" stroke-width="0.35" stroke="black"/><path d="M0 0 L-1.8 -0.63 V0.63 Z" transform="translate(1 -4) rotate(45)" fill="black" stroke="none"/>
+</g>
+<circle cx="44.4" cy="182.5" r="0.85" fill="#006c65" stroke="none"/><text x="41.9" y="183.606" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="end">A</text><circle cx="68.4" cy="182.5" r="0.85" fill="#006c65" stroke="none"/><text x="70.9" y="183.606" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="start">B</text>
+<text x="23" y="204.839" font-family="Liberation Sans, Arial, sans-serif" font-size="3.4" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="start">photo_r</text>
+<text x="89.8" y="204.772" font-family="Liberation Sans, Arial, sans-serif" font-size="3.2" font-weight="normal" font-style="normal" fill="#405963" stroke="none" text-anchor="end">ГОСТ 2.730-73</text>
+<path d="M94.8 159 L94.8 206" stroke-width="0.2" stroke="#9eafb5"/>
+<text x="133.2" y="162.906" font-family="Liberation Sans, Arial, sans-serif" font-size="3.9" font-weight="bold" font-style="normal" fill="#143442" stroke="none" text-anchor="middle">Фототранзистор NPN</text>
+<g id="photo_npn" data-symbol="photo_npn" data-status="draft" data-pins-mm="{&quot;E&quot;:[139.2,170.5],&quot;C&quot;:[139.2,194.5]}" transform="translate(133.2 182.5) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="E" d="M6 -12 L6 -6"/>
+<path data-port="C" d="M6 12 L6 6"/>
+<path d="M-1 -5 V5 M-1 2 L6 6"/><path d="M-1 -2 L6 -6" stroke-width="0.35" stroke="black"/><path d="M0 0 L-2.8 -0.9799999999999999 V0.9799999999999999 Z" transform="translate(6 -6) rotate(-29.7449)" fill="black" stroke="none"/><path d="M-11 -5 L-6 0" stroke-width="0.35" stroke="black"/><path d="M0 0 L-1.8 -0.63 V0.63 Z" transform="translate(-6 0) rotate(45)" fill="black" stroke="none"/><path d="M-8 -5 L-3 0" stroke-width="0.35" stroke="black"/><path d="M0 0 L-1.8 -0.63 V0.63 Z" transform="translate(-3 0) rotate(45)" fill="black" stroke="none"/>
+</g>
+<circle cx="139.2" cy="170.5" r="0.85" fill="#006c65" stroke="none"/><text x="139.2" y="168.406" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="middle">E</text><circle cx="139.2" cy="194.5" r="0.85" fill="#006c65" stroke="none"/><text x="139.2" y="198.805" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="middle">C</text>
+<text x="99.8" y="204.839" font-family="Liberation Sans, Arial, sans-serif" font-size="3.4" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="start">photo_npn</text>
+<text x="166.6" y="204.772" font-family="Liberation Sans, Arial, sans-serif" font-size="3.2" font-weight="normal" font-style="normal" fill="#405963" stroke="none" text-anchor="end">ГОСТ 2.730-73</text>
+<path d="M171.6 159 L171.6 206" stroke-width="0.2" stroke="#9eafb5"/>
+<text x="210" y="162.906" font-family="Liberation Sans, Arial, sans-serif" font-size="3.9" font-weight="bold" font-style="normal" fill="#143442" stroke="none" text-anchor="middle">Диодный оптрон</text>
+<g id="opto_d" data-symbol="opto_d" data-status="draft" data-pins-mm="{&quot;A&quot;:[203.0,170.5],&quot;K&quot;:[203.0,194.5],&quot;A2&quot;:[217.0,170.5],&quot;K2&quot;:[217.0,194.5]}" transform="translate(210.0 182.5) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="A" d="M-7 -12 L-7 -2"/>
+<path data-port="K" d="M-7 12 L-7 2"/>
+<path data-port="A2" d="M7 -12 L7 -2"/>
+<path data-port="K2" d="M7 12 L7 2"/>
+<rect x="-12" y="-5" width="24" height="10" rx="5"/><path d="M-9.3 -2 H-4.7 L-7 2 Z M-9.3 2 H-4.7 M-7 -2 V2"/><path d="M-3 -1.5 L3 -1.5" stroke-width="0.35" stroke="black"/><path d="M0 0 L-2.2 -0.77 V0.77 Z" transform="translate(3 -1.5) rotate(0)" fill="black" stroke="none"/><path d="M-3 1.5 L3 1.5" stroke-width="0.35" stroke="black"/><path d="M0 0 L-2.2 -0.77 V0.77 Z" transform="translate(3 1.5) rotate(0)" fill="black" stroke="none"/><path d="M4.7 -2 H9.3 L7 2 Z M4.7 2 H9.3 M7 -2 V2"/>
+</g>
+<circle cx="203.0" cy="170.5" r="0.85" fill="#006c65" stroke="none"/><text x="203" y="168.406" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="middle">A</text><circle cx="203.0" cy="194.5" r="0.85" fill="#006c65" stroke="none"/><text x="203" y="198.805" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="middle">K</text><circle cx="217.0" cy="170.5" r="0.85" fill="#006c65" stroke="none"/><text x="217" y="168.406" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="middle">A2</text><circle cx="217.0" cy="194.5" r="0.85" fill="#006c65" stroke="none"/><text x="217" y="198.805" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="middle">K2</text>
+<text x="176.6" y="204.839" font-family="Liberation Sans, Arial, sans-serif" font-size="3.4" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="start">opto_d</text>
+<text x="243.4" y="204.772" font-family="Liberation Sans, Arial, sans-serif" font-size="3.2" font-weight="normal" font-style="normal" fill="#405963" stroke="none" text-anchor="end">ГОСТ 2.730-73</text>
+<path d="M248.39999999999998 159 L248.39999999999998 206" stroke-width="0.2" stroke="#9eafb5"/>
+<text x="286.8" y="162.906" font-family="Liberation Sans, Arial, sans-serif" font-size="3.9" font-weight="bold" font-style="normal" fill="#143442" stroke="none" text-anchor="middle">Транзисторный оптрон</text>
+<g id="opto_npn" data-symbol="opto_npn" data-status="draft" data-pins-mm="{&quot;A&quot;:[279.79999999999995,170.5],&quot;K&quot;:[279.79999999999995,194.5],&quot;C&quot;:[293.79999999999995,170.5],&quot;E&quot;:[293.79999999999995,194.5]}" transform="translate(286.79999999999995 182.5) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="A" d="M-7 -12 L-7 -2"/>
+<path data-port="K" d="M-7 12 L-7 2"/>
+<path data-port="C" d="M7 -12 L7 -3"/>
+<path data-port="E" d="M7 12 L7 3"/>
+<rect x="-12" y="-5" width="24" height="10" rx="5"/><path d="M-9.3 -2 H-4.7 L-7 2 Z M-9.3 2 H-4.7 M-7 -2 V2"/><path d="M-3 -1.5 L3 -1.5" stroke-width="0.35" stroke="black"/><path d="M0 0 L-2.2 -0.77 V0.77 Z" transform="translate(3 -1.5) rotate(0)" fill="black" stroke="none"/><path d="M-3 1.5 L3 1.5" stroke-width="0.35" stroke="black"/><path d="M0 0 L-2.2 -0.77 V0.77 Z" transform="translate(3 1.5) rotate(0)" fill="black" stroke="none"/><path d="M4.5 -2 V2 M4.5 -1 L7 -3"/><path d="M4.5 1 L7 3" stroke-width="0.35" stroke="black"/><path d="M0 0 L-1.8 -0.63 V0.63 Z" transform="translate(7 3) rotate(38.6598)" fill="black" stroke="none"/>
+</g>
+<circle cx="279.79999999999995" cy="170.5" r="0.85" fill="#006c65" stroke="none"/><text x="279.8" y="168.406" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="middle">A</text><circle cx="279.79999999999995" cy="194.5" r="0.85" fill="#006c65" stroke="none"/><text x="279.8" y="198.805" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="middle">K</text><circle cx="293.79999999999995" cy="170.5" r="0.85" fill="#006c65" stroke="none"/><text x="293.8" y="168.406" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="middle">C</text><circle cx="293.79999999999995" cy="194.5" r="0.85" fill="#006c65" stroke="none"/><text x="293.8" y="198.805" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="middle">E</text>
+<text x="253.4" y="204.839" font-family="Liberation Sans, Arial, sans-serif" font-size="3.4" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="start">opto_npn</text>
+<text x="320.2" y="204.772" font-family="Liberation Sans, Arial, sans-serif" font-size="3.2" font-weight="normal" font-style="normal" fill="#405963" stroke="none" text-anchor="end">ГОСТ 2.730-73</text>
+<path d="M325.2 159 L325.2 206" stroke-width="0.2" stroke="#9eafb5"/>
+<text x="363.6" y="162.906" font-family="Liberation Sans, Arial, sans-serif" font-size="3.9" font-weight="bold" font-style="normal" fill="#143442" stroke="none" text-anchor="middle">Резисторный оптрон</text>
+<g id="opto_r" data-symbol="opto_r" data-status="draft" data-pins-mm="{&quot;A&quot;:[356.59999999999997,170.5],&quot;K&quot;:[356.59999999999997,194.5],&quot;R1&quot;:[370.59999999999997,170.5],&quot;R2&quot;:[370.59999999999997,194.5]}" transform="translate(363.59999999999997 182.5) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="A" d="M-7 -12 L-7 -2"/>
+<path data-port="K" d="M-7 12 L-7 2"/>
+<path data-port="R1" d="M7 -12 L7 -3.5"/>
+<path data-port="R2" d="M7 12 L7 3.5"/>
+<rect x="-12" y="-5" width="24" height="10" rx="5"/><path d="M-9.3 -2 H-4.7 L-7 2 Z M-9.3 2 H-4.7 M-7 -2 V2"/><path d="M-3 -1.5 L3 -1.5" stroke-width="0.35" stroke="black"/><path d="M0 0 L-2.2 -0.77 V0.77 Z" transform="translate(3 -1.5) rotate(0)" fill="black" stroke="none"/><path d="M-3 1.5 L3 1.5" stroke-width="0.35" stroke="black"/><path d="M0 0 L-2.2 -0.77 V0.77 Z" transform="translate(3 1.5) rotate(0)" fill="black" stroke="none"/><rect x="5.5" y="-3.5" width="3" height="7"/>
+</g>
+<circle cx="356.59999999999997" cy="170.5" r="0.85" fill="#006c65" stroke="none"/><text x="356.6" y="168.406" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="middle">A</text><circle cx="356.59999999999997" cy="194.5" r="0.85" fill="#006c65" stroke="none"/><text x="356.6" y="198.805" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="middle">K</text><circle cx="370.59999999999997" cy="170.5" r="0.85" fill="#006c65" stroke="none"/><text x="370.6" y="168.406" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="middle">R1</text><circle cx="370.59999999999997" cy="194.5" r="0.85" fill="#006c65" stroke="none"/><text x="370.6" y="198.805" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="middle">R2</text>
+<text x="330.2" y="204.839" font-family="Liberation Sans, Arial, sans-serif" font-size="3.4" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="start">opto_r</text>
+<text x="397" y="204.772" font-family="Liberation Sans, Arial, sans-serif" font-size="3.2" font-weight="normal" font-style="normal" fill="#405963" stroke="none" text-anchor="end">ГОСТ 2.730-73</text>
+<path d="M18 210 L402 210" stroke-width="0.22" stroke="#9eafb5"/>
+<text x="56.4" y="217.906" font-family="Liberation Sans, Arial, sans-serif" font-size="3.9" font-weight="bold" font-style="normal" fill="#143442" stroke="none" text-anchor="middle">Операционный усилитель</text>
+<g id="opamp" data-symbol="opamp" data-status="draft" data-pins-mm="{&quot;INV&quot;:[41.4,237.5],&quot;IN&quot;:[41.4,242.5],&quot;OUT&quot;:[71.4,237.5]}" transform="translate(56.4 237.5) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="INV" d="M-15 0 L-8 0"/>
+<path data-port="IN" d="M-15 5 L-6 5"/>
+<path data-port="OUT" d="M15 0 L6 0"/>
+<rect x="-6" y="-9" width="12" height="18"/><path d="M-4 -7 V-4 L-1 -5.5 Z"/><text x="1.7" y="-4.16" font-family="osifont, Liberation Sans, sans-serif" font-size="4" font-weight="normal" font-style="italic" fill="#111111" stroke="none" text-anchor="middle">∞</text><circle cx="-7" cy="0" r="1"/>
+</g>
+<circle cx="41.4" cy="237.5" r="0.85" fill="#006c65" stroke="none"/><text x="38.9" y="238.606" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="end">INV</text><circle cx="41.4" cy="242.5" r="0.85" fill="#006c65" stroke="none"/><text x="38.9" y="243.606" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="end">IN</text><circle cx="71.4" cy="237.5" r="0.85" fill="#006c65" stroke="none"/><text x="73.9" y="238.606" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="start">OUT</text>
+<text x="23" y="259.839" font-family="Liberation Sans, Arial, sans-serif" font-size="3.4" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="start">opamp</text>
+<text x="89.8" y="259.772" font-family="Liberation Sans, Arial, sans-serif" font-size="3.2" font-weight="normal" font-style="normal" fill="#405963" stroke="none" text-anchor="end">ГОСТ 2.759-82</text>
+<path d="M94.8 214 L94.8 261" stroke-width="0.2" stroke="#9eafb5"/>
+<text x="133.2" y="217.906" font-family="Liberation Sans, Arial, sans-serif" font-size="3.9" font-weight="bold" font-style="normal" fill="#143442" stroke="none" text-anchor="middle">Усилитель с К = −1</text>
+<g id="amp_inv" data-symbol="amp_inv" data-status="draft" data-pins-mm="{&quot;IN&quot;:[118.19999999999999,237.5],&quot;OUT&quot;:[148.2,237.5]}" transform="translate(133.2 237.5) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="IN" d="M-15 0 L-6 0"/>
+<path data-port="OUT" d="M15 0 L8 0"/>
+<rect x="-6" y="-9" width="12" height="18"/><path d="M-4 -7 V-4 L-1 -5.5 Z"/><text x="1.7" y="-4.36486" font-family="osifont, Liberation Sans, sans-serif" font-size="3.38848" font-weight="normal" font-style="italic" fill="#111111" stroke="none" text-anchor="middle">1</text><circle cx="7" cy="0" r="1"/>
+</g>
+<circle cx="118.19999999999999" cy="237.5" r="0.85" fill="#006c65" stroke="none"/><text x="115.7" y="238.606" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="end">IN</text><circle cx="148.2" cy="237.5" r="0.85" fill="#006c65" stroke="none"/><text x="150.7" y="238.606" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="start">OUT</text>
+<text x="99.8" y="259.839" font-family="Liberation Sans, Arial, sans-serif" font-size="3.4" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="start">amp_inv</text>
+<text x="166.6" y="259.772" font-family="Liberation Sans, Arial, sans-serif" font-size="3.2" font-weight="normal" font-style="normal" fill="#405963" stroke="none" text-anchor="end">ГОСТ 2.759-82</text>
+<path d="M171.6 214 L171.6 261" stroke-width="0.2" stroke="#9eafb5"/>
+<text x="210" y="217.906" font-family="Liberation Sans, Arial, sans-serif" font-size="3.9" font-weight="bold" font-style="normal" fill="#143442" stroke="none" text-anchor="middle">Усилитель с двумя выходами</text>
+<g id="amp_dual" data-symbol="amp_dual" data-status="draft" data-pins-mm="{&quot;IN&quot;:[195.0,237.5],&quot;Y1&quot;:[225.0,237.5],&quot;Y2&quot;:[225.0,242.5]}" transform="translate(210.0 237.5) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="IN" d="M-15 0 L-6 0"/>
+<path data-port="Y1" d="M15 0 L6 0"/>
+<path data-port="Y2" d="M15 5 L8 5"/>
+<rect x="-6" y="-9" width="12" height="18"/><path d="M-4 -7 V-4 L-1 -5.5 Z"/><text x="3" y="1.13514" font-family="osifont, Liberation Sans, sans-serif" font-size="3.38848" font-weight="normal" font-style="italic" fill="#111111" stroke="none" text-anchor="middle">2</text><text x="3" y="6.13514" font-family="osifont, Liberation Sans, sans-serif" font-size="3.38848" font-weight="normal" font-style="italic" fill="#111111" stroke="none" text-anchor="middle">3</text><circle cx="7" cy="5" r="1"/>
+</g>
+<circle cx="195.0" cy="237.5" r="0.85" fill="#006c65" stroke="none"/><text x="192.5" y="238.606" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="end">IN</text><circle cx="225.0" cy="237.5" r="0.85" fill="#006c65" stroke="none"/><text x="227.5" y="238.606" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="start">Y1</text><circle cx="225.0" cy="242.5" r="0.85" fill="#006c65" stroke="none"/><text x="227.5" y="243.606" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="start">Y2</text>
+<text x="176.6" y="259.839" font-family="Liberation Sans, Arial, sans-serif" font-size="3.4" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="start">amp_dual</text>
+<text x="243.4" y="259.772" font-family="Liberation Sans, Arial, sans-serif" font-size="3.2" font-weight="normal" font-style="normal" fill="#405963" stroke="none" text-anchor="end">ГОСТ 2.759-82</text>
+<path d="M248.39999999999998 214 L248.39999999999998 261" stroke-width="0.2" stroke="#9eafb5"/>
+<text x="286.8" y="217.906" font-family="Liberation Sans, Arial, sans-serif" font-size="3.9" font-weight="bold" font-style="normal" fill="#143442" stroke="none" text-anchor="middle">Суммирование</text>
+<g id="sum" data-symbol="sum" data-status="draft" data-pins-mm="{&quot;A&quot;:[271.79999999999995,234.5],&quot;B&quot;:[271.79999999999995,240.5],&quot;Y&quot;:[301.79999999999995,237.5]}" transform="translate(286.79999999999995 237.5) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="A" d="M-15 -3 L-6 -3"/>
+<path data-port="B" d="M-15 3 L-6 3"/>
+<path data-port="Y" d="M15 0 L6 0"/>
+<rect x="-6" y="-9" width="12" height="18"/><text x="0" y="-4.16" font-family="osifont, Liberation Sans, sans-serif" font-size="4" font-weight="normal" font-style="italic" fill="#111111" stroke="none" text-anchor="middle">Σ</text>
+</g>
+<circle cx="271.79999999999995" cy="234.5" r="0.85" fill="#006c65" stroke="none"/><text x="269.3" y="235.606" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="end">A</text><circle cx="271.79999999999995" cy="240.5" r="0.85" fill="#006c65" stroke="none"/><text x="269.3" y="241.606" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="end">B</text><circle cx="301.79999999999995" cy="237.5" r="0.85" fill="#006c65" stroke="none"/><text x="304.3" y="238.606" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="start">Y</text>
+<text x="253.4" y="259.839" font-family="Liberation Sans, Arial, sans-serif" font-size="3.4" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="start">sum</text>
+<text x="320.2" y="259.772" font-family="Liberation Sans, Arial, sans-serif" font-size="3.2" font-weight="normal" font-style="normal" fill="#405963" stroke="none" text-anchor="end">ГОСТ 2.759-82</text>
+<path d="M325.2 214 L325.2 261" stroke-width="0.2" stroke="#9eafb5"/>
+<text x="363.6" y="217.906" font-family="Liberation Sans, Arial, sans-serif" font-size="3.9" font-weight="bold" font-style="normal" fill="#143442" stroke="none" text-anchor="middle">Умножение</text>
+<g id="multiply" data-symbol="multiply" data-status="draft" data-pins-mm="{&quot;A&quot;:[348.59999999999997,234.5],&quot;B&quot;:[348.59999999999997,240.5],&quot;Y&quot;:[378.59999999999997,237.5]}" transform="translate(363.59999999999997 237.5) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="A" d="M-15 -3 L-6 -3"/>
+<path data-port="B" d="M-15 3 L-6 3"/>
+<path data-port="Y" d="M15 0 L6 0"/>
+<rect x="-6" y="-9" width="12" height="18"/><text x="0" y="-4.16" font-family="osifont, Liberation Sans, sans-serif" font-size="4" font-weight="normal" font-style="italic" fill="#111111" stroke="none" text-anchor="middle">XY</text>
+</g>
+<circle cx="348.59999999999997" cy="234.5" r="0.85" fill="#006c65" stroke="none"/><text x="346.1" y="235.606" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="end">A</text><circle cx="348.59999999999997" cy="240.5" r="0.85" fill="#006c65" stroke="none"/><text x="346.1" y="241.606" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="end">B</text><circle cx="378.59999999999997" cy="237.5" r="0.85" fill="#006c65" stroke="none"/><text x="381.1" y="238.606" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="start">Y</text>
+<text x="330.2" y="259.839" font-family="Liberation Sans, Arial, sans-serif" font-size="3.4" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="start">multiply</text>
+<text x="397" y="259.772" font-family="Liberation Sans, Arial, sans-serif" font-size="3.2" font-weight="normal" font-style="normal" fill="#405963" stroke="none" text-anchor="end">ГОСТ 2.759-82</text>
+<path d="M18 265 L402 265" stroke-width="0.5" stroke="#143442"/>
+<circle cx="19" cy="274" r="0.85" fill="#006c65" stroke="none"/>
+<text x="22" y="275.307" font-family="Liberation Sans, Arial, sans-serif" font-size="3.9" font-weight="normal" font-style="normal" fill="#143442" stroke="none" text-anchor="start">Бирюзовым показаны точки подключения. В схему переносят чёрную графику.</text>
+<text x="18" y="283.24" font-family="Liberation Sans, Arial, sans-serif" font-size="3.7" font-weight="normal" font-style="normal" fill="#405963" stroke="none" text-anchor="start">Учебный образец. Нормативная геометрия требует сверки.</text>
+<text x="370" y="279.24" font-family="Liberation Sans, Arial, sans-serif" font-size="3.7" font-weight="normal" font-style="normal" fill="#405963" stroke="none" text-anchor="end">При печати 100 %</text>
+<path d="M382 282 L402 282" stroke-width="0.35" stroke="black"/>
+<path d="M382 280.5 L382 283.5" stroke-width="0.35" stroke="black"/>
+<path d="M402 280.5 L402 283.5" stroke-width="0.35" stroke="black"/>
+<text x="392" y="277.173" font-family="Liberation Sans, Arial, sans-serif" font-size="3.5" font-weight="normal" font-style="normal" fill="#143442" stroke="none" text-anchor="middle">20 мм</text>
+</svg>

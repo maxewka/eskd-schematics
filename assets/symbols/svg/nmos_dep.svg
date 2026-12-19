@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32mm" height="32mm" viewBox="-16 -16 32 32" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<title>МОП обеднённого типа, n</title>
+<desc>Учебный образец. Нормативная геометрия требует сверки.</desc>
+<g id="nmos_dep" data-symbol="nmos_dep" data-status="draft" data-pins-mm="{&quot;G&quot;:[-12,5],&quot;D&quot;:[4,-12],&quot;S&quot;:[4,12]}" transform="translate(0 0) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="G" d="M-12 5 L-4 5"/>
+<path data-port="D" d="M4 -12 L4 -5"/>
+<path data-port="S" d="M4 12 L4 5"/>
+<path d="M-4 -1 V5 M-2 -5 H4 M-2 5 H4 M-2 -6 V6"/><path d="M2 0 L-2 0" stroke-width="0.35" stroke="black"/><path d="M0 0 L-2.4 -0.84 V0.84 Z" transform="translate(-2 0) rotate(180)" fill="black" stroke="none"/>
+</g>
+</svg>

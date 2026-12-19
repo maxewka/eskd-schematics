@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="38mm" height="28mm" viewBox="-19 -14 38 28" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<title>Усилитель с двумя выходами</title>
+<desc>Учебный образец. Нормативная геометрия требует сверки.</desc>
+<g id="amp_dual" data-symbol="amp_dual" data-status="draft" data-pins-mm="{&quot;IN&quot;:[-15,0],&quot;Y1&quot;:[15,0],&quot;Y2&quot;:[15,5]}" transform="translate(0 0) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="IN" d="M-15 0 L-6 0"/>
+<path data-port="Y1" d="M15 0 L6 0"/>
+<path data-port="Y2" d="M15 5 L8 5"/>
+<rect x="-6" y="-9" width="12" height="18"/><path d="M-4 -7 V-4 L-1 -5.5 Z"/><text x="3" y="1.13514" font-family="osifont, Liberation Sans, sans-serif" font-size="3.38848" font-weight="normal" font-style="italic" fill="#111111" stroke="none" text-anchor="middle">2</text><text x="3" y="6.13514" font-family="osifont, Liberation Sans, sans-serif" font-size="3.38848" font-weight="normal" font-style="italic" fill="#111111" stroke="none" text-anchor="middle">3</text><circle cx="7" cy="5" r="1"/>
+</g>
+</svg>

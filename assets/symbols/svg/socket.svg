@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32mm" height="32mm" viewBox="-16 -16 32 32" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<title>Гнездо</title>
+<desc>Учебный образец. Нормативная геометрия требует сверки.</desc>
+<g id="socket" data-symbol="socket" data-status="draft" data-pins-mm="{&quot;S&quot;:[12,0]}" transform="translate(0 0) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="S" d="M12 0 L0 0"/>
+<path d="M-3 -3 Q3 0 -3 3"/>
+</g>
+</svg>

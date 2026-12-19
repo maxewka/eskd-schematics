@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297" fill="none" stroke="black" stroke-width=".35" stroke-linecap="round" stroke-linejoin="round">
+<g id="frame">
+<rect x="20" y="5" width="185" height="287" stroke-width="0.7"/>
+<rect x="20" y="5" width="70" height="14" stroke-width="0.7"/>
+<text x="55" y="13.715" transform="rotate(180 55 12)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">ПРИМЕР Э3</text>
+<rect x="8" y="267" width="12" height="25" stroke-width="0.5"/>
+<text x="10.5" y="280.725" transform="rotate(-90 10.5 279.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">Инв. № подл.</text>
+<rect x="8" y="232" width="12" height="35" stroke-width="0.5"/>
+<text x="10.5" y="250.725" transform="rotate(-90 10.5 249.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">Подп. и дата</text>
+<rect x="8" y="207" width="12" height="25" stroke-width="0.5"/>
+<text x="10.5" y="220.725" transform="rotate(-90 10.5 219.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">Взам. инв. №</text>
+<rect x="8" y="182" width="12" height="25" stroke-width="0.5"/>
+<text x="10.5" y="195.725" transform="rotate(-90 10.5 194.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">Инв. № дубл.</text>
+<rect x="8" y="147" width="12" height="35" stroke-width="0.5"/>
+<text x="10.5" y="165.725" transform="rotate(-90 10.5 164.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">Подп. и дата</text>
+<path d="M13 292 L13 147" stroke-width="0.35"/>
+<text x="193" y="295.625" transform="rotate(0 193 294.4)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">Формат A4</text>
+<text x="108" y="295.625" transform="rotate(0 108 294.4)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">Копировал</text>
+<rect x="20" y="277" width="185" height="15" stroke-width="0.7"/>
+<path d="M185 277 L185 292" stroke-width="0.6"/>
+<path d="M185 282 L195 282" stroke-width="0.35"/>
+<text x="190" y="280.725" transform="rotate(0 190 279.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">Вер.</text>
+<text x="190" y="288.225" transform="rotate(0 190 287)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">1</text>
+<path d="M27 277 L27 292" stroke-width="0.5"/>
+<path d="M37 277 L37 292" stroke-width="0.5"/>
+<path d="M60 277 L60 292" stroke-width="0.5"/>
+<path d="M75 277 L75 292" stroke-width="0.5"/>
+<path d="M85 277 L85 292" stroke-width="0.5"/>
+<path d="M20 282 L85 282" stroke-width="0.25"/>
+<path d="M20 287 L85 287" stroke-width="0.25"/>
+<text x="23.5" y="290.725" transform="rotate(0 23.5 289.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">Изм.</text>
+<text x="32" y="290.725" transform="rotate(0 32 289.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">Лист</text>
+<text x="48.5" y="290.725" transform="rotate(0 48.5 289.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">№ докум.</text>
+<text x="67.5" y="290.725" transform="rotate(0 67.5 289.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">Подп.</text>
+<text x="80" y="290.725" transform="rotate(0 80 289.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">Дата</text>
+<path d="M195 277 L195 292" stroke-width="0.6"/>
+<path d="M195 282 L205 282" stroke-width="0.35"/>
+<text x="200" y="280.725" transform="rotate(0 200 279.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="3.38848">Лист</text>
+<text x="200" y="288.715" transform="rotate(0 200 287)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">2</text>
+<text x="135" y="286.95" transform="rotate(0 135 284.5)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="6.77697">ПРИМЕР Э3</text>
+</g>
+<text x="112.5" y="50.45" transform="rotate(0 112.5 48)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="6.77697">Фильтр и индикация</text>
+<text x="177" y="83.715" transform="rotate(0 177 82)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">XS2</text>
+<g data-eskd="part" data-ref="XS2" data-position="XS2" data-pins="{&quot;1&quot;:[157.5,100.0],&quot;2&quot;:[157.5,108.0]}"><g id="XS2" data-symbol="conn" data-status="draft" data-connector="compact" data-side="left" data-pins-mm="{&quot;1&quot;:[157.5,100.0],&quot;2&quot;:[157.5,108.0]}" transform="translate(177 100) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="1" d="M-19.5 0.0 L-12.5 0.0"/>
+<path data-port="2" d="M-19.5 8.0 L-12.5 8.0"/>
+<rect x="-12.5" y="-12.0" width="25" height="24"/><path d="M-2.5 -12.0 L-2.5 12.0" stroke-width="0.35" stroke="black"/><text x="-7.5" y="-6.86486" font-family="osifont, Liberation Sans, sans-serif" font-size="3.38848" font-weight="normal" font-style="italic" fill="#111111" stroke="none" text-anchor="middle">Конт.</text><text x="5" y="-6.86486" font-family="osifont, Liberation Sans, sans-serif" font-size="3.38848" font-weight="normal" font-style="italic" fill="#111111" stroke="none" text-anchor="middle">Цепь</text><text x="-7.5" y="1.13514" font-family="osifont, Liberation Sans, sans-serif" font-size="3.38848" font-weight="normal" font-style="italic" fill="#111111" stroke="none" text-anchor="middle">1</text><text x="5" y="1.13514" font-family="osifont, Liberation Sans, sans-serif" font-size="3.38848" font-weight="normal" font-style="italic" fill="#111111" stroke="none" text-anchor="middle">Вых.</text><text x="-7.5" y="9.13514" font-family="osifont, Liberation Sans, sans-serif" font-size="3.38848" font-weight="normal" font-style="italic" fill="#111111" stroke="none" text-anchor="middle">2</text><text x="5" y="9.13514" font-family="osifont, Liberation Sans, sans-serif" font-size="3.38848" font-weight="normal" font-style="italic" fill="#111111" stroke="none" text-anchor="middle">Общ.</text><path d="M-12.5 -4.0 L12.5 -4.0" stroke-width="0.5" stroke="black"/><path d="M-12.5 4.0 L12.5 4.0" stroke-width="0.35" stroke="black"/>
+</g></g>
+<g data-eskd="part" data-ref="L1" data-position="L1" data-pins="{&quot;1&quot;:[61,100],&quot;2&quot;:[85,100]}" data-value="47 мкГн"><g id="L1" data-symbol="l" data-status="draft" data-pins-mm="{&quot;A&quot;:[61,100],&quot;B&quot;:[85,100]}" transform="translate(73 100) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="A" d="M-12 0 L-8 0"/>
+<path data-port="B" d="M12 0 L8 0"/>
+<path d="M-8 0 a2 2 0 0 1 4 0 a2 2 0 0 1 4 0 a2 2 0 0 1 4 0 a2 2 0 0 1 4 0"/>
+</g><text x="73" y="82.715" transform="rotate(0 73 81)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">L1</text><text x="73" y="89.715" transform="rotate(0 73 88)" text-anchor="middle" fill="black" stroke="none" font-family="osifont" font-style="normal" font-size="4.74388">47 мкГн</text></g>
+<g data-eskd="part" data-ref="C2" data-position="C2" data-pins="{&quot;1&quot;:[96,128],&quot;2&quot;:[96,152]}" data-value="10 мкФ"><g id="C2" data-symbol="c" data-status="draft" data-pins-mm="{&quot;A&quot;:[96,128],&quot;B&quot;:[96,152]}" transform="translate(96 140) rotate(90)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="A" d="M-12 0 L-0.75 0"/>
+<path data-port="B" d="M12 0 L0.75 0"/>
+<path d="M-.75 -4 V4 M.75 -4 V4"/>
+</g><text x="88" y="137.715" transform="rotate(0 88 136)" text-anchor="end" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">C2</text><text x="88" y="144.715" transform="rotate(0 88 143)" text-anchor="end" fill="black" stroke="none" font-family="osifont" font-style="normal" font-size="4.74388">10 мкФ</text></g>
+<g data-eskd="part" data-ref="R1" data-position="R1" data-pins="{&quot;1&quot;:[120,108],&quot;2&quot;:[120,132]}" data-value="2,2 кОм"><g id="R1" data-symbol="r" data-status="draft" data-pins-mm="{&quot;A&quot;:[120,108],&quot;B&quot;:[120,132]}" transform="translate(120 120) rotate(90)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="A" d="M-12 0 L-5 0"/>
+<path data-port="B" d="M12 0 L5 0"/>
+<rect x="-5" y="-2" width="10" height="4"/>
+</g><text x="128" y="117.715" transform="rotate(0 128 116)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">R1</text><text x="128" y="124.715" transform="rotate(0 128 123)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="normal" font-size="4.74388">2,2 кОм</text></g>
+<g data-eskd="part" data-ref="HL1" data-position="HL1" data-pins="{&quot;1&quot;:[120,146],&quot;2&quot;:[120,170]}" data-value="L-53ID"><g id="HL1" data-symbol="led" data-status="draft" data-pins-mm="{&quot;A&quot;:[120,146],&quot;K&quot;:[120,170]}" transform="translate(120 158) rotate(90)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="A" d="M-12 0 L-3 0"/>
+<path data-port="K" d="M12 0 L3 0"/>
+<path d="M-3 -3.5 L3 0 L-3 3.5 Z M-3 0 H3"/><path d="M3 -3.5 L3 3.5" stroke-width="0.35" stroke="black"/><path d="M-2 -5 L2 -9" stroke-width="0.35" stroke="black"/><path d="M0 0 L-1.8 -0.63 V0.63 Z" transform="translate(2 -9) rotate(-45)" fill="black" stroke="none"/><path d="M1 -5 L5 -9" stroke-width="0.35" stroke="black"/><path d="M0 0 L-1.8 -0.63 V0.63 Z" transform="translate(5 -9) rotate(-45)" fill="black" stroke="none"/>
+</g><text x="132" y="155.715" transform="rotate(0 132 154)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">HL1</text><text x="132" y="162.715" transform="rotate(0 132 161)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="normal" font-size="4.74388">L-53ID</text></g>
+<line data-eskd="wire" x1="31" y1="100" x2="61" y2="100"/>
+<line data-eskd="wire" x1="85" y1="100" x2="157.5" y2="100.0"/>
+<line data-eskd="wire" x1="157.5" y1="108.0" x2="157.5" y2="180"/>
+<line data-eskd="wire" x1="157.5" y1="180" x2="31" y2="180"/>
+<line data-eskd="wire" x1="96" y1="100" x2="96" y2="128"/>
+<line data-eskd="wire" x1="96" y1="152" x2="96" y2="180"/>
+<line data-eskd="wire" x1="120" y1="100" x2="120" y2="108"/>
+<line data-eskd="wire" x1="120" y1="132" x2="120" y2="146"/>
+<line data-eskd="wire" x1="120" y1="170" x2="120" y2="180"/>
+<circle data-eskd="junction" cx="96" cy="100" r=".92" fill="black" stroke="none"/>
+<circle data-eskd="junction" cx="120" cy="100" r=".92" fill="black" stroke="none"/>
+<g data-eskd="part" data-ref="@supply" data-pins="{&quot;1&quot;:[31,100]}" data-net="ПИТ" data-to="1" data-zone="" data-target-zone="">
+<text x="31" y="96.715" transform="rotate(0 31 95)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">ПИТ (1)</text>
+</g>
+<circle data-eskd="junction" cx="96" cy="180" r=".92" fill="black" stroke="none"/>
+<circle data-eskd="junction" cx="120" cy="180" r=".92" fill="black" stroke="none"/>
+<g data-eskd="part" data-ref="@common" data-pins="{&quot;1&quot;:[31,180]}" data-net="ОБЩ" data-to="1" data-zone="" data-target-zone="">
+<text x="31" y="176.715" transform="rotate(0 31 175)" text-anchor="start" fill="black" stroke="none" font-family="osifont" font-style="italic" font-size="4.74388">ОБЩ (1)</text>
+</g>
+</svg>

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32mm" height="32mm" viewBox="-16 -16 32 32" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<title>Транзисторный оптрон</title>
+<desc>Учебный образец. Нормативная геометрия требует сверки.</desc>
+<g id="opto_npn" data-symbol="opto_npn" data-status="draft" data-pins-mm="{&quot;A&quot;:[-7,-12],&quot;K&quot;:[-7,12],&quot;C&quot;:[7,-12],&quot;E&quot;:[7,12]}" transform="translate(0 0) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="A" d="M-7 -12 L-7 -2"/>
+<path data-port="K" d="M-7 12 L-7 2"/>
+<path data-port="C" d="M7 -12 L7 -3"/>
+<path data-port="E" d="M7 12 L7 3"/>
+<rect x="-12" y="-5" width="24" height="10" rx="5"/><path d="M-9.3 -2 H-4.7 L-7 2 Z M-9.3 2 H-4.7 M-7 -2 V2"/><path d="M-3 -1.5 L3 -1.5" stroke-width="0.35" stroke="black"/><path d="M0 0 L-2.2 -0.77 V0.77 Z" transform="translate(3 -1.5) rotate(0)" fill="black" stroke="none"/><path d="M-3 1.5 L3 1.5" stroke-width="0.35" stroke="black"/><path d="M0 0 L-2.2 -0.77 V0.77 Z" transform="translate(3 1.5) rotate(0)" fill="black" stroke="none"/><path d="M4.5 -2 V2 M4.5 -1 L7 -3"/><path d="M4.5 1 L7 3" stroke-width="0.35" stroke="black"/><path d="M0 0 L-1.8 -0.63 V0.63 Z" transform="translate(7 3) rotate(38.6598)" fill="black" stroke="none"/>
+</g>
+</svg>

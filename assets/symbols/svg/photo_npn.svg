@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32mm" height="32mm" viewBox="-16 -16 32 32" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<title>Фототранзистор NPN</title>
+<desc>Учебный образец. Нормативная геометрия требует сверки.</desc>
+<g id="photo_npn" data-symbol="photo_npn" data-status="draft" data-pins-mm="{&quot;E&quot;:[6,-12],&quot;C&quot;:[6,12]}" transform="translate(0 0) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="E" d="M6 -12 L6 -6"/>
+<path data-port="C" d="M6 12 L6 6"/>
+<path d="M-1 -5 V5 M-1 2 L6 6"/><path d="M-1 -2 L6 -6" stroke-width="0.35" stroke="black"/><path d="M0 0 L-2.8 -0.9799999999999999 V0.9799999999999999 Z" transform="translate(6 -6) rotate(-29.7449)" fill="black" stroke="none"/><path d="M-11 -5 L-6 0" stroke-width="0.35" stroke="black"/><path d="M0 0 L-1.8 -0.63 V0.63 Z" transform="translate(-6 0) rotate(45)" fill="black" stroke="none"/><path d="M-8 -5 L-3 0" stroke-width="0.35" stroke="black"/><path d="M0 0 L-1.8 -0.63 V0.63 Z" transform="translate(-3 0) rotate(45)" fill="black" stroke="none"/>
+</g>
+</svg>

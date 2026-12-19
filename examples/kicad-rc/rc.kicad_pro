@@ -1,0 +1,26 @@
+{
+  "meta": {
+    "filename": "rc.kicad_pro",
+    "version": 3
+  },
+  "net_settings": {
+    "meta": {
+      "version": 5
+    },
+    "classes": [
+      {
+        "name": "Default",
+        "wire_width": 14
+      }
+    ]
+  },
+  "schematic": {
+    "meta": {
+      "version": 1
+    },
+    "drawing": {
+      "default_line_thickness": 6
+    },
+    "page_layout_descr_file": "eskd-e3-electronic.kicad_wks"
+  }
+}
