@@ -10,6 +10,7 @@ import json
 import stamp
 from readback import add_workbook, check_pdf_stamp
 from pathlib import Path
+from fontpaths import drawing_font
 import re
 import subprocess
 import sys
@@ -518,7 +519,7 @@ def main():
     if args.check_only == bool(args.out):
         cli.error("Задай либо новый каталог, либо --check-only")
     result = (check(args.project, args.reference) if args.check_only
-              else build(args.project, args.out, args.reference, font=args.font, inkscape=args.inkscape))
+              else build(args.project, args.out, args.reference, font=drawing_font(args.font), inkscape=args.inkscape))
     print(json.dumps(result["counts"], ensure_ascii=False))
 
 

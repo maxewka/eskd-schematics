@@ -10,6 +10,7 @@ import sys
 import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from fontpaths import drawing_font
 
 from connectivity import read_pins, layout, trace, verify
 
@@ -207,7 +208,7 @@ if __name__ == "__main__":
     cli.add_argument("--inkscape", default="inkscape", help="Путь к исполняемому файлу Inkscape")
     args = cli.parse_args()
     try:
-        r = build(args.project,args.out,args.reference,args.font,args.inkscape,print_font=args.print_font)
+        r = build(args.project,args.out,args.reference,args.font,args.inkscape,print_font=args.print_font if args.font else drawing_font(args.print_font))
     except (ValueError, KeyError, TypeError, OSError, ImportError, ET.ParseError, subprocess.SubprocessError) as err:
         sys.exit(f"Сборка остановлена: {err}")
     print(f"Позиций {r['positions']}, контактов {r['contacts']}, цепей {r['nets']}. Замечаний PDF {len(r['warnings'])}.")

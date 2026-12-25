@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
+from fontpaths import drawing_font
 import re
 
 from fontpaths import osifont_paths
@@ -410,7 +411,7 @@ def main():
             cli.error(f"Ошибочное или повторное название группы {pair}")
         groups[key] = title.strip()
     try:
-        pages, count = generate(args.source, args.out, args.name, args.code, font_path=args.font,
+        pages, count = generate(args.source, args.out, args.name, args.code, font_path=drawing_font(args.font),
                                 organization=args.organization, version=args.version,
                                 compact=args.compact, groups=groups, stamp=titleblock.load(args.stamp))
     except (ValueError, OSError, csv.Error, TTLibError, TTFError) as exc:

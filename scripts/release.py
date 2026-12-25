@@ -5,6 +5,7 @@ import hashlib
 import json
 import re
 from pathlib import Path
+from fontpaths import drawing_font
 import shutil
 import subprocess
 import sys
@@ -347,7 +348,7 @@ def main():
         if not a.out:
             parser.error("Нужен новый каталог для результата")
         total, notes = build(a.project, a.out, reference=a.reference, kicad=a.kicad, visual=a.visual, strict=a.strict,
-                             schematic=a.schematic, bom=a.bom, revision=a.revision, font=a.font)
+                             schematic=a.schematic, bom=a.bom, revision=a.revision, font=drawing_font(a.font))
         print(f"Готово файлов {total} и опись. Замечаний {len(notes)}. {a.out / 'report.md'}")
         for note in notes:
             print(note)

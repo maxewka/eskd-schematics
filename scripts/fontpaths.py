@@ -24,3 +24,16 @@ def osifont_paths(*, italic=True):
         Path("/Library/Fonts"),
     )
     return tuple(folder / filename for folder in folders if folder.is_absolute())
+
+
+def drawing_font(explicit=None):
+    """CLI default for printed KD. Never silently replace a broken local setting."""
+    if explicit is not None:
+        return explicit
+    setting = os.environ.get("ESKD_GOST_FONT")
+    path = Path(setting).expanduser() if setting else Path.home()/".config/eskd-schematics/GOST.ttf"
+    if not setting and not path.exists() and not path.is_symlink():
+        return None  # legacy renderer for unconfigured draft/test environments
+    if not path.is_absolute() or not path.is_file():
+        raise ValueError(f"Проверь путь к чертёжному шрифту ГОСТ {path}")
+    return path
