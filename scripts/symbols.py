@@ -616,9 +616,61 @@ def components():
                  source="Vishay Siliconix SiR570DP, стр. 1, Bottom View")
 
 
+POWER_MARKS = {
+    "r_050mw": ("0,05", "M-5 -1.25 l3 2.5 M-1.5 -1.25 l3 2.5 M2 -1.25 l3 2.5"),
+    "r_125mw": ("0,125", "M-3.25 -1.25 l3 2.5 M.25 -1.25 l3 2.5"),
+    "r_250mw": ("0,25", "M-1.5 -1.25 l3 2.5"),
+    "r_500mw": ("0,5", "M-3 0 H3"),
+    "r_1w": ("1", "M0 -1.25 V1.25"),
+    "r_2w": ("2", "M-1.2 -1.25 V1.25 M1.2 -1.25 V1.25"),
+    "r_5w": ("5", "M-1.5 -1.25 L0 1.25 L1.5 -1.25"),
+}
+TAPS = {
+    "r_center": ("Центральный отвод", "а", [(0, 1)]),
+    "r_offset": ("Смещённый отвод", "б", [(-2.5, 1)]),
+    "r_taps": ("Два отвода", "в", [(-3, 1), (3, 1)]),
+    "r_opposite": ("Разносторонние отводы", "в", [(-3, 1), (3, -1)]),
+}
+METERS = {
+    "microamp": ("Микроамперметр", "и", "μA"),
+    "milliamp": ("Миллиамперметр", "к", "mA"),
+    "millivolt": ("Милливольтметр", "л", "mV"),
+    "ohmmeter": ("Омметр", "м", "Ω"),
+    "megohm": ("Мегаомметр", "н", "MΩ"),
+    "frequency": ("Частотомер", "о", "Hz"),
+}
+RECORDERS = {
+    "rec_a": ("Амперметр", "а", "A"),
+    "rec_v": ("Вольтметр", "б", "V"),
+    "rec_mv": ("Милливольтметр", "л", "mV"),
+}
+CHECKS.update(dict.fromkeys(POWER_MARKS, "табл. 1, поз. 1, примечание и табл. 6, поз. 1"))
+CHECKS.update({k: f"табл. 1, поз. 2{p} и табл. 6, поз. 2" for k, (_, p, _) in TAPS.items()})
+for form, meters in (("а", METERS), ("б", RECORDERS)):
+    CHECKS.update({k: f"поз. 1{form}, прим. 2{p} и ГОСТ 2.747-68, поз. 10"
+                   for k, (_, p, _) in meters.items()})
+
+
+def variants():
+    for key, (watts, mark) in POWER_MARKS.items():
+        yield Symbol(key, f"Резистор {watts} Вт", "2.728-74", pair(7.5),
+                     box(-7.5, -3, 15, 6) + f'<path d="{mark}" stroke-width="0.6"/>')
+    for key, (title, _, ends) in TAPS.items():
+        leads = pair(7.5)
+        for i, (x, side) in enumerate(ends, 1):
+            leads[f"T{i}"] = (x, 12*side, x, 3*side)
+        yield Symbol(key, title, "2.728-74", leads, box(-7.5, -3, 15, 6))
+    for key, (title, _, unit) in METERS.items():
+        yield Symbol(key, title, "2.729-68", pair(5),
+                     ring(0, 0, 5) + label(0, 0, unit, SMALL), fixed=True)
+    for key, (title, _, unit) in RECORDERS.items():
+        yield Symbol(key, title + " с записью", "2.729-68", pair(5),
+                     box(-5, -5, 10, 10) + label(0, 0, unit, SMALL), fixed=True)
+
+
 def catalog():
     library = {}
-    for section in (passives, semiconductors, switching, additional, sources, components):
+    for section in (passives, semiconductors, switching, additional, sources, components, variants):
         for entry in section():
             if entry.key in library:
                 raise ValueError(f"Повторный ключ {entry.key}")
@@ -648,7 +700,7 @@ def atlas_page(num, title, description, body):
         caption(18, 14, "ЭЛЕКТРОНИКА    /    СПРАВОЧНИК УГО", 3.8, color=TEAL, bold=True),
         caption(18, 26, title, 8.5, bold=True),
         caption(18, 36, description, 4.1, color=GRAY),
-        caption(402, 25, f"0{num}   /   05", 5, "end", TEAL, bold=True),
+        caption(402, 25, f"0{num}   /   06", 5, "end", TEAL, bold=True),
         line(18, 44, 402, 44, .6, INK),
     ]
     footer = [
@@ -733,7 +785,8 @@ def package_page(entries):
 
 def atlas(library):
     entries = list(library.values())
-    if len(entries) != 80 + len(NOTES) or list(library)[80:] != list(NOTES):
+    end = 80 + len(NOTES)
+    if not 1 <= len(entries) - end <= 20 or list(library)[80:end] != list(NOTES):
         raise ValueError("Проверь разбивку страниц атласа и описания корпусов")
     return [
         gallery(1, "Пассивные элементы и цепи",
@@ -748,7 +801,10 @@ def atlas(library):
         gallery(4, "Источники, датчики и аналоговые узлы",
                 "В нижнем ряду показаны функции. Для реальной микросхемы добавь питание, служебные выводы и номера контактов.",
                 entries[60:80]),
-        package_page(entries[80:]),
+        package_page(entries[80:end]),
+        gallery(6, "Резисторы и измерительные приборы",
+                "Штрихи указывают номинальную мощность рассеяния. Круг обозначает показывающий прибор, квадрат — регистрирующий.",
+                entries[end:]),
     ]
 
 

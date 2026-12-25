@@ -189,9 +189,53 @@ class SymbolTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 sample(a, b, **options)
 
+    # Variants with the same electrical interface can carry different meanings.
+    def test_instrument_types(self):
+        for key, unit in zip("microamp milliamp millivolt ohmmeter megohm frequency rec_a rec_v rec_mv".split(),
+                             ("μA", "mA", "mV", "Ω", "MΩ", "Hz", "A", "V", "mV")):
+            with self.subTest(key=key):
+                item = self.library[key]
+                self.assertEqual(texts(item.svg()), [unit])
+                shape = "rect" if key.startswith("rec_") else "circle"
+                self.assertIsNotNone(ET.fromstring(item.svg()).find(".//" + SVG + shape))
+                with self.assertRaises(ValueError):
+                    item.place("P1", angle=90)
+
+    def test_tap_positions(self):
+        for key, taps in {"r_center": [(0, 12)], "r_offset": [(-2.5, 12)],
+                          "r_taps": [(-3, 12), (3, 12)], "r_opposite": [(-3, 12), (3, -12)]}.items():
+            item = self.library[key]
+            self.assertEqual(item.place("R1").pins,
+                             dict(A=(-12, 0), B=(12, 0), **{f"T{i}": t for i, t in enumerate(taps, 1)}))
+            self.assertFalse(item.joins)
+
+    def test_tap_dimensions(self):
+        for key in ("r_center", "r_offset", "r_taps", "r_opposite"):
+            item = self.library[key]
+            half = item.leads["B"][2]
+            scale = 2 * half / 10
+            x = item.leads["T1"][0]
+            if "T2" in item.leads:
+                gap = abs(item.leads["T2"][0] - x) / scale
+                self.assertTrue(3 <= gap <= 6)
+            else:
+                self.assertGreaterEqual((half - abs(x)) / scale, 2)
+
+    def test_power_marks(self):
+        for suffix, watts, command, count in [
+            ("050mw", "0,05", "l", 3), ("125mw", "0,125", "l", 2),
+            ("250mw", "0,25", "l", 1), ("500mw", "0,5", "H", 1),
+            ("1w", "1", "V", 1), ("2w", "2", "V", 2), ("5w", "5", "L", 2),
+        ]:
+            item = self.library["r_" + suffix]
+            self.assertEqual(item.title, f"Резистор {watts} Вт")
+            mark = ET.fromstring(item.svg()).find(f"./{SVG}g/{SVG}path[@stroke-width]")
+            self.assertEqual(mark.get("d").count(command), count)
+            self.assertEqual(item.place("R1").pins, self.library["r"].place("R1").pins)
+
     def test_atlas_coverage(self):
         pages = atlas(self.library)
-        self.assertEqual(len(pages), 5)
+        self.assertEqual(len(pages), 6)
         shown = []
         for page in pages:
             root = ET.fromstring(page)

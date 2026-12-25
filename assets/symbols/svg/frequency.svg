@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32mm" height="32mm" viewBox="-16 -16 32 32" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<title>Частотомер</title>
+<desc>Учебный образец. Нормативная геометрия требует сверки.</desc>
+<g id="frequency" data-symbol="frequency" data-status="draft" data-pins-mm="{&quot;A&quot;:[-12,0],&quot;B&quot;:[12,0]}" transform="translate(0 0) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="A" d="M-12 0 L-5 0"/>
+<path data-port="B" d="M12 0 L5 0"/>
+<circle cx="0" cy="0" r="5"/><text x="0" y="1.13514" font-family="osifont, Liberation Sans, sans-serif" font-size="3.38848" font-weight="normal" font-style="italic" fill="#111111" stroke="none" text-anchor="middle">Hz</text>
+</g>
+</svg>

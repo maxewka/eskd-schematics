@@ -2870,6 +2870,623 @@
         ]
       },
       "pin_source": "Vishay Siliconix SiR570DP, стр. 1, Bottom View"
+    },
+    "r_050mw": {
+      "title": "Резистор 0,05 Вт",
+      "file": "svg/r_050mw.svg",
+      "reference": "2.728-74",
+      "geometry": "Учебный образец. Нормативная геометрия требует сверки.",
+      "check": "табл. 1, поз. 1, примечание и табл. 6, поз. 1",
+      "pins_mm": {
+        "A": [
+          -12,
+          0
+        ],
+        "B": [
+          12,
+          0
+        ]
+      },
+      "size_mm": [
+        32,
+        32
+      ],
+      "angles_deg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "direct_connections": [],
+      "package": "",
+      "pin_numbers": {},
+      "pin_source": ""
+    },
+    "r_125mw": {
+      "title": "Резистор 0,125 Вт",
+      "file": "svg/r_125mw.svg",
+      "reference": "2.728-74",
+      "geometry": "Учебный образец. Нормативная геометрия требует сверки.",
+      "check": "табл. 1, поз. 1, примечание и табл. 6, поз. 1",
+      "pins_mm": {
+        "A": [
+          -12,
+          0
+        ],
+        "B": [
+          12,
+          0
+        ]
+      },
+      "size_mm": [
+        32,
+        32
+      ],
+      "angles_deg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "direct_connections": [],
+      "package": "",
+      "pin_numbers": {},
+      "pin_source": ""
+    },
+    "r_250mw": {
+      "title": "Резистор 0,25 Вт",
+      "file": "svg/r_250mw.svg",
+      "reference": "2.728-74",
+      "geometry": "Учебный образец. Нормативная геометрия требует сверки.",
+      "check": "табл. 1, поз. 1, примечание и табл. 6, поз. 1",
+      "pins_mm": {
+        "A": [
+          -12,
+          0
+        ],
+        "B": [
+          12,
+          0
+        ]
+      },
+      "size_mm": [
+        32,
+        32
+      ],
+      "angles_deg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "direct_connections": [],
+      "package": "",
+      "pin_numbers": {},
+      "pin_source": ""
+    },
+    "r_500mw": {
+      "title": "Резистор 0,5 Вт",
+      "file": "svg/r_500mw.svg",
+      "reference": "2.728-74",
+      "geometry": "Учебный образец. Нормативная геометрия требует сверки.",
+      "check": "табл. 1, поз. 1, примечание и табл. 6, поз. 1",
+      "pins_mm": {
+        "A": [
+          -12,
+          0
+        ],
+        "B": [
+          12,
+          0
+        ]
+      },
+      "size_mm": [
+        32,
+        32
+      ],
+      "angles_deg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "direct_connections": [],
+      "package": "",
+      "pin_numbers": {},
+      "pin_source": ""
+    },
+    "r_1w": {
+      "title": "Резистор 1 Вт",
+      "file": "svg/r_1w.svg",
+      "reference": "2.728-74",
+      "geometry": "Учебный образец. Нормативная геометрия требует сверки.",
+      "check": "табл. 1, поз. 1, примечание и табл. 6, поз. 1",
+      "pins_mm": {
+        "A": [
+          -12,
+          0
+        ],
+        "B": [
+          12,
+          0
+        ]
+      },
+      "size_mm": [
+        32,
+        32
+      ],
+      "angles_deg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "direct_connections": [],
+      "package": "",
+      "pin_numbers": {},
+      "pin_source": ""
+    },
+    "r_2w": {
+      "title": "Резистор 2 Вт",
+      "file": "svg/r_2w.svg",
+      "reference": "2.728-74",
+      "geometry": "Учебный образец. Нормативная геометрия требует сверки.",
+      "check": "табл. 1, поз. 1, примечание и табл. 6, поз. 1",
+      "pins_mm": {
+        "A": [
+          -12,
+          0
+        ],
+        "B": [
+          12,
+          0
+        ]
+      },
+      "size_mm": [
+        32,
+        32
+      ],
+      "angles_deg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "direct_connections": [],
+      "package": "",
+      "pin_numbers": {},
+      "pin_source": ""
+    },
+    "r_5w": {
+      "title": "Резистор 5 Вт",
+      "file": "svg/r_5w.svg",
+      "reference": "2.728-74",
+      "geometry": "Учебный образец. Нормативная геометрия требует сверки.",
+      "check": "табл. 1, поз. 1, примечание и табл. 6, поз. 1",
+      "pins_mm": {
+        "A": [
+          -12,
+          0
+        ],
+        "B": [
+          12,
+          0
+        ]
+      },
+      "size_mm": [
+        32,
+        32
+      ],
+      "angles_deg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "direct_connections": [],
+      "package": "",
+      "pin_numbers": {},
+      "pin_source": ""
+    },
+    "r_center": {
+      "title": "Центральный отвод",
+      "file": "svg/r_center.svg",
+      "reference": "2.728-74",
+      "geometry": "Учебный образец. Нормативная геометрия требует сверки.",
+      "check": "табл. 1, поз. 2а и табл. 6, поз. 2",
+      "pins_mm": {
+        "A": [
+          -12,
+          0
+        ],
+        "B": [
+          12,
+          0
+        ],
+        "T1": [
+          0,
+          12
+        ]
+      },
+      "size_mm": [
+        32,
+        32
+      ],
+      "angles_deg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "direct_connections": [],
+      "package": "",
+      "pin_numbers": {},
+      "pin_source": ""
+    },
+    "r_offset": {
+      "title": "Смещённый отвод",
+      "file": "svg/r_offset.svg",
+      "reference": "2.728-74",
+      "geometry": "Учебный образец. Нормативная геометрия требует сверки.",
+      "check": "табл. 1, поз. 2б и табл. 6, поз. 2",
+      "pins_mm": {
+        "A": [
+          -12,
+          0
+        ],
+        "B": [
+          12,
+          0
+        ],
+        "T1": [
+          -2.5,
+          12
+        ]
+      },
+      "size_mm": [
+        32,
+        32
+      ],
+      "angles_deg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "direct_connections": [],
+      "package": "",
+      "pin_numbers": {},
+      "pin_source": ""
+    },
+    "r_taps": {
+      "title": "Два отвода",
+      "file": "svg/r_taps.svg",
+      "reference": "2.728-74",
+      "geometry": "Учебный образец. Нормативная геометрия требует сверки.",
+      "check": "табл. 1, поз. 2в и табл. 6, поз. 2",
+      "pins_mm": {
+        "A": [
+          -12,
+          0
+        ],
+        "B": [
+          12,
+          0
+        ],
+        "T1": [
+          -3,
+          12
+        ],
+        "T2": [
+          3,
+          12
+        ]
+      },
+      "size_mm": [
+        32,
+        32
+      ],
+      "angles_deg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "direct_connections": [],
+      "package": "",
+      "pin_numbers": {},
+      "pin_source": ""
+    },
+    "r_opposite": {
+      "title": "Разносторонние отводы",
+      "file": "svg/r_opposite.svg",
+      "reference": "2.728-74",
+      "geometry": "Учебный образец. Нормативная геометрия требует сверки.",
+      "check": "табл. 1, поз. 2в и табл. 6, поз. 2",
+      "pins_mm": {
+        "A": [
+          -12,
+          0
+        ],
+        "B": [
+          12,
+          0
+        ],
+        "T1": [
+          -3,
+          12
+        ],
+        "T2": [
+          3,
+          -12
+        ]
+      },
+      "size_mm": [
+        32,
+        32
+      ],
+      "angles_deg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "direct_connections": [],
+      "package": "",
+      "pin_numbers": {},
+      "pin_source": ""
+    },
+    "microamp": {
+      "title": "Микроамперметр",
+      "file": "svg/microamp.svg",
+      "reference": "2.729-68",
+      "geometry": "Учебный образец. Нормативная геометрия требует сверки.",
+      "check": "поз. 1а, прим. 2и и ГОСТ 2.747-68, поз. 10",
+      "pins_mm": {
+        "A": [
+          -12,
+          0
+        ],
+        "B": [
+          12,
+          0
+        ]
+      },
+      "size_mm": [
+        32,
+        32
+      ],
+      "angles_deg": [
+        0
+      ],
+      "direct_connections": [],
+      "package": "",
+      "pin_numbers": {},
+      "pin_source": ""
+    },
+    "milliamp": {
+      "title": "Миллиамперметр",
+      "file": "svg/milliamp.svg",
+      "reference": "2.729-68",
+      "geometry": "Учебный образец. Нормативная геометрия требует сверки.",
+      "check": "поз. 1а, прим. 2к и ГОСТ 2.747-68, поз. 10",
+      "pins_mm": {
+        "A": [
+          -12,
+          0
+        ],
+        "B": [
+          12,
+          0
+        ]
+      },
+      "size_mm": [
+        32,
+        32
+      ],
+      "angles_deg": [
+        0
+      ],
+      "direct_connections": [],
+      "package": "",
+      "pin_numbers": {},
+      "pin_source": ""
+    },
+    "millivolt": {
+      "title": "Милливольтметр",
+      "file": "svg/millivolt.svg",
+      "reference": "2.729-68",
+      "geometry": "Учебный образец. Нормативная геометрия требует сверки.",
+      "check": "поз. 1а, прим. 2л и ГОСТ 2.747-68, поз. 10",
+      "pins_mm": {
+        "A": [
+          -12,
+          0
+        ],
+        "B": [
+          12,
+          0
+        ]
+      },
+      "size_mm": [
+        32,
+        32
+      ],
+      "angles_deg": [
+        0
+      ],
+      "direct_connections": [],
+      "package": "",
+      "pin_numbers": {},
+      "pin_source": ""
+    },
+    "ohmmeter": {
+      "title": "Омметр",
+      "file": "svg/ohmmeter.svg",
+      "reference": "2.729-68",
+      "geometry": "Учебный образец. Нормативная геометрия требует сверки.",
+      "check": "поз. 1а, прим. 2м и ГОСТ 2.747-68, поз. 10",
+      "pins_mm": {
+        "A": [
+          -12,
+          0
+        ],
+        "B": [
+          12,
+          0
+        ]
+      },
+      "size_mm": [
+        32,
+        32
+      ],
+      "angles_deg": [
+        0
+      ],
+      "direct_connections": [],
+      "package": "",
+      "pin_numbers": {},
+      "pin_source": ""
+    },
+    "megohm": {
+      "title": "Мегаомметр",
+      "file": "svg/megohm.svg",
+      "reference": "2.729-68",
+      "geometry": "Учебный образец. Нормативная геометрия требует сверки.",
+      "check": "поз. 1а, прим. 2н и ГОСТ 2.747-68, поз. 10",
+      "pins_mm": {
+        "A": [
+          -12,
+          0
+        ],
+        "B": [
+          12,
+          0
+        ]
+      },
+      "size_mm": [
+        32,
+        32
+      ],
+      "angles_deg": [
+        0
+      ],
+      "direct_connections": [],
+      "package": "",
+      "pin_numbers": {},
+      "pin_source": ""
+    },
+    "frequency": {
+      "title": "Частотомер",
+      "file": "svg/frequency.svg",
+      "reference": "2.729-68",
+      "geometry": "Учебный образец. Нормативная геометрия требует сверки.",
+      "check": "поз. 1а, прим. 2о и ГОСТ 2.747-68, поз. 10",
+      "pins_mm": {
+        "A": [
+          -12,
+          0
+        ],
+        "B": [
+          12,
+          0
+        ]
+      },
+      "size_mm": [
+        32,
+        32
+      ],
+      "angles_deg": [
+        0
+      ],
+      "direct_connections": [],
+      "package": "",
+      "pin_numbers": {},
+      "pin_source": ""
+    },
+    "rec_a": {
+      "title": "Амперметр с записью",
+      "file": "svg/rec_a.svg",
+      "reference": "2.729-68",
+      "geometry": "Учебный образец. Нормативная геометрия требует сверки.",
+      "check": "поз. 1б, прим. 2а и ГОСТ 2.747-68, поз. 10",
+      "pins_mm": {
+        "A": [
+          -12,
+          0
+        ],
+        "B": [
+          12,
+          0
+        ]
+      },
+      "size_mm": [
+        32,
+        32
+      ],
+      "angles_deg": [
+        0
+      ],
+      "direct_connections": [],
+      "package": "",
+      "pin_numbers": {},
+      "pin_source": ""
+    },
+    "rec_v": {
+      "title": "Вольтметр с записью",
+      "file": "svg/rec_v.svg",
+      "reference": "2.729-68",
+      "geometry": "Учебный образец. Нормативная геометрия требует сверки.",
+      "check": "поз. 1б, прим. 2б и ГОСТ 2.747-68, поз. 10",
+      "pins_mm": {
+        "A": [
+          -12,
+          0
+        ],
+        "B": [
+          12,
+          0
+        ]
+      },
+      "size_mm": [
+        32,
+        32
+      ],
+      "angles_deg": [
+        0
+      ],
+      "direct_connections": [],
+      "package": "",
+      "pin_numbers": {},
+      "pin_source": ""
+    },
+    "rec_mv": {
+      "title": "Милливольтметр с записью",
+      "file": "svg/rec_mv.svg",
+      "reference": "2.729-68",
+      "geometry": "Учебный образец. Нормативная геометрия требует сверки.",
+      "check": "поз. 1б, прим. 2л и ГОСТ 2.747-68, поз. 10",
+      "pins_mm": {
+        "A": [
+          -12,
+          0
+        ],
+        "B": [
+          12,
+          0
+        ]
+      },
+      "size_mm": [
+        32,
+        32
+      ],
+      "angles_deg": [
+        0
+      ],
+      "direct_connections": [],
+      "package": "",
+      "pin_numbers": {},
+      "pin_source": ""
     }
   }
 }
