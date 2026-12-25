@@ -44,7 +44,7 @@ def examine(svg, page, *, connectors=None):
     from connectorcheck import inspect as inspect_tables
     notes = []
     try:
-        verified = inspect_tables(svg,page)
+        verified = inspect_tables(svg,page,check_text=connectors is not None)
     except ValueError as err:
         if connectors is not None:
             raise
@@ -69,7 +69,10 @@ def examine(svg, page, *, connectors=None):
         length = hypot(b[0]-a[0],b[1]-a[1])
         n = max(1,ceil(length*scale))
         skip = min(1.25,length*.25)
-        missed = 0
+        missed = solid = 0
+        # Probe both sides. A continuous opaque patch can conceal the wire
+        # while passing an ordinary centreline test. Ignore isolated junctions.
+        dx, dy = ((.75, 0) if a[0] == b[0] else (0, .75))
         for i in range(n):
             pos = (i+.5)/n
             if (a in contacts and pos*length<skip) or (b in contacts and (1-pos)*length<skip):
@@ -77,7 +80,12 @@ def examine(svg, page, *, connectors=None):
             x,y = (a[k]+pos*(b[k]-a[k]) for k in range(2))
             if black(x,y):
                 missed = 0
+                solid = solid + 1 if black(x+dx,y+dy) and black(x-dx,y-dy) else 0
+                if solid >= 3 * scale:
+                    notes.append(f"Линия {a} — {b} неразличима на тёмном фоне около ({x:.2f}, {y:.2f})")
+                    break
             else:
+                solid = 0
                 missed += 1
                 if missed >= min(4,max(1,n//3)):
                     notes.append(f"Линия {a} — {b} не прослеживается в PDF около ({x:.2f}, {y:.2f})")

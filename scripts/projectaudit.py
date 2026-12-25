@@ -74,13 +74,52 @@ def value_si(ref, text):
     return Decimal(number.replace(",", ".")).scaleb(scale[prefix])
 
 
+MAX_RANGE_SIZE = 10_000
+MAX_EXPANDED_REFS = 100_000
+
+
+def bom_refs(text, where, remaining):
+    """Expand explicit ranges in one decoded CSV field, keeping original order."""
+    normalized = re.sub(r"[-–—…]|\.\.\.", "–", text)
+    # Strip whitespace around range separators only. Blanks between names still
+    # separate individual references, as in the original flat BOM format.
+    normalized = "–".join(s.strip() for s in normalized.split("–"))
+    refs = []
+    expanded = 0
+    for token in re.split(r"[,;\s]+", normalized):
+        if "–" not in token:
+            refs.append(token)
+            continue
+        match = re.fullmatch(r"([A-Za-z_]+)([0-9]+)–([A-Za-z_]+)([0-9]+)", token)
+        if not match or match[1] != match[3]:
+            raise ValueError(f"{where}. Требуются две позиции одной группы в диапазоне {token!r}")
+        prefix, left, _, right = match.groups()
+        if len(prefix) + max(len(left), len(right)) > 128:
+            raise ValueError(f"{where}. Слишком длинное обозначение в диапазоне")
+        padded = any(len(n) > 1 and n.startswith("0") for n in (left, right))
+        if padded and len(left) != len(right):
+            raise ValueError(f"{where}. Несогласованные ведущие нули в диапазоне {token!r}")
+        start, stop = int(left), int(right)
+        if stop <= start:
+            raise ValueError(f"{where}. Номера должны возрастать в диапазоне {token!r}")
+        count = stop - start + 1
+        if count > MAX_RANGE_SIZE or expanded + count > remaining:
+            raise ValueError(f"{where}. Превышен предел раскрытия диапазонов в BOM")
+        expanded += count
+        width = len(left) if padded else 0
+        refs.extend(prefix + str(n).zfill(width) for n in range(start, stop + 1))
+    return refs, expanded
+
+
 def bom_rows(path, comment_mpn=False):
-    """One revision of one board. Grouped references are allowed, ranges are not."""
+    """One revision of one board. Keep the quantity and line of every original group."""
+    remaining = MAX_EXPANDED_REFS
     records = {}
     with path.open(encoding="utf-8-sig", newline="") as stream:
         first = stream.readline()
         stream.seek(0)
-        reader = csv.reader(stream, delimiter=max((",", ";", "\t"), key=first.count), strict=True)
+        unquoted = "".join(first.split('"')[::2])
+        reader = csv.reader(stream, delimiter=max((",", ";", "\t"), key=unquoted.count), strict=True)
         headers = [x.strip().casefold() for x in next(reader, [])]
         fields = {}
         for key, names in ALIASES.items():
@@ -101,7 +140,8 @@ def bom_rows(path, comment_mpn=False):
             if len(raw) != len(headers):
                 raise ValueError(f"{path.name}, строка {reader.line_num}. Число граф отличается")
             row = {k:raw[i].strip() for k, i in fields.items()}
-            refs = re.split(r"[,;\s]+", row.pop("reference"))
+            refs, expanded = bom_refs(row.pop("reference"), f"{path.name}, строка {reader.line_num}", remaining)
+            remaining -= expanded
             for ref in refs:
                 if not re.fullmatch(r"[A-Za-z_]+[0-9]+", ref) or ref in records:
                     raise ValueError(f"{path.name}, строка {reader.line_num}. Повтор или неверная позиция {ref!r}")

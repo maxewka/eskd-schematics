@@ -7,7 +7,7 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 
-from connectors import ROW, HEIGHT, column_width, header_lines, HEAD_SHIFT
+from connectors import ROW, HEIGHT, column_width, header_lines, HEAD_SHIFT, valid_pin
 
 LINE = re.compile(r"M([-.\d]+) ([-.\d]+) L([-.\d]+) ([-.\d]+)")
 MOVE = re.compile(r"translate\(([-.\d]+) ([-.\d]+)\) rotate\(0\)")
@@ -15,6 +15,44 @@ MOVE = re.compile(r"translate\(([-.\d]+) ([-.\d]+)\) rotate\(0\)")
 
 def close(x, y):
     return abs(x-y) < .001
+
+
+def _painted(group, ancestors):
+    """The compact profile uses simple, solid SVG paint and no CSS or clipping."""
+    hidden = {"opacity", "fill-opacity", "stroke-opacity", "clip-path", "mask", "filter",
+              "visibility", "display", "style", "stroke-dasharray", "class"}
+    for el in [*ancestors, *group.iter()]:
+        if (hidden.intersection(el.attrib) or
+                el.tag.rsplit("}", 1)[-1] in ("defs", "symbol", "clipPath", "mask", "pattern")):
+            raise ValueError("Проверь видимость таблицы")
+
+    def dark(colour):
+        colour = colour.lower().strip()
+        if colour in ("black", "rgb(0,0,0)"):
+            return True
+        if re.fullmatch("#[0-9a-f]{3}", colour):
+            colour = "#" + "".join(c*2 for c in colour[1:])
+        return bool(re.fullmatch("#[0-9a-f]{6}", colour)) and all(
+            int(colour[i:i+2],16) < 158 for i in (1, 3, 5))
+
+    for el in group:
+        tag = el.tag.rsplit("}", 1)[-1]
+        chain = (el, group, *ancestors)
+
+        def attr(key, default):
+            return next((e.get(key) for e in chain if key in e.attrib), default)
+
+        if tag in ("path", "rect"):
+            if (not dark(attr("stroke", "none")) or not 0 < float(attr("stroke-width", 1)) <= 1.5
+                    or tag == "rect" and attr("fill", "black") != "none"):
+                raise ValueError("Проверь обводку и заливку таблицы")
+        elif tag == "text":
+            if (not dark(attr("fill", "black")) or
+                    {"dx", "dy", "rotate", "textLength", "lengthAdjust", "letter-spacing",
+                     "word-spacing", "writing-mode", "baseline-shift"}.intersection(el.attrib)):
+                raise ValueError("Проверь печать текста в таблице")
+        elif tag not in ("title", "desc"):
+            raise ValueError(f"Дополнительная графика внутри таблицы — {tag}")
 
 
 def read_grid(group, parent):
@@ -44,8 +82,10 @@ def read_grid(group, parent):
         a,b,c,d = map(float,m.groups())
         number = path.get("data-port")
         if number:
-            if number in leads or not close(b,d) or not close(c,x if side=="left" else x+width):
-                raise ValueError("Проверь вынос провода")
+            if (not valid_pin(number) or number in leads or not close(b,d)
+                    or not close(c,x if side=="left" else x+width)
+                    or not close(a-c, -7 if side=="left" else 7)):
+                raise ValueError("Проверь номер, сторону и вынос вывода на 7 мм")
             leads[number]=(a,b)
         elif close(a,c) and close(min(b,d),y) and close(max(b,d),y+height):
             xx.append(a)
@@ -61,10 +101,14 @@ def read_grid(group, parent):
     if len(xx) not in (3,4) or xx[0]!=x or xx[-1]!=x+width:
         raise ValueError("Проверь количество граф или их границы")
     grid = [[""]*(len(xx)-1) for _ in range(n)]
+    captions = []
     for el in group.findall("{*}text"):
         tx,ty,em = (float(el.attrib[k]) for k in ("x","y","font-size"))
         ty -= .49*HEIGHT if el.get("transform") else .335*em
+        if not all(map(math.isfinite, (tx, ty, em))):
+            raise ValueError("Проверь координаты и высоту надписи")
         if ty<y-1:
+            captions.append((el.text or "").split())
             continue  # Position and title above the grid.
         if (el.get("text-anchor")!="middle" or not close(em*1511/2048,HEIGHT) or
                 el.get("font-style")!="italic" or not el.get("font-family","").startswith("osifont")):
@@ -79,6 +123,9 @@ def read_grid(group, parent):
                 grid[i][j] or len(el) or not el.text):
             raise ValueError(f"Проверь положение ячейки {el.text!r}")
         grid[i][j]=el.text
+    shown = group.get("data-position")
+    if shown and (len(captions) != 1 or not captions[0] or captions[0][0].removesuffix("*") != shown):
+        raise ValueError("Проверь видимую позицию над таблицей")
     titles = grid[0] if side=="left" else grid[0][::-1]
     if titles[:1]!=["Конт."] or titles[1] not in ("Цепь","Провод") or titles[2:] not in ([],["Примечание"]):
         raise ValueError("Проверь сторону подхода, заголовки Конт. и Цепь")
@@ -96,9 +143,11 @@ def read_grid(group, parent):
         number = row[0 if side=="left" else -1]
         cy = y+(i+1.5)*ROW
         px,py = leads.get(number,(x if side=="left" else x+width,cy))
-        if number in pins or not close(py,cy) or (leads and number not in leads):
+        if not valid_pin(number) or number in pins or not close(py,cy) or (leads and number not in leads):
             raise ValueError(f"Проверь номер или выход контакта {number}")
         pins[number]=[px+dx,py+dy]
+    if (leads or "data-pins-mm" in group.attrib) and set(leads) != set(pins):
+        raise ValueError("Набор нарисованных выводов отличается от списка контактов")
     for el in (group,parent):
         for attr in ("data-pins","data-pins-mm"):
             if el is not None and attr in el.attrib and pins!=json.loads(el.get(attr)):
@@ -108,11 +157,104 @@ def read_grid(group, parent):
                 x=[u+dx for u in xx],y=[y+dy+i*ROW for i in range(n+1)],cells=grid)
 
 
-def check_print(page, xs, ys, cells, *, double=False):
+def contact_names(meta, original, shown, anchors, baseline):
+    """Resolve printed names separately from the electrical pin map."""
+    names={n:baseline[original,n].lstrip("/") for n in anchors}
+    aliases=meta.get("contact_aliases",{})
+    if not isinstance(aliases,dict) or set(aliases)-set(anchors):
+        raise ValueError(f"{shown}. Проверь номера контактов в contact_aliases")
+    if not aliases:
+        return names
+    known={net.lstrip("/") for net in baseline.values()}
+    used={}
+    for n,item in aliases.items():
+        net=baseline[original,n]
+        if not isinstance(item,dict) or set(item)!={"net","text"} or item["net"]!=net:
+            raise ValueError(f"{shown}:{n}. В contact_aliases ожидается цепь {net} и поле text")
+        text=item["text"]
+        if (not isinstance(text,str) or not text.isprintable() or not text.strip()
+                or text!=text.strip() or "  " in text or text in ("Цепь","Конт.")):
+            raise ValueError(f"{shown}:{n}. Проверь текст в contact_aliases")
+        if (text.lstrip("/") in known and text.lstrip("/")!=names[n]) or used.setdefault(text,net)!=net:
+            raise ValueError(f"{shown}:{n}. Подпись {text!r} обозначает разные цепи")
+        names[n]=text
+    return names
+
+
+def _check_contacts(grid, original, shown, meta, baseline, seen):
+    """Match the visible number and net name on the same row, keyed by source position."""
+    headers, *rows = grid["cells"]
+    if "Цепь" not in headers:
+        raise ValueError(f"{shown}. Для проверки имён нужна графа Цепь")
+    expected = {number for ref, number in baseline if ref == original}
+    if set(grid["pins"]) != expected:
+        raise ValueError(f"{shown}. Набор контактов отличается от эталона {original}")
+    names = contact_names(meta, original, shown, grid["pins"], baseline)
+    for row in rows:
+        number = row[headers.index("Конт.")]
+        text = row[headers.index("Цепь")]
+        if text != names[number]:
+            raise ValueError(f"{shown}:{number}. Проверь видимые Конт. и Цепь, ожидается {names[number]!r}")
+        net = baseline[original, number]
+        if seen.setdefault(text, net) != net:
+            raise ValueError(f"{shown}:{number}. Подпись {text!r} обозначает разные цепи")
+    return len(rows)
+
+
+def check_aliases(svg, native, baseline):
+    """Check all declared compact ports, even in a PDF-only release. Count explicit aliases."""
+    parts = native.get("parts", {})
+    root = ET.parse(svg).getroot()
+    nodes = {el.get("data-ref"): el for el in root.iter() if el.get("data-eskd") == "part"}
+    count = 0
+    seen = {}
+    for ref, meta in parts.items():
+        explicit = "contact_aliases" in meta
+        if not (explicit or meta.get("port") is True):
+            continue
+        el = nodes.get(ref)
+        if el is None or el.get("data-connector") != "compact":
+            if explicit:
+                raise ValueError(f"{ref}. Для contact_aliases нужна размеченная таблица контактов")
+            continue
+        shown = el.get("data-position", ref)
+        _check_contacts(read_grid(el, None), ref, shown, meta, baseline, seen)
+        count += len(meta.get("contact_aliases", {}))
+    return count
+
+
+def _check_text(labels, xs, ys, cells):
+    """Compare visible PDF text with each SVG cell, retaining case and Unicode digits."""
+    mm = 25.4 / 72
+    count = 0
+    # Assign once per table. Whole captions above the table are deliberately excluded.
+    items = [[[] for _ in row] for row in cells]
+    for label in labels:
+        box = label.rect * mm
+        x, y = (box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2
+        if not (xs[0] <= x < xs[-1] and ys[0] <= y < ys[-1]):
+            continue
+        i = next(i for i, t in enumerate(ys[1:]) if y < t)
+        j = next(j for j, r in enumerate(xs[1:]) if x < r)
+        items[i][j].append((box.x0, label.text))
+    for i, row in enumerate(cells):
+        for j, value in enumerate(row):
+            actual = "".join(text for _, text in sorted(items[i][j]))
+            if actual != value:
+                raise ValueError(f"Текст PDF, строка {i+1}, графа {j+1}. Прочитано {actual!r}, ожидалось {value!r}")
+            count += 1
+    return count
+
+
+def check_print(page, xs, ys, cells, *, double=False, pins=()):
     """Sample actual ink in each grid cell, including stroked text in KiCad PDFs."""
     import fitz
     unit, scale = 72/25.4, 12
-    clip = fitz.Rect(xs[0]-.5,ys[0]-.5,xs[-1]+.5,ys[-1]+.5)
+    # A standalone UGO has 7 mm leads outside its table. Terminals drawn
+    # directly on a circuit instead have pin centres on the frame itself.
+    pins = list(pins)
+    x_bounds = [xs[0], xs[-1], *(x for x, _ in pins)]
+    clip = fitz.Rect(min(x_bounds)-.5,ys[0]-.5,max(x_bounds)+.5,ys[-1]+.5)
     pix=page.get_pixmap(matrix=fitz.Matrix(scale/unit,scale/unit),clip=clip*unit,
                         colorspace=fitz.csGRAY,alpha=False,annots=False)
     buf=pix.samples_mv
@@ -126,6 +268,17 @@ def check_print(page, xs, ys, cells, *, double=False):
                 b=limits[0]+i*.5
                 if not (black(b,a) if swap else black(a,b)):
                     raise ValueError(f"Разрыв сетки в PDF у отметки {a:.2f} мм")
+    if double:
+        # Two dark rows alone would also accept one solid black band.
+        # Don't sample at the vertical rules, which bridge the white gap.
+        for l,r in zip(xs,xs[1:]):
+            if any(black(l+1+i*.25,ys[1]) for i in range(math.ceil((r-l-2)*4))):
+                raise ValueError("Исчез просвет между двойными линиями головки таблицы в PDF")
+    for x,y in pins:
+        edge = min((xs[0], xs[-1]), key=lambda v: abs(v-x))
+        steps = round(abs(x-edge)*4)
+        if any(not black(edge+(x-edge)*i/steps, y) for i in range(1,steps)):
+            raise ValueError(f"Разрыв вывода в PDF на высоте {y:.2f} мм")
     for i,(row,t,u) in enumerate(zip(cells,ys,ys[1:])):
         if double and i==0:
             u -= HEAD_SHIFT
@@ -162,10 +315,14 @@ def check_space(ref, xs, ys, boxes, wires):
     boxes.append((ref,l,r,t,b))
 
 
-def inspect(svg, page=None, *, native=False):
+def inspect(svg, page=None, *, native=False, check_text=False, pin_map=None):
+    if check_text and (page is None or native):
+        raise ValueError("Для сверки надписей нужен PDF с обычным текстом без --native")
     root=ET.parse(svg).getroot()
     if not any(el.get("data-connector")=="compact" for el in root.iter()):
         return []
+    if root.find(".//{*}style") is not None:
+        raise ValueError("Для компактного профиля нужны явные свойства без таблицы стилей")
     a,b,w,h=map(float,root.attrib["viewBox"].split())
     if (root.get("transform") or not close(float(root.get("width","").removesuffix("mm")),w)
             or not close(float(root.get("height","").removesuffix("mm")),h)
@@ -174,7 +331,11 @@ def inspect(svg, page=None, *, native=False):
     if page is not None and (page.rotation or abs(w-page.rect.width*25.4/72)>.05
                              or abs(h-page.rect.height*25.4/72)>.05):
         raise ValueError("Не совпадают размер или поворот листа")
+    if check_text:
+        from visualaudit import visible_labels
+        labels = visible_labels(page)
     parents={el:group for group in root.iter() for el in group}
+    seen_names = {}
     checked=[]
     boxes=[]
     wires=[tuple(float(e.attrib[k]) for k in ("x1","y1","x2","y2"))
@@ -185,19 +346,27 @@ def inspect(svg, page=None, *, native=False):
         ref=group.get("data-position",group.get("data-ref",group.get("id","?")))
         try:
             ancestor=parents.get(group)
+            ancestors=[]
             while ancestor is not None:
+                ancestors.append(ancestor)
                 if "transform" in ancestor.attrib:
                     raise ValueError("Преобразование координат у родительского элемента")
                 ancestor=parents.get(ancestor)
-            if any(set(e.attrib)&{"opacity","style","mask","clip-path","visibility","display"}
-                   for e in group.iter()):
-                raise ValueError("Проверь видимость таблицы")
+            _painted(group, ancestors)
             if any(el.get("transform") for el in group if not el.tag.endswith("text")):
                 raise ValueError("Смещена часть контура таблицы")
             grid=read_grid(group,parents.get(group))
+            if pin_map is not None:
+                source = group.get("data-ref")
+                if not source and group in parents:
+                    source = parents[group].get("data-ref")
+                if not source:
+                    raise ValueError("Для проверки по эталону нужна исходная позиция data-ref")
+                grid["contacts_checked"] = _check_contacts(grid, source, ref, {}, pin_map, seen_names)
             xs,ys,cells=[grid.pop(k) for k in ("x","y","cells")]
-            if xs[0]<a or xs[-1]>a+w or ys[0]<b or ys[-1]>b+h:
-                raise ValueError("Сетка вышла за пределы листа")
+            if (xs[0]<a or xs[-1]>a+w or ys[0]<b or ys[-1]>b+h or
+                    not all(a<=x<=a+w and b<=y<=b+h for x,y in grid["pins"].values())):
+                raise ValueError("Сетка или выводы вышли за пределы листа")
             check_space(ref,xs,ys,boxes,wires)
             if page is not None:
                 dx,dy=-a,-b
@@ -205,7 +374,11 @@ def inspect(svg, page=None, *, native=False):
                     from native_e3 import snap
                     pts=list(grid["pins"].values())
                     dx,dy=[sum(snap(p)[k]-p[k] for p in pts)/len(pts) for k in (0,1)]
-                check_print(page,[x+dx for x in xs],[y+dy for y in ys],cells,double=grid["header"]=="double")
+                xx, yy = [x+dx for x in xs], [y+dy for y in ys]
+                pins = [(x+dx,y+dy) for x,y in grid["pins"].values()]
+                check_print(page,xx,yy,cells,double=grid["header"]=="double",pins=pins)
+                if check_text:
+                    grid["cells_checked"] = _check_text(labels,xx,yy,cells)
             checked.append(dict(ref=ref,**grid))
         except (ValueError,TypeError,KeyError) as err:
             raise ValueError(f"{ref}. {err}") from err
@@ -217,19 +390,25 @@ if __name__=="__main__":
     cli.add_argument("svg",type=Path)
     cli.add_argument("--pdf",type=Path)
     cli.add_argument("--page",type=int,default=1)
+    cli.add_argument("--check-text",action="store_true",help="Сверить текст ячеек в PDF с текстом SVG")
+    cli.add_argument("--pin-map",type=Path,help="Эталон контактов без псевдонимов для полных таблиц Э3")
     cli.add_argument("--native",action="store_true",help="PDF, полученный через native_e3.py")
     args=cli.parse_args()
     try:
+        pins = None
+        if args.pin_map:
+            from connectivity import read_pins
+            pins = read_pins(args.pin_map)
         if args.pdf:
             import fitz
             with fitz.open(args.pdf) as doc:
                 if not 1<=args.page<=len(doc):
                     raise ValueError("Укажи существующий лист PDF")
-                result=inspect(args.svg,doc[args.page-1],native=args.native)
-        elif args.native or args.page!=1:
+                result=inspect(args.svg,doc[args.page-1],native=args.native,check_text=args.check_text,pin_map=pins)
+        elif args.native or args.check_text or args.page!=1:
             raise ValueError("Для указанных параметров нужен --pdf")
         else:
-            result=inspect(args.svg)
+            result=inspect(args.svg,pin_map=pins)
         if not result:
             raise ValueError("Отсутствуют размеченные компактные таблицы")
         print(json.dumps(result,ensure_ascii=False,indent=2))

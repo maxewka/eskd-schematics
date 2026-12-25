@@ -10,7 +10,7 @@ import sys
 ROOT=Path(__file__).resolve().parents[1]
 
 
-def run(out, native=False, clearance=False, office=False):
+def run(out, native=False, clearance=False, office=False, font=None):
     import fitz
     from pdfcheck import inspect, check_frame, read_version
 
@@ -49,10 +49,13 @@ def run(out, native=False, clearance=False, office=False):
     document(out/"E1.pdf","A3","E3","1")
     script("functional",demo/"functional/protection.json",out/"E2.svg","--pdf",out/"E2.pdf")
     document(out/"E2.pdf","A4","E3","1")
-    script("multisheet",demo/"multisheet",out/"multisheet")
+    script("multisheet",demo/"multisheet",out/"multisheet",*(["--font",font.resolve()] if font else []))
+    script("multisheet","--verify",out/"multisheet")
     multi=json.loads((out/"multisheet/checks.json").read_text(encoding="utf-8"))
     if multi["counts"]!=dict(parts=9,pins=18,nets=6,transitions=2,sheets=2) or multi["values_checked"]!=7:
         raise ValueError("Проверь межлистовые связи")
+    if multi["links_checked"] != 4 or multi["xlsx_checked"]["positions_by_page"] != [9]:
+        raise ValueError("Проверь печатный экземпляр и перечень многостраничной Э3")
     with fitz.open(out/"multisheet/E3.pdf") as pdf:
         if len(pdf)!=2 or any(sum(link.get("page")==1-i for link in page.get_links())!=2
                             for i,page in enumerate(pdf)):
@@ -76,6 +79,8 @@ def run(out, native=False, clearance=False, office=False):
     info=json.loads((out/"rlc/checks.json").read_text(encoding="utf-8"))
     if info["warnings"] or info["values_checked"]!=29:
         raise ValueError("Проверь rlc/checks.json")
+    if info["pdf_list_checked"]["positions_by_page"] != info["xlsx_checked"]["positions_by_page"]:
+        raise ValueError("Проверь распределение позиций ПЭ3 по листам")
     script("wiring",demo/"wiring.csv",out/"TE4.pdf","--name","Блок связи",
            "--code","ПРИМЕР ТЭ4","--version","1","--organization","Учебный пример",
            "--reference",demo/"wiring-pins.csv")
@@ -95,7 +100,10 @@ def run(out, native=False, clearance=False, office=False):
     script("plot",demo/"plot.csv",out/"response","--x","f_Hz","--xlabel","Частота, Гц",
            "--y","C100_dB","C = 100 нФ","--ylabel","Коэффициент передачи, дБ","--log-x","--a4")
     document(out/"response.pdf","A4")
-    board=demo/"pcb/board.kicad_pcb"
+    # KiCad 10 may place .kicad_prl beside the input even in CLI mode.
+    board=out/"pcb/board.kicad_pcb"
+    board.parent.mkdir()
+    shutil.copyfile(demo/"pcb/board.kicad_pcb", board)
     extra=[]
     if native:
         drill=out/"drill"
@@ -104,6 +112,30 @@ def run(out, native=False, clearance=False, office=False):
         execute("Placement","kicad-cli","pcb","export","pos","--format","csv","--units","mm",
                 "--side","both","--exclude-dnp","-o",out/"kicad.csv",board)
         extra=["--pth",drill/"board-PTH.drl","--npth",drill/"board-NPTH.drl","--positions",out/"kicad.csv"]
+    paste=[]
+    if native:
+        folder=out/"paste"
+        folder.mkdir()
+        execute("Gerber X2","kicad-cli","pcb","export","gerbers","--no-protel-ext",
+                "--layers","F.Paste,B.Paste","-o",folder,board)
+        for gerber in sorted(folder.glob("*.gbr")):
+            paste.extend(["--paste",gerber])
+        if len(paste)!=4:
+            raise ValueError("Нужны обе стороны пасты")
+    script("boardreview", board, out/"board-review", "--revision","A",
+           "--plan",demo/"pcba/assembly.json","--bom",demo/"mounting/bom.csv",
+           "--fit",demo/"mounting/fit.json", *paste)
+    review=json.loads((out/"board-review/review.json").read_bytes())
+    if review["dnp"]!=["R2"] or review["summary"]["conflict"]:
+        raise ValueError("Проверь анализ учебной платы")
+    if native and sum(p["dnp_flashes"] for p in review["details"]["paste"])!=2:
+        raise ValueError("На тестовой плате должно быть два нанесения на R2")
+    script("boarddiff",demo/"pcb/board.kicad_pcb",board,out/"board-diff","--strict")
+    script("harnesscheck",board,board,demo/"harness.json",out/"harness")
+    wiring=json.loads((out/"harness/harness.json").read_bytes())
+    if (wiring["summary"]["wires"]!=2 or wiring["summary"]["conflict"] or
+            [r["code"] for r in wiring["issues"]]!=["wire_order"]):
+        raise ValueError("Проверь разворот второй учебной платы")
     script("drawing_set",board,demo/"pcba/assembly.json",out/"drawings","--code","ПРИМЕР.001",
            "--version","1","--bom",demo/"mounting/bom.csv","--fit",demo/"mounting/fit.json",*extra)
     kit=json.loads((out/"drawings/checks.json").read_text(encoding="utf-8"))
@@ -122,11 +154,16 @@ def run(out, native=False, clearance=False, office=False):
     if clearance:
         script("test_symbols","--clearance")
     if native:
-        project=out/"rlc/KiCad"
+        if list((out/"rlc/KiCad").glob("*.kicad_prl")):
+            raise ValueError("В выпуск попали локальные настройки KiCad")
+        project=shutil.copytree(out/"rlc/KiCad",out/"relocated")
         electrical=json.loads((project/"checks.json").read_text(encoding="utf-8"))
-        if any(electrical.get(k)!=v for k,v in dict(parts=33,pins=66,nets=12,mpn=32,erc_issues=0,
+        if any(electrical.get(k)!=v for k,v in dict(parts=33,pins=66,nets=15,mpn=32,erc_issues=0,
                                                      excluded=["X1"],topology="verified").items()):
             raise ValueError("Проверь контрольный экспорт RLC")
+        if (electrical["wire_ink"]["expected"] != 93 or electrical["wire_ink"]["found"] != 93
+                or electrical["wire_ink"]["conflicts"]):
+            raise ValueError("Проверь печать проводников электронной копии")
         info["electrical"]=electrical
         # Run ERC again after moving the generated project. Relative library and
         # worksheet references must keep working, without the temporary folder.
@@ -152,6 +189,20 @@ def run(out, native=False, clearance=False, office=False):
             for note in info["native_pdf_notes"]:
                 print("KiCad PDF ·",note)
     script("release","--verify",out/"rlc")
+    if font:
+        font=font.resolve()
+        script("retitle",demo/"rlc",demo/"title.json",out/"reissued-src","--font",font)
+        script("release",out/"reissued-src",out/"reissued","--font",font,"--visual","--strict",
+               *(["--kicad"] if native else []))
+        script("release","--verify",out/"reissued")
+        script("changes",out/"rlc",out/"reissued",out/"diff")
+        diff=json.loads((out/"diff/changes.json").read_text(encoding="utf-8"))
+        if diff["parts"] or diff["positions"] or diff["topology_changed"] or diff["renamed_nets"]:
+            raise ValueError("После смены реквизитов изменился состав или связи")
+        data=json.loads((out/"reissued/checks.json").read_text(encoding="utf-8"))
+        if data.get("print_font_sha256")!=hashlib.sha256(font.read_bytes()).hexdigest():
+            raise ValueError("Проверь шрифт перевыпуска")
+        info["reissued"]=data
     summary={"checks":checks,"drawings":kit,"rlc":info,
              "outputs":{str(p.relative_to(out)):hashlib.sha256(p.read_bytes()).hexdigest()
                         for p in sorted(out.rglob("*.pdf"))}}
@@ -165,8 +216,9 @@ if __name__=="__main__":
     cli.add_argument("--kicad",action="store_true",help="Дополнительно выполнить ERC и экспорт в KiCad 9+")
     cli.add_argument("--clearance",action="store_true",help="Дополнительно проверить просветы УГО с NumPy и SciPy")
     cli.add_argument("--office",action="store_true",help="Проверить печать ПЭ3 XLSX в LibreOffice")
+    cli.add_argument("--font",type=Path,help="Дополнительно перевыпустить пример с новым штампом и заданным TTF")
     args=cli.parse_args()
     try:
-        run(args.out,args.kicad,args.clearance,args.office)
+        run(args.out,args.kicad,args.clearance,args.office,args.font)
     except (OSError,ValueError,ImportError,subprocess.SubprocessError) as err:
         sys.exit(f"Проверка прервана. {err}. Проверь зависимости и журнал {args.out/'commands.log'}")

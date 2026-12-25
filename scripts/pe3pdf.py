@@ -7,6 +7,9 @@ from io import BytesIO
 from pathlib import Path
 import re
 
+from fontpaths import osifont_paths
+import stamp as titleblock
+
 from fontTools.ttLib import TTFont as FontMetrics, TTLibError
 from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
@@ -14,13 +17,7 @@ from reportlab.pdfbase.ttfonts import TTFont, TTFError
 from reportlab.pdfgen.canvas import Canvas
 
 HEADER = ["Поз. обозначение", "Наименование", "Кол.", "Примечание"]
-FONTS = (
-    Path("/usr/share/fonts/truetype/osifont/osifont-italic.ttf"),
-    Path("/usr/share/freecad/Mod/TechDraw/Resources/fonts/osifont-italic.ttf"),
-    Path.home() / ".local/share/fonts/osifont-italic.ttf",
-    Path("C:/Windows/Fonts/osifont-italic.ttf"),
-    Path.home() / "Library/Fonts/osifont-italic.ttf",
-)
+FONTS = osifont_paths()
 
 
 @dataclass(frozen=True)
@@ -176,6 +173,20 @@ class Heading:
     rows = 1
 
 
+def validate_groups(items, groups):
+    """Имена групп в исходном задании должны печататься как непустой текст."""
+    if groups is None:
+        return {}
+    if not isinstance(groups, dict) or any(
+            not isinstance(prefix, str) or not isinstance(label, str) or not label.strip()
+            for prefix, label in groups.items()):
+        raise ValueError("Для каждой группы требуется непустой текстовый заголовок")
+    missing = set(groups) - {item.prefix for item in items}
+    if missing:
+        raise ValueError(f"В перечне отсутствуют группы {sorted(missing)}")
+    return groups
+
+
 def paginate(items, groups, font):
     """Keep each entry and any heading above it on the same page."""
     pages, used, previous = [[]], 0, None
@@ -276,7 +287,7 @@ class Sheet:
         for n in range(row+1, 29 if first else 32):
             self.line(20, 20+n*step, 205, 20+n*step, .25)
 
-    def stamp(self, number, total, name, code, organization, version, kind="Перечень элементов"):
+    def stamp(self, number, total, name, code, organization, version, kind="Перечень элементов", *, fields=None):
         """ГОСТ Р 2.104-2023, приложение Б. Форма 2 или 2а."""
         first = number == 1
         y = 252 if first else 277
@@ -320,10 +331,11 @@ class Sheet:
             return
 
         line(20, 267, 205, 267)
-        for i, text in enumerate(("Разраб.", "Пров.", "", "Н. контр.", "Утв.")):
+        for i, (text, person) in enumerate(titleblock.roles(fields or {})):
             if i:
                 line(20, 267+5*i, 85, 267+5*i, .25)
             small(21, 269.5+5*i, 15, text, left=True)
+            small(48.5, 269.5+5*i, 22, person)
         line(155, 267, 155, 292)
         for x in (170, 185):
             line(x, 267, x, 277)
@@ -342,18 +354,23 @@ class Sheet:
         for i, text in enumerate(title):
             label(120, (274.5 if len(title) == 1 else 271)+8*i, 66, text)
         label(120, 287 if len(title) == 2 else 284, 66, kind)
-        label(180, 284.5, 46, organization)
+        lines = titleblock.organization_lines(organization, fields or {})
+        for text, cy in zip(lines, (280.75, 288.25) if len(lines) == 2 else (284.5,)):
+            label(180, cy, 46, text)
 
 
 def generate(source, destination, name, code="ПРИМЕР ПЭ3", *, font_path=None,
-             organization="", version="", compact=False, groups=None):
-    if not code.endswith("ПЭ3"):
+             organization="", version="", compact=False, groups=None, stamp=None):
+    fields = titleblock.validate(stamp)
+    organization = titleblock.clean_organization(organization)
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("Требуется непустое название изделия")
+    if not isinstance(code, str) or not code.endswith("ПЭ3"):
         raise ValueError("Обозначение должно заканчиваться кириллическим кодом ПЭ3")
+    if not isinstance(version, str) or (version and not version.strip()):
+        raise ValueError("Версия ПЭ3 должна быть строкой, оставь пустую строку для формы без версии")
     items = read_items(source, compact)
-    groups = groups or {}
-    missing = set(groups) - {item.prefix for item in items}
-    if missing:
-        raise ValueError(f"В перечне отсутствуют группы {sorted(missing)}")
+    groups = validate_groups(items, groups)
     font = Lettering(font_path)
     pages = paginate(items, groups, font)
     buffer = BytesIO()
@@ -364,7 +381,7 @@ def generate(source, destination, name, code="ПРИМЕР ПЭ3", *, font_path=
     for i, blocks in enumerate(pages, 1):
         canvas.scale(mm, mm)
         sheet.body(blocks, i == 1, bool(items[0].zone))
-        sheet.stamp(i, len(pages), name, code, organization, version)
+        sheet.stamp(i, len(pages), name, code, organization, version, fields=fields)
         canvas.showPage()
     canvas.save()
     with destination.open("xb") as stream:
@@ -379,6 +396,7 @@ def main():
     cli.add_argument("--name", required=True, help="Наименование изделия")
     cli.add_argument("--code", default="ПРИМЕР ПЭ3", help="Полное обозначение документа с кодом ПЭ3")
     cli.add_argument("--organization", default="", help="Графа 9")
+    cli.add_argument("--stamp", type=Path, help="JSON с полями участников работы и группы")
     cli.add_argument("--version", default="", help="Версия электронного документа в графе 35")
     cli.add_argument("--font", type=Path, help="Путь к файлу TTF с кириллицей")
     cli.add_argument("--group", action="append", default=[], metavar="КОД=НАЗВАНИЕ",
@@ -394,7 +412,7 @@ def main():
     try:
         pages, count = generate(args.source, args.out, args.name, args.code, font_path=args.font,
                                 organization=args.organization, version=args.version,
-                                compact=args.compact, groups=groups)
+                                compact=args.compact, groups=groups, stamp=titleblock.load(args.stamp))
     except (ValueError, OSError, csv.Error, TTLibError, TTFError) as exc:
         cli.error(str(exc))
     print(f"ПЭ3, листов {pages}, позиций {count}. Сверь исходные данные и реквизиты перед выпуском.")

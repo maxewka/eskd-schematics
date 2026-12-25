@@ -10,7 +10,7 @@ from html import escape
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from connectors import profile, header_lines, ROW
+from connectors import profile, header_lines, valid_pin, ROW
 
 BLACK = "#111111"
 TEAL = "#006c65"
@@ -186,20 +186,41 @@ class Symbol:
     def __post_init__(self):
         if not re.fullmatch(r"[a-z][a-z0-9_]*", self.key):
             raise ValueError(f"Недопустимый ключ УГО {self.key!r}")
-        anchors = {xy[:2] for xy in self.leads.values()}
-        if not anchors or len(anchors) != len(self.leads):
-            raise ValueError("Проверь наличие и координаты выводов")
+        def finite(value):
+            return type(value) in (float, int) and math.isfinite(value)
+
+        if (not isinstance(self.size, (list, tuple)) or len(self.size) != 2 or
+                not all(finite(v) and v > 0 for v in self.size)):
+            raise ValueError(f"{self.key}. Нужны два положительных размера УГО")
+        if self.port_side not in ("", "left", "right") or (self.port_side and not self.fixed):
+            raise ValueError("Проверь сторону и запрет поворота таблицы")
+        if not isinstance(self.leads, dict) or not self.leads:
+            raise ValueError("Проверь наличие выводов")
+        anchors = set()
         for role, xy in self.leads.items():
-            if (not role or len(xy) != 4 or not all(map(math.isfinite, xy))
-                    or xy[:2] == xy[2:] or not all(abs(v) < limit/2 for v, limit in zip(xy, self.size))):
+            if (not isinstance(role, str) or not role or not role.isprintable() or role.strip() != role
+                    or not isinstance(xy, (tuple, list)) or len(xy) != 4 or not all(map(finite, xy))
+                    or xy[:2] == xy[2:] or not all(abs(v) < limit/2 for v, limit in zip(xy, self.size * 2))):
                 raise ValueError(f"{self.key}: неверная линия вывода {role}")
-        if any(len(set(group)) < 2 or not set(group) <= self.leads.keys() for group in self.joins):
+            anchor = tuple(xy[:2])
+            if anchor in anchors:
+                raise ValueError("Совпадение координат выводов")
+            anchors.add(anchor)
+        if (not isinstance(self.joins, (tuple, list)) or
+                any(not isinstance(group, (list, tuple)) or not all(isinstance(n, str) for n in group)
+                    or len(group) < 2 or len(set(group)) != len(group) or not set(group) <= self.leads.keys()
+                    for group in self.joins)):
             raise ValueError("Проверь внутренние соединения")
+        if not isinstance(self.pin_numbers, dict):
+            raise ValueError("Нужна таблица номеров выводов")
         if self.pin_numbers:
-            numbers = [n for group in self.pin_numbers.values() for n in group]
-            if (self.leads.keys() != self.pin_numbers.keys() or not all(self.pin_numbers.values())
-                    or len(set(numbers)) != len(numbers) or not all(numbers)):
+            if self.leads.keys() != self.pin_numbers.keys() or any(
+                    not isinstance(group, (tuple, list)) or not group or not all(map(valid_pin, group))
+                    for group in self.pin_numbers.values()):
                 raise ValueError("Проверь соответствие ролей и номеров выводов")
+            numbers = [n for group in self.pin_numbers.values() for n in group]
+            if len(set(numbers)) != len(numbers):
+                raise ValueError("Повторный номер физического вывода")
 
     def single_pins(self):
         """Mapping for Circuit.place only when each role has one physical terminal."""
@@ -211,7 +232,7 @@ class Symbol:
         """Return SVG and matching connection points. Positive angles turn clockwise."""
         if not re.fullmatch(r"[a-zA-Z_][a-zA-Z0-9._-]*", instance):
             raise ValueError("Нужен уникальный идентификатор SVG, например VT1 или DD1.2")
-        if not math.isfinite(x) or not math.isfinite(y):
+        if not all(type(v) in (float, int) and math.isfinite(v) for v in (x, y)):
             raise ValueError("Ожидались конечные координаты")
         if type(angle) is not int or angle not in (0, 90, 180, 270) or (self.fixed and angle):
             raise ValueError(f"{self.key}: недопустимый поворот")
@@ -508,12 +529,13 @@ def chip(key, title, function, left, right, case, source, standard, inverse=(), 
          marks=None, nonlogical=(), tristate=()):
     """Two side fields. Each row is a (role, printed number) pair or None."""
     count = max(len(left), len(right))
-    if not count or any(not 0 < cut < count for cut in cuts):
+    if not count or any(type(cut) is not int or not 0 < cut < count for cut in cuts):
         raise ValueError("Проверь поля и разделители групп")
     marks = marks or {}
     rows = [r for r in (*left, *right) if r is not None]
-    if not rows or not function.strip() or any(not isinstance(r[0], str) or not r[0].strip()
-                                                for r in rows):
+    if (not rows or not isinstance(function, str) or not function.strip() or
+            any(not isinstance(r, (tuple, list)) or len(r) != 2 or not isinstance(r[0], str)
+                or not r[0].strip() or type(r[1]) not in (str, int) for r in rows)):
         raise ValueError("Пустая функция или роль")
     if set(nonlogical) & (set(inverse) | set(tristate)):
         raise ValueError("Проверь логические признаки выводов")

@@ -1,12 +1,15 @@
 """Regression tests for the compact electrical table, independent of the renderer."""
 from pathlib import Path
 import tempfile
+import shutil
+import subprocess
 import unittest
 import xml.etree.ElementTree as ET
 import fitz
 from circuit import Circuit
 from connectors import profile, column_width, ink, metrics
-from connectorcheck import inspect, check_print
+from connectorcheck import inspect, check_print, check_aliases
+from symbols import connector
 from lookup import search
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -25,7 +28,7 @@ class CompactTests(unittest.TestCase):
         self.assertEqual((t.pin,t.net,t.width,t.height),(10,15,25,24))
         self.assertEqual(profile([("1","A")]).height,16)
         self.assertEqual(profile([(str(i),"A") for i in range(24)]).height,200)
-        self.assertEqual(profile([("1","R_SENSE_N"),("2","R_SENSE_P")]).width,29)
+        self.assertEqual(profile([("1","TAP_NODE4"),("2","TAP_NODE3")]).width,29)
         self.assertGreater(profile([("SIGNAL123","A")]).pin,10)
         self.assertEqual(metrics()['cap'],1511)
 
@@ -142,6 +145,121 @@ class CompactTests(unittest.TestCase):
                 else:
                     with self.assertRaises(ValueError):
                         check_print(p,xs,ys,SHORT)
+
+    def test_hidden_and_moved_content(self):
+        svg = connector(SHORT).svg()
+        self.p.write_text(svg,encoding="utf-8")
+        self.assertEqual(len(inspect(self.p)),1)
+        for tag,attribute,value in [
+                ("svg","opacity","0"), ("g","visibility","hidden"), ("g","stroke-opacity","0"),
+                ("text","fill","white"), ("text","fill-opacity","0"), ("rect","stroke","none"),
+                ("rect","fill","black"), ("path","stroke-width","0"), ("text","dx","20"),
+                ("text","textLength","60"), ("text","rotate","90")]:
+            root = ET.fromstring(svg)
+            el = root if tag == "svg" else root.find(".//{*}"+tag)
+            el.set(attribute,value)
+            ET.ElementTree(root).write(self.p)
+            with self.subTest(tag=tag,k=attribute), self.assertRaises(ValueError):
+                inspect(self.p)
+
+    def test_missing_extra_and_inward_leads(self):
+        for side in (True, False):
+            for flaw in ("extra","missing","inward"):
+                root = ET.fromstring(connector([("1","U")],left=side).svg())
+                g = root.find("{*}g")
+                lead = g.find("{*}path")
+                if flaw=="extra":
+                    extra=ET.SubElement(g, lead.tag,dict(lead.attrib))
+                    extra.set("data-port","3")
+                elif flaw=="missing":
+                    g.remove(lead)
+                else:
+                    direction=-1 if side else 1
+                    lead.set("d",f"M{10*direction} 4 L{12.5*direction} 4")
+                    g.set("data-pins-mm",'{"1":['+str(10*direction)+',4]}')
+                ET.ElementTree(root).write(self.p)
+                with self.subTest(side=side,flaw=flaw), self.assertRaises(ValueError):
+                    inspect(self.p)
+
+    @unittest.skipUnless(shutil.which("inkscape"), "Для проверки печати нужен Inkscape")
+    def test_printed_lead_on_offset_viewbox(self):
+        output = self.p.with_suffix(".pdf")
+        for left in (True,False):
+            self.p.write_text(connector([("1","U")],left=left).svg(),encoding="utf-8")
+            subprocess.run(["inkscape",str(self.p),"--export-area-page","-o",str(output)],
+                           check=True,capture_output=True,timeout=30)
+            with self.subTest(left=left),fitz.open(output) as doc:
+                page=doc[0]
+                self.assertEqual(len(inspect(self.p,page)),1)
+                x = 6 if left else 39
+                page.draw_rect(fitz.Rect(x-1,14,x+1,16)*(72/25.4),color=None,fill=(1,1,1))
+                with self.assertRaisesRegex(ValueError,"Разрыв вывода"):
+                    inspect(self.p,page)
+
+    def test_double_header_needs_white_gap(self):
+        unit = 72/25.4
+        xs,ys = [5,15,30],[5,13,21]
+        with fitz.open() as doc:
+            p=doc.new_page(width=40*unit,height=30*unit)
+            for x in xs:
+                p.draw_line((x*unit,5*unit),(x*unit,21*unit),width=1)
+            for y in (5,12.25,13.75,21):
+                p.draw_line((5*unit,y*unit),(30*unit,y*unit),width=1)
+            for x,y in [(10,9),(22,9),(10,17),(22,17)]:
+                p.draw_circle((x*unit,y*unit),.45*unit,fill=(0,0,0))
+            check_print(p,xs,ys,SHORT,double=True)
+            p.draw_line((5*unit,13*unit),(15*unit,13*unit),width=1.5*unit)
+            with self.assertRaisesRegex(ValueError,"просвет"):
+                check_print(p,xs,ys,SHORT,double=True)
+
+    def test_contact_and_reference_readback(self):
+        c=Circuit("A4")
+        c.terminal("J1",SHORT,70,60,shown="XP1")
+        c.write(self.p)
+        baseline={("J1","2"):"/GND",("J1","1"):"/+5V"}
+        self.assertEqual(inspect(self.p,pin_map=baseline)[0]["contacts_checked"],2)
+        with self.assertRaisesRegex(ValueError,"Набор контактов"):
+            inspect(self.p,pin_map={**baseline, ("J1","3"):"/GND"})
+        normal=self.p.read_text(encoding="utf-8")
+        for a,b in [(">XP1<",">XP2<"), (">2<",">1,2<"), (">GND<",">+5V<")]:
+            self.assertIn(a,normal)
+            self.p.write_text(normal.replace(a,b),encoding="utf-8")
+            with self.subTest(label=a), self.assertRaises(ValueError):
+                inspect(self.p,pin_map=baseline)
+        with self.assertRaisesRegex(ValueError,"Конт."):
+            check_aliases(self.p,{"parts":{"J1":{"port":True}}},baseline)
+
+    def test_cross_port_alias_collision(self):
+        c=Circuit("A4")
+        c.terminal("J1",[("1","U")],70,60,shown="XP1")
+        c.terminal("J2",[("1","U")],140,60,shown="XP2")
+        c.write(self.p)
+        pins={("J1","1"):"/IN",("J2","1"):"/OUT"}
+        parts={ref:{"contact_aliases":{number:{"net":net,"text":"U"}}}
+               for (ref,number),net in pins.items()}
+        with self.assertRaisesRegex(ValueError,"разные цепи"):
+            check_aliases(self.p,{"parts":parts},pins)
+        parts["J2"]["contact_aliases"]["1"]["net"]=pins["J2","1"]="/IN"
+        self.assertEqual(check_aliases(self.p,{"parts":parts},pins),2)
+
+    @unittest.skipUnless(shutil.which("inkscape"), "Для проверки печати нужен Inkscape")
+    def test_pdf_cell_substitution(self):
+        c=Circuit("A4")
+        c.terminal("J1",SHORT,70,60,shown="XP1",double=True)
+        c.write(self.p)
+        source=self.p.read_text(encoding="utf-8")
+        mutant=self.p.with_name("mutant.svg")
+        output=self.p.with_suffix(".pdf")
+        mutant.write_text(source.replace(">GND<",">VCC<"),encoding="utf-8")
+        subprocess.run(["inkscape",str(mutant),"--export-area-page","-o",str(output)],
+                       check=True,capture_output=True,timeout=30)
+        with fitz.open(output) as doc:
+            self.assertEqual(len(inspect(self.p,doc[0])),1)  # Same cells still have ink.
+            self.assertEqual(inspect(mutant,doc[0],check_text=True)[0]["cells_checked"],6)
+            with self.assertRaisesRegex(ValueError,"VCC.*GND"):
+                inspect(self.p,doc[0],check_text=True)
+            with self.assertRaises(ValueError):
+                inspect(mutant,doc[0],native=True,check_text=True)
 
     def test_standards(self):
         for doc,clause,page in [("2.702","5.3.25",12),("2.701","5.3.4",7),("2.701","5.4.2",9),

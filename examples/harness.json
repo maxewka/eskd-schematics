@@ -1,0 +1,32 @@
+{
+  "A": {
+    "revision": "A",
+    "pose": {"x_mm": 0, "y_mm": 0, "rotation_deg": 0, "mirror_x": false},
+    "ports": {
+      "J1": {
+        "housing": "K2",
+        "pins": {
+          "1": {"net": "VCC", "role": "power", "function": "Питание"},
+          "2": {"net": "GND", "role": "ground", "function": "Общий"}
+        }
+      }
+    }
+  },
+  "B": {
+    "revision": "A",
+    "pose": {"x_mm": 220, "y_mm": 280, "rotation_deg": 180, "mirror_x": false},
+    "ports": {
+      "J1": {
+        "housing": "K2",
+        "pins": {
+          "1": {"net": "VCC", "role": "power", "function": "Питание"},
+          "2": {"net": "GND", "role": "ground", "function": "Общий"}
+        }
+      }
+    }
+  },
+  "wires": [
+    {"mark": "W1", "a": "J1:1", "b": "J1:1"},
+    {"mark": "W2", "a": "J1:2", "b": "J1:2"}
+  ]
+}

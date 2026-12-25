@@ -9,7 +9,7 @@ import tempfile
 import unittest
 
 from circuit import Circuit
-from multisheet import build, check, port
+from multisheet import build, check, port, verify_package, _sources
 from pe3pdf import FONTS
 
 DEMO = Path(__file__).resolve().parents[1] / "examples" / "multisheet"
@@ -137,6 +137,60 @@ class MultisheetTests(unittest.TestCase):
                        encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "Обрыв|Объединены"):
             check(self.project, bad)
+
+    def test_external_reference_and_file_alias(self):
+        external = self.root/"Имя не публикуется.csv"
+        shutil.copyfile(self.project/"pins.csv",external)
+        hashes = _sources(self.project,external)
+        self.assertNotIn(external.name,str(hashes))
+        self.assertEqual(len(hashes),5)
+        self.change("project.json",'"02.svg"','"01.svg"')
+        with self.assertRaisesRegex(ValueError,"отдельный SVG"):
+            _sources(self.project, external)
+
+    def test_bad_stamp(self):
+        path = self.project/"project.json"
+        config = json.loads(path.read_bytes())
+        config["stamp"] = {"unknown": "Текст"}
+        path.write_text(json.dumps(config), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "stamp.unknown"):
+            check(self.project)
+
+    @unittest.skipUnless(shutil.which("inkscape") and any(path.is_file() for path in FONTS),
+                         "Нужны Inkscape и osifont")
+    def test_unified_typeface_and_separate_versions(self):
+        import fitz
+        import hashlib
+        path = self.project/"project.json"
+        original = (self.project/"01.svg").read_bytes()
+        cfg = json.loads(path.read_bytes())
+        cfg.update(pe3_version="3", stamp={"group":"Группа А", "developer":"Автор А."})
+        path.write_text(json.dumps(cfg), encoding="utf-8")
+        out = self.root/"docs"
+        font = next(p for p in FONTS if p.is_file())
+        data = build(self.project, out, font=font)
+        self.assertEqual(data["print_font_sha256"], hashlib.sha256(font.read_bytes()).hexdigest())
+        self.assertEqual(data["links_checked"], 4)
+        self.assertEqual(data["xlsx_checked"]["positions_by_page"], [9])
+        self.assertEqual(data["pdf_list_checked"]["separators"], 6)
+        self.assertEqual(len(list(out.glob("E3-*-print.svg"))), 2)
+        self.assertFalse(list(out.glob("*.ttf")))
+        self.assertEqual(original, (self.project/"01.svg").read_bytes())
+        with fitz.open(out/"Review.pdf") as doc:
+            self.assertEqual(len(doc), 3)
+            self.assertEqual([x[-1] for x in doc.get_toc()], [1,1,2,3])
+            self.assertTrue(all(doc[i].search_for("Автор А.") for i in [0,2]))
+            self.assertFalse(doc[1].search_for("Автор А."))
+        for filename, digest in data["sha256"].items():
+            self.assertEqual(hashlib.sha256((out/filename).read_bytes()).hexdigest(), digest)
+        self.assertEqual(verify_package(out),7)
+        (out/"excess").write_bytes(b"extra")
+        with self.assertRaisesRegex(ValueError,"excess"):
+            verify_package(out)
+        (out/"excess").unlink()
+        (out/"Review.pdf").write_bytes(b"modified")
+        with self.assertRaisesRegex(ValueError,"Review.pdf"):
+            verify_package(out)
 
     @unittest.skipUnless(shutil.which("inkscape") and any(path.is_file() for path in FONTS),
                          "Нужны Inkscape и osifont")

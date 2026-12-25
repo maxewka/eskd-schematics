@@ -9,7 +9,8 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from plot import (Trace, axis_title, font_path, free_segments, graph_points, manual_scale,
+from plot import (Trace, axis_title, check_axis, dead_times, error_intervals, font_path,
+                  free_segments, graph_points, manual_scale,
                   minor_ticks, number, parser, plot, read_table, scale, tick_label, visible_runs)
 
 
@@ -170,8 +171,10 @@ class PlotTests(unittest.TestCase):
 
     def test_synchronised_panels(self):
         self.check_backend()
-        self.build("--log-x", "--a4", "--y2", "C220_dB", "C = 220 нФ", "--y2label", "K, дБ",
-                   "--kind2", "steps", "--caption", "АЧХ")
+        with contextlib.redirect_stderr(io.StringIO()) as warnings:
+            self.build("--log-x", "--a4", "--y2", "C220_dB", "C = 220 нФ", "--y2label", "K, дБ",
+                       "--kind2", "steps", "--caption", "АЧХ")
+        self.assertIn("между фронтами", warnings.getvalue())
         pdf = self.root / "test.pdf"
         svg = self.root / "test.svg"
         svg_tree = ET.parse(svg)
@@ -217,9 +220,132 @@ class PlotTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.build("--caption", "Проверка " * 60)
         self.assertEqual(list(self.root.iterdir()), [])
-        self.build("--kind", "points", "--log-x")
+        with contextlib.redirect_stderr(io.StringIO()) as warnings:
+            self.build("--kind", "points", "--log-x")
+        self.assertIn("маркеров", warnings.getvalue())
         svg = ET.parse(self.root / "test.svg")
         self.assertEqual(len(svg.findall(".//{*}circle")), 162)  # 161 samples + legend
+
+
+    def test_rounding_at_decade_boundary(self):
+        for low, high in [(math.nextafter(100., 0.), 1000.), (10., math.nextafter(100., math.inf))]:
+            axis = scale(low, high, True)
+            self.assertLessEqual(axis.major[0], low)
+            self.assertGreaterEqual(axis.major[-1], high)
+
+    def test_units_and_labels(self):
+        for column, label, factor in [("time", "t, мкс", 1e6), ("i [А]", "I, mA", 1e3),
+                                      ("f_kHz", "f, МГц", .001), ("I(R1)", "Ток, мкА", 1e6),
+                                      ("u_mV", "U, В", .001), ("level_1", "K", 1),
+                                      ("level_1", "Уровень, %", 100), ("V(a,b)", "U, В", 1)]:
+            check_axis(label, [Trace(column, "test", factor)], False, True)
+        check_axis("φ, рад", [Trace("signal", "Фаза", math.pi/180, "phase")], False, True)
+        for column, label, factor in [("t", "t, мкс", 1e6), ("time", "t, мкс", 1),
+                                      ("u_V", "I, А", 1), ("f_Hz", "f, КГц", .001),
+                                      ("i_mA", "I, МА", 1), ("V(a)/V(b)", "U, В", 1),
+                                      ("u_V", "U", 1), ("u_V", "U,мВ", .001)]:
+            with self.subTest(column=column, label=label), self.assertRaises(ValueError):
+                check_axis(label, [Trace(column, "test", factor)], False, True)
+        for label in ("t,", " , В", " "):
+            with self.assertRaises(ValueError):
+                axis_title(label)
+        for label in ("Уровень,дБ", "A,dB", "A, dBm"):
+            with self.assertRaises(ValueError):
+                check_axis(label, [Trace("u", "A")], True, False)
+        for trace, label in [(Trace("s", "A", 1, "db"), "A, В"),
+                             (Trace("s", "A", 2, "db"), "A, дБ"),
+                             (Trace("s", "φ", .5, "phase"), "φ, °")]:
+            with self.assertRaises(ValueError):
+                check_axis(label, [trace], False, False)
+
+    def make_plot(self, text, *args):
+        self.check_backend()
+        self.source.write_text(text, encoding="utf-8")
+        with contextlib.redirect_stdout(io.StringIO()) as summary:
+            plot(parser().parse_args([str(self.source), str(self.root/"sample"),
+                                     "--x", "time_s", "--xlabel", "Время, мс", "--xfactor", "1000", *args]))
+        return ET.parse(self.root/"sample.svg"), summary.getvalue()
+
+    def test_two_panels_intervals(self):
+        csv = "time_s,u_V,du_V,i_A,di_A\n0,1.8,0.12,0.030,0.006\n0.001,2.1,0.13,0.052,0.007"
+        tree, text = self.make_plot(csv, "--y", "u_V", "U", "--ylabel", "Напряжение, В",
+                                    "--y-error", "u_V", "du_V", "--kind", "points", "--y-ticks", "0", "4", "1",
+                                    "--y2", "i_A", "I", "--y2label", "Ток, мА", "--y2factor", "1000",
+                                    "--y2-ticks", "0", "100", "20", "--y2-error", "i_A", "di_A",
+                                    "--strict-readability", "--check-units")
+        self.assertIn("di_A × 1000 — 6 … 7", text)
+        for panel, expected in [(1, 4.2), (2, 8.4)]:
+            path = tree.findall(f".//{{*}}g[@id='intervals-{panel}-1']/{{*}}path")
+            self.assertEqual(len(path), 6)
+            a, b = path[0].get("d")[1:].split(" L")
+            x1, y1 = map(float, a.split())
+            x2, y2 = map(float, b.split())
+            self.assertEqual(x1, x2)
+            self.assertAlmostEqual(y2 - y1, expected, places=5)
+        if importlib.util.find_spec("fitz"):
+            import fitz
+            with fitz.open(self.root/"sample.pdf") as doc:
+                page = doc[0]
+                self.assertFalse(page.get_images())
+                self.assertTrue(all(page.rect.contains(path["rect"]) for path in page.get_drawings()))
+
+    def test_log_interval_is_not_symmetric_on_paper(self):
+        csv = "time_s,u_V,du_V\n0,10,5\n0.001,20,4"
+        tree, _ = self.make_plot(csv, "--y", "u_V", "U", "--ylabel", "U, В",
+                                 "--y-error", "u_V", "du_V", "--kind", "points", "--log-y")
+        line = tree.find(".//{*}g[@id='intervals-1-1']/{*}path").get("d")
+        y1, y2 = (float(part.split()[1]) for part in line.split(" L"))
+        centre = float(tree.find(".//{*}g[@id='curve-1-1']/{*}circle").get("cy"))
+        self.assertAlmostEqual((y2 - centre)/(centre - y1), math.log(2)/math.log(1.5), places=5)
+
+    def test_invalid_errors(self):
+        self.assertEqual(error_intervals([.1], [.2], "e"), [(-.1, .3)])
+        for v, e in [(1, -1), (1e308, 1e308), (1e17, 1e-20)]:
+            with self.assertRaises(ValueError):
+                error_intervals([v], [e], "e")
+        csv = "time_s,u_V,e_V,u2_V,di_A\n0,1,1,1,1\n0.001,2,0.5,2,0.5"
+        opts = ("--y", "u_V", "A", "--ylabel", "U, В", "--kind", "points", "--check-units")
+        base = ("--y-error", "u_V", "e_V")
+        for extra in [base + ("--log-y",), base + ("--y-ticks", "0", "2", "1"), base + base,
+                      base + ("--kind", "line"), base + ("--y", "u2_V", "B"),
+                      ("--y-error", "u_V", "di_A"), ("--y-error", "u_V", "u_V"),
+                      ("--y2-error", "u_V", "e_V"), ("--y-error", "other", "e_V")]:
+            with self.subTest(extra=extra), self.assertRaises(ValueError):
+                self.make_plot(csv, *opts, *extra)
+            self.assertFalse((self.root/"sample.pdf").exists())
+            self.assertFalse((self.root/"sample.svg").exists())
+
+    def test_readability_stops(self):
+        for csv, opts in [
+                ("0,1,0\n0.000001,1,0\n1,0,0", ("--kind", "points")),
+                ("0,1,0\n0.001,0,0\n0.001001,1,0\n1,1,0", ("--kind", "steps")),
+                ("0,1,0.0001\n1,2,0", ("--kind", "points", "--y-error", "u_V", "e_V"))]:
+            with self.subTest(csv=csv), self.assertRaisesRegex(ValueError, "Увеличь поле"):
+                self.make_plot("time_s,u_V,e_V\n" + csv, "--y", "u_V", "U", "--ylabel", "U, В",
+                               "--strict-readability", *opts)
+            self.assertFalse((self.root/"sample.pdf").exists())
+
+    def test_dead_time_ignores_unfinished_intervals(self):
+        t = [0, .1, .2, .3, .4, .45, .6, .7, .8]
+        self.assertEqual(dead_times(t, [0, 1, 0, 1, 0, 0, 0, 1, 0], [0, 0, 0, 0, 0, 1, 0, 0, 0]),
+                         ([.05], [.1]))
+        self.assertEqual(dead_times([0, 1], [1, 0], [0, 1]), ([0.], []))
+        for h, l in [([1, 1], [0, 1]), ([0, 1], [0, 0]), ([1, 0], [0, .9])]:
+            with self.assertRaises(ValueError):
+                dead_times([0, 1], h, l)
+
+    def test_dead_time_limits_both_directions(self):
+        csv = "time_s,H,L\n0,1,0\n0.001,0,0\n0.0015,0,1\n0.002,0,0\n0.0024,1,0"
+        opts = ("--y", "H", "H", "--ylabel", "H", "--y2", "L", "L", "--y2label", "L", "--kind", "steps")
+        pair = ("--dead-time", "H", "L")
+        for extra in [("--min-dead-time", ".1"), pair + ("--min-dead-time", ".41"),
+                      pair + ("--log-x",), pair + ("--kind2", "line"), pair + ("--xfactor", "1"),
+                      ("--dead-time", "H", "H"), ("--dead-time", "H", "X")]:
+            with self.subTest(extra=extra), self.assertRaises(ValueError):
+                self.make_plot(csv, *opts, *extra)
+        _, summary = self.make_plot(csv, *opts, *pair, "--min-dead-time", ".4")
+        self.assertIn("H → L — пауз 1, от 0.5 до 0.5 мс", summary)
+        self.assertIn("L → H — пауз 1, от 0.4 до 0.4 мс", summary)
 
 
 if __name__ == "__main__":

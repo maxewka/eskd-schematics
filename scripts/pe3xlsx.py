@@ -10,6 +10,7 @@ from openpyxl.styles import Alignment, Border, Font, Side
 from openpyxl.utils import get_column_letter
 from reportlab.pdfbase.ttfonts import TTFError
 
+import stamp as titleblock
 from pe3pdf import FONTS, Heading, Lettering, paginate, read_items
 
 MAIN = Side(style="medium", color="000000")
@@ -83,7 +84,7 @@ class Page:
         for index in range(n, count):
             row(index)
 
-    def stamp(self, number, total, name, code, organization, version):
+    def stamp(self, number, total, name, code, organization, version, *, fields=None):
         first = number == 1
         y = 252 if first else 277
         for start, end, label in [(147, 182, "Подп. и дата"), (182, 207, "Инв. № дубл."),
@@ -108,10 +109,11 @@ class Page:
             self.box(195, y, 205, y+5, "Лист", 2.5)
             self.box(195, y+5, 205, y+15, number)
             return
-        for i, label in enumerate(("Разраб.", "Пров.", "", "Н. контр.", "Утв.")):
+        for i, (label, person) in enumerate(titleblock.roles(fields or {})):
             top = 267 + i*5
             for x, right in [(20, 37), (37, 60), (60, 75), (75, 85)]:
-                self.box(x, top, right, top+5, label if x == 20 else "", 2.5, left=True,
+                text = {20: label, 37: person}.get(x, "")
+                self.box(x, top, right, top+5, text, 2.5, left=x == 20,
                          above=THIN if i else MAIN, below=THIN if i < 4 else MAIN)
         for x, right, label in [(155, 170, "Лит."), (170, 185, "Лист"), (185, 205, "Листов")]:
             self.box(x, 267, right, 272, label, 2.5)
@@ -126,7 +128,12 @@ class Page:
         for i, caption in enumerate(title + ["Перечень элементов"]):
             self.box(85, edges[i], 155, edges[i+1], caption,
                      above=MAIN if i == 0 else None, below=MAIN if i == len(title) else None)
-        self.box(155, 277, 205, 292, organization)
+        lines = titleblock.organization_lines(organization, fields or {})
+        if len(lines) == 2:
+            self.box(155, 277, 205, 284.5, lines[0], below=None)
+            self.box(155, 284.5, 205, 292, lines[1], above=None)
+        else:
+            self.box(155, 277, 205, 292, lines[0] if lines else "")
 
     def write(self, sheet):
         xs = sorted({v for x, _, right, *_ in self.cells for v in (x, right)})
@@ -145,6 +152,8 @@ class Page:
             cell = sheet.cell(ra, ca)
             cell.font, cell.border, cell.alignment = font, border, alignment
             if text != "":
+                if isinstance(text, str) and (not text.strip() or len(text.encode("utf-16-le")) // 2 > 32767):
+                    raise ValueError(f"{cell.coordinate}. Пустая или слишком длинная строка для Excel")
                 cell.value = text
                 if isinstance(text, str):
                     cell.data_type = "s"  # Включая строки, начинающиеся с «=», и коды ошибок.
@@ -162,13 +171,24 @@ class Page:
 
 
 def generate(source, destination, name, code="ПРИМЕР ПЭ3", *, font_path=None,
-             organization="", version="", compact=False, groups=None):
+             organization="", version="", compact=False, groups=None, stamp=None):
+    fields = titleblock.validate(stamp)
+    organization = titleblock.clean_organization(organization)
     if destination.suffix.lower() != ".xlsx":
         raise ValueError("Нужно расширение .xlsx")
-    if not code.endswith("ПЭ3"):
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("Требуется непустое название изделия")
+    if not isinstance(code, str) or not code.endswith("ПЭ3"):
         raise ValueError("Обозначение должно заканчиваться кириллическим кодом ПЭ3")
+    if not isinstance(version, str) or (version and not version.strip()):
+        raise ValueError("Версия ПЭ3 должна быть строкой, оставь пустую строку для формы без версии")
     items = read_items(source, compact)
-    groups = groups or {}
+    if groups is None:
+        groups = {}
+    if not isinstance(groups, dict) or any(
+            not isinstance(prefix, str) or not isinstance(label, str) or not label.strip()
+            for prefix, label in groups.items()):
+        raise ValueError("Для каждой группы требуется непустой текстовый заголовок")
     missing = set(groups) - {item.prefix for item in items}
     if missing:
         raise ValueError(f"В перечне отсутствуют группы {sorted(missing)}")
@@ -185,7 +205,7 @@ def generate(source, destination, name, code="ПРИМЕР ПЭ3", *, font_path=
     for i, blocks in enumerate(pages, 1):
         page = Page(lettering, family, italic)
         page.body(blocks, i == 1, bool(items[0].zone))
-        page.stamp(i, len(pages), name, code, organization, version)
+        page.stamp(i, len(pages), name, code, organization, version, fields=fields)
         page.write(book.create_sheet(f"Лист {i}"))
     buffer = BytesIO()
     book.save(buffer)
@@ -201,6 +221,7 @@ def main():
     cli.add_argument("--name", required=True, help="Наименование изделия")
     cli.add_argument("--code", default="ПРИМЕР ПЭ3", help="Полное обозначение документа с кодом ПЭ3")
     cli.add_argument("--organization", default="", help="Графа 9")
+    cli.add_argument("--stamp", type=Path, help="JSON с полями участников работы и группы")
     cli.add_argument("--version", default="", help="Версия электронного документа в графе 35")
     cli.add_argument("--font", type=Path, help="Путь к файлу TTF с кириллицей")
     cli.add_argument("--group", action="append", default=[], metavar="КОД=НАЗВАНИЕ",
@@ -216,7 +237,7 @@ def main():
     try:
         pages, count = generate(args.source, args.out, args.name, args.code, font_path=args.font,
                                 organization=args.organization, version=args.version,
-                                compact=args.compact, groups=groups)
+                                compact=args.compact, groups=groups, stamp=titleblock.load(args.stamp))
     except (ValueError, OSError, csv.Error, TTLibError, TTFError) as exc:
         cli.error(str(exc))
     print(f"ПЭ3, листов {pages}, позиций {count}. Сверь исходные данные и реквизиты перед выпуском.")

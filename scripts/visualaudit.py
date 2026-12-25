@@ -23,6 +23,11 @@ KINDS = {
     "overlap": ("Наложение надписей", "Разнеси надписи и сверь соседние позиции."),
     "overprint": ("Повторная печать подписи", "Проверь, не дублирует ли слой ту же подпись."),
     "crossing": ("Линия пересекает текст", "Проверь проводник, границу таблицы или выноску."),
+    "frame": ("Текст за рабочей рамкой", "Проверь поля и назначение дополнительной графы."),
+    "outside": ("Текст полностью за обрезом", "Сверь CropBox с исходным форматом и составом листа."),
+    "lost_glyphs": ("Часть надписи не видна", "Сверь обрезку, маски и контраст отдельных знаков."),
+    "hidden": ("Невидимый текстовый слой", "Сверь печатное изображение с поисковым слоем."),
+    "obscured": ("Подписи без видимого следа", "Проверь непрозрачные маски и цвет печати."),
     "edge": ("Текст у края листа", "Проверь обрезку и масштаб печати."),
     "position": ("Повтор позиции", "Сверь секции, повторные изображения и область нумерации."),
     "no_text": ("Нет видимого текста для анализа", "Проверь растровый или контурный лист вручную."),
@@ -241,7 +246,67 @@ def _overlap(a, b):
     return False
 
 
-def inspect(page, positions=False):
+def _visible(page, candidates, counts, masks, proof):
+    area = page.rect * page.derotation_matrix
+    labels = []
+    for label in candidates:
+        r = label.rect
+        if not r.intersects(area):
+            counts["outside_labels"] += 1
+            continue
+        if (any(z > label.order and mask.contains(r) for z, mask in masks)
+                or not proof.has_contrast(r)):
+            counts["blank_labels"] += 1
+            continue
+        if (labels and label.mode == 1 and labels[-1].mode == 0
+                and label.order == labels[-1].order+1 and _same(label, labels[-1])):
+            # PDF fill + stroke mode can produce two successive operations.
+            continue
+        labels.append(label)
+    return labels
+
+
+def _lost_glyphs(label, proof, masks):
+    """Count substantial letters and digits that leave no contrast in their own box."""
+    missing = 0
+    for ch, box in zip("".join(label.text.split()), label.glyphs):
+        if not ch.isalnum() or min(box.width, box.height) * proof.scale < 2:
+            continue
+        if any(z > label.order and m.contains(box) for z, m in masks) or not proof.has_contrast(box):
+            missing += 1
+    return missing
+
+
+def visible_labels(page):
+    """For preflight, exclude cropped, masked and non-painting text from expected tokens."""
+    counts = Counter()
+    candidates = _labels(page, counts)
+    if not candidates:
+        return []
+    _, masks = _paths(page)
+    proof = _Proof(page)
+    area = page.rect * page.derotation_matrix
+    return [label for label in _visible(page, candidates, counts, masks, proof)
+            if area.contains(label.rect) and not _lost_glyphs(label, proof, masks)]
+
+
+def _outside_frame(label, page):
+    """Approximate print area for ordinary one-sided forms. Allow service inscriptions."""
+    r = label.rect * page.rotation_matrix * MM
+    w, h = page.rect.width * MM, page.rect.height * MM
+    tolerance = .2
+    if fitz.Rect(20-tolerance, 5-tolerance, w-5+tolerance, h-5+tolerance).contains(r):
+        return False
+    # Binding labels are vertical inside the lower strip. Do not ignore a horizontal ref there.
+    if r.height > r.width and fitz.Rect(7.5, h-150.5, 20.2, h-4.5).contains(r):
+        return False
+    if (r.y0 >= h-5.2 and r.x0 >= 20 and r.x1 <= w-5+tolerance and
+            re.fullmatch(r"Копировал|Формат\s*[AА][0-4]", label.text)):
+        return False
+    return True
+
+
+def inspect(page, positions=False, *, frame=False, layers=False):
     """Return all findings in displayed CropBox coordinates, millimetres from top left."""
     counts = Counter(invisible_chars=0, unsupported_chars=0, blank_labels=0)
     candidates = _labels(page, counts)
@@ -261,20 +326,7 @@ def inspect(page, positions=False):
     if candidates:
         segments, masks = _paths(page)
         proof = _Proof(page)
-        for label in candidates:
-            r = label.rect
-            if not r.intersects(area):
-                counts["outside_labels"] += 1
-                continue
-            if (any(z > label.order and mask.contains(r) for z, mask in masks)
-                    or not proof.has_contrast(r)):
-                counts["blank_labels"] += 1
-                continue
-            if (labels and label.mode == 1 and labels[-1].mode == 0
-                    and label.order == labels[-1].order+1 and _same(label, labels[-1])):
-                # PDF fill + stroke mode is often exposed as two successive operations.
-                continue
-            labels.append(label)
+        labels = _visible(page, candidates, counts, masks, proof)
         positions_seen = {}
         tables = list(_tables(page, segments)) if positions else []
         active, unique = [], []
@@ -293,6 +345,13 @@ def inspect(page, positions=False):
             margin = min(r.x0-area.x0, r.y0-area.y0, area.x1-r.x1, area.y1-r.y1)*MM
             if margin < MARGIN:
                 issue("edge", r, label.text, margin_mm=round(margin, 2))
+            elif frame and _outside_frame(label, page):
+                issue("frame", r, label.text)
+            if margin >= 0:
+                lost = _lost_glyphs(label, proof, masks)
+                if lost:
+                    counts["missing_chars"] += lost
+                    issue("lost_glyphs", r, label.text, missing_chars=lost)
             match = POSITION.fullmatch(label.text) if positions else None
             if (match and match[1] in _codes()
                     and not any(t.contains(r) for t in tables)):
@@ -325,6 +384,13 @@ def inspect(page, positions=False):
                     issue("crossing", r, label.text,
                           contact_mm=[round(v*MM, 2) for v in contact * rotation])
                     break
+    if counts["outside_labels"]:
+        # Report the count only. Do not copy unprinted outside text into the index.
+        issue("outside", text=f'Фрагментов вне видимого листа — {counts["outside_labels"]}')
+    if layers and counts["invisible_chars"]:
+        issue("hidden", text=f'Знаков в скрытом слое — {counts["invisible_chars"]}')
+    if layers and counts["blank_labels"]:
+        issue("obscured", text=f'Фрагментов без контраста — {counts["blank_labels"]}')
     if not labels:
         issue("no_text")
     elif counts["unsupported_chars"]:
@@ -337,7 +403,7 @@ def inspect(page, positions=False):
 
 
 def _accent(kind):
-    if kind in ("overlap", "crossing", "edge"):
+    if kind in ("overlap", "crossing", "edge", "lost_glyphs", "outside", "frame"):
         return "#BB342E"
     if kind in ("position", "overprint"):
         return "#A9580A"
@@ -493,7 +559,7 @@ def _mark(page, issues):
         page.set_rotation(angle)
 
 
-def audit(source, destination, *, positions=False, font=None):
+def audit(source, destination, *, positions=False, font=None, frame=False, layers=False):
     """Build the report atomically, never replacing an existing destination."""
     source, destination = Path(source), Path(destination)
     if destination.exists():
@@ -503,14 +569,14 @@ def audit(source, destination, *, positions=False, font=None):
     raw = source.read_bytes()
     report = dict(source=source.name, sha256=sha256(raw).hexdigest(),
                   coordinates="мм от верхнего левого угла видимого листа, X вправо, Y вниз",
-                  options={"positions":positions, "edge_mm":MARGIN},
+                  options={"positions":positions, "edge_mm":MARGIN, "frame":frame, "layers":layers},
                   sheets=[],findings=[])
     with fitz.open(stream=raw,filetype="pdf") as doc:
         if doc.needs_pass or not doc.is_pdf or not len(doc):
             raise ValueError("Нужен открытый PDF хотя бы с одним листом")
         by_page = defaultdict(list)
         for page in doc:
-            counts, issues = inspect(page,positions)
+            counts, issues = inspect(page, positions, frame=frame, layers=layers)
             report["sheets"].append(counts)
             for issue in issues:
                 issue["id"] = len(report["findings"]) + 1
@@ -546,11 +612,14 @@ if __name__ == "__main__":
     cli.add_argument("source",type=Path,help="Исходный PDF")
     cli.add_argument("destination",type=Path,help="Новый каталог для review.pdf и report.json")
     cli.add_argument("--positions",action="store_true",help="Дополнительно искать повтор позиций на одном листе")
+    cli.add_argument("--frame", action="store_true", help="Искать текст за полями 20/5/5/5 мм")
+    cli.add_argument("--layers", action="store_true", help="Отмечать скрытый текст и полностью перекрытые подписи")
     cli.add_argument("--font",type=Path,help="Прямой TTF с кириллицей для листов обзора")
     cli.add_argument("--strict",action="store_true",help="Завершить с кодом 1 при наличии замечаний")
     args = cli.parse_args()
     try:
-        result = audit(args.source,args.destination,positions=args.positions,font=args.font)
+        result = audit(args.source,args.destination,positions=args.positions, font=args.font,
+                       frame=args.frame, layers=args.layers)
     except (ValueError,OSError,RuntimeError,ImportError) as exc:
         cli.error(str(exc))
     print("Листов",len(result["sheets"]),"• Замечаний",len(result["findings"]))

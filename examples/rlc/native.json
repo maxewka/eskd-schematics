@@ -1,165 +1,140 @@
 {
   "labels": {
-    "/PH_A": [
-      67,
-      45
+    "/IN": [
+      60,
+      85
     ],
-    "/OUT_A": [
-      212,
-      45
+    "/COM": [
+      108,
+      180
     ],
-    "/PH_B": [
+    "/OUT": [
       370,
-      102
+      85
     ],
-    "/R_SENSE_P": [
-      94,
-      171
+    "/TAP_NODE4": [
+      172,
+      31
     ],
-    "/R_SENSE_N": [
-      105,
-      193
+    "/TAP_NODE3": [
+      172,
+      39
     ]
   },
   "parts": {
-    "J1": {
-      "value": "Вход",
-      "port": true,
-      "mpn": "MKDS 1,5/ 2-5,08"
-    },
-    "J2": {
-      "value": "Отводы Кельвина",
-      "port": true,
-      "mpn": "B2B-XH-A(LF)(SN)"
-    },
-    "J3": {
-      "value": "Выход",
-      "port": true,
-      "mpn": "MKDS 1,5/ 2-5,08"
-    },
-    "JP1": {
-      "value": "Паяная перемычка",
-      "in_bom": false
-    },
     "C1": {
-      "mpn": "R76MF24705050J"
+      "mpn": "DEMO-C47A"
     },
     "C2": {
-      "mpn": "R76MF24705050J"
+      "mpn": "DEMO-C47A"
     },
     "C3": {
-      "mpn": "R76MF24705050J"
+      "mpn": "DEMO-C47A"
     },
     "C4": {
-      "mpn": "R76MF24705050J"
+      "mpn": "DEMO-C47A"
     },
     "C5": {
-      "mpn": "R76MF24705050J"
+      "mpn": "DEMO-C47A"
     },
     "C6": {
-      "mpn": "R76MF24705050J"
+      "mpn": "DEMO-C47A"
     },
     "C7": {
-      "mpn": "R76MF24705050J"
+      "mpn": "DEMO-C47A"
     },
     "C8": {
-      "mpn": "R76UI21004040J"
+      "mpn": "DEMO-C10"
     },
     "C9": {
-      "mpn": "AC1210JKNPOBBN182"
+      "mpn": "DEMO-C10"
     },
     "C10": {
-      "mpn": "GRM31B5C2J102JW01L"
+      "mpn": "DEMO-C10"
     },
     "C11": {
-      "mpn": "R76PI31005050J",
-      "value_offset": [
-        -1.6,
-        0
-      ]
+      "mpn": "DEMO-C10"
     },
     "C12": {
-      "mpn": "R76PI31005050J",
-      "value_offset": [
-        -1.6,
-        0
-      ]
+      "mpn": "DEMO-C10"
     },
     "C13": {
-      "mpn": "R76PI31005050J",
-      "value_offset": [
-        -1.6,
-        0
-      ]
+      "mpn": "DEMO-C22"
     },
     "C14": {
-      "mpn": "R76MF24705050J",
-      "value_offset": [
-        -1.6,
-        0
-      ]
+      "mpn": "DEMO-C01"
     },
     "C15": {
-      "mpn": "R76PF215050H3J",
+      "mpn": "DEMO-C33",
       "value_offset": [
-        -1.6,
+        -0.8,
         0
       ]
     },
     "C16": {
-      "mpn": "R76PF215050H3J",
+      "mpn": "DEMO-C33",
       "value_offset": [
-        -1.6,
+        -0.8,
         0
       ]
     },
     "C17": {
-      "mpn": "R76PF215050H3J",
-      "value_offset": [
-        -1.6,
-        0
-      ]
+      "mpn": "DEMO-C33"
     },
     "L1": {
-      "mpn": "IHLP6767GZER6R8M01"
+      "mpn": "DEMO-L15"
     },
     "L2": {
-      "mpn": "IHLP6767GZER6R8M01"
+      "mpn": "DEMO-L15"
     },
     "L3": {
-      "mpn": "IHLP6767GZER6R8M01"
+      "mpn": "DEMO-L15"
     },
     "L4": {
-      "mpn": "IHLP4040DZER100M01"
+      "mpn": "DEMO-L33"
     },
     "L5": {
-      "mpn": "IHLP4040DZER100M01"
+      "mpn": "DEMO-L33"
     },
     "L6": {
-      "mpn": "IHLP2525CZER1R0M01"
+      "mpn": "DEMO-L47"
     },
     "L7": {
-      "mpn": "IHLP2525CZER1R0M01"
+      "mpn": "DEMO-L47"
     },
     "R1": {
-      "mpn": "TPAL0220F10R0K9"
+      "mpn": "DEMO-R68"
     },
     "R2": {
-      "mpn": "TPAL0220F10R0K9"
+      "mpn": "DEMO-R68"
     },
     "R3": {
-      "mpn": "TPAL0220F10R0K9"
+      "mpn": "DEMO-R68"
     },
     "R4": {
-      "mpn": "TPAL0220F10R0K9"
+      "mpn": "DEMO-R68"
     },
     "R5": {
-      "mpn": "TPAL0220F10R0K9",
-      "value_offset": [
-        -1.6,
-        0
-      ]
+      "mpn": "DEMO-R68"
+    },
+    "JP1": {
+      "in_bom": false,
+      "value": "Паяная перемычка"
+    },
+    "J2": {
+      "mpn": "DEMO-P2",
+      "port": true,
+      "value": "Контроль"
+    },
+    "J1": {
+      "mpn": "DEMO-T2",
+      "port": true,
+      "value": "Вход"
+    },
+    "J3": {
+      "mpn": "DEMO-T2",
+      "port": true,
+      "value": "Выход"
     }
-  },
-  "edition_note": "Показано исполнение по схеме KiCad RLC Rev C. Для заказа Main-R_RLC-C_EVT в позициях C11–C13 указана замена R76PI31005050J на R75PI310050H3J. Перед закупкой проверь выбранное исполнение."
+  }
 }

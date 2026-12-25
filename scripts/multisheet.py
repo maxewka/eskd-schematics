@@ -3,7 +3,12 @@ import argparse
 from collections import defaultdict
 from dataclasses import dataclass
 from html import escape
+import hashlib
+import shutil
 import json
+
+import stamp
+from readback import add_workbook, check_pdf_stamp
 from pathlib import Path
 import re
 import subprocess
@@ -153,9 +158,65 @@ def _join(links, endpoints, physical, expected):
             raise ValueError(f"Лист {p.page}, @{p.key}. Подпись «{p.net}», по эталону «{actual or 'нет выводов'}»")
 
 
+def _sources(folder, reference):
+    """Fingerprint only declared inputs and keep the path of any external reference private."""
+    from release import digest
+    config = folder/"project.json"
+    files = {"project.json": digest(config), "PE3.csv": digest(folder/"PE3.csv"),
+             "reference": digest(reference or folder/"pins.csv")}
+    sheets = json.loads(config.read_text(encoding="utf-8-sig"))["sheets"]
+    if not isinstance(sheets, list) or not 2 <= len(sheets) <= 999:
+        raise ValueError("Нужны от 2 до 999 листов одной Э3")
+    seen = set()
+    for i, record in enumerate(sheets, 1):
+        rel = Path(record["svg"])
+        dest = (folder/rel).resolve()
+        if (rel.is_absolute() or ".." in rel.parts or dest.suffix.lower() != ".svg"
+                or not dest.is_relative_to(folder.resolve()) or dest in seen):
+            raise ValueError(f"Лист {i}. Ожидается отдельный SVG внутри проекта")
+        seen.add(dest)
+        files[f"sheet_{i}"] = digest(dest)
+    return files
+
+
+def verify_package(folder):
+    """Verify an unchanged, flat multi-sheet package using only actual filenames."""
+    from release import digest, read_manifest
+    if not folder.is_dir() or folder.is_symlink():
+        raise ValueError("Нужна папка готовой многостраничной схемы без ссылок")
+    actual = {}
+    for p in folder.iterdir():
+        if p.is_symlink() or not p.is_file():
+            raise ValueError(f"Посторонний объект в комплекте. {p.name}")
+        if p.name != "manifest.json":
+            actual[p.name] = digest(p)
+    manifest = read_manifest(folder/"manifest.json")
+    if not isinstance(manifest, dict) or manifest.get("format") != "eskd-multisheet/1":
+        raise ValueError("Ожидается опись многостраничной Э3")
+    expected = manifest.get("files")
+    required = {"checks.json", "E3.pdf", "PE3.pdf", "Review.pdf", "PE3.xlsx"}
+    if not isinstance(expected, dict) or not required.issubset(expected):
+        raise ValueError("Опись комплекта неполна")
+    diffs = sorted(name for name in set(actual) | set(expected)
+                   if name not in actual or actual[name] != expected.get(name))
+    if diffs:
+        raise ValueError("Изменены файлы комплекта. " + ", ".join(diffs))
+    report = json.loads((folder/"checks.json").read_bytes())
+    actual.pop("checks.json")
+    if actual != report["sha256"]:
+        raise ValueError("Опись и отчёт содержат разные контрольные суммы")
+    return len(expected)
+
+
 def check(folder, reference=None):
     """Validate all physical pins, endpoint pairs, references and the common list."""
     meta = json.loads((folder / "project.json").read_text(encoding="utf-8-sig"))
+    if not isinstance(meta,dict):
+        raise ValueError("Нужен объект с описанием многостраничной схемы")
+    if "print_font" in meta or "print_font_sha256" in meta:
+        raise ValueError("Задай шрифт через --font, описание печати сохраняется в checks.json")
+    meta["stamp"] = stamp.validate(meta.get("stamp"))
+    meta["organization"] = stamp.clean_organization(meta.get("organization", ""))
     pages = meta["sheets"]
     code = meta["code"]
     if not (isinstance(pages, list) and 2 <= len(pages) <= 999 and code[:-2].strip()
@@ -169,7 +230,9 @@ def check(folder, reference=None):
     seen, physical, endpoints, links = {}, {}, {}, defaultdict(list)
     for i, page in enumerate(pages, 1):
         path = (folder / page["svg"]).resolve()
-        if path.suffix.lower() != ".svg" or not path.is_relative_to(folder.resolve()):
+        rel = Path(page["svg"])
+        if (rel.is_absolute() or ".." in rel.parts or
+                path.suffix.lower() != ".svg" or not path.is_relative_to(folder.resolve())):
             raise ValueError("SVG должен находиться в каталоге проекта")
         if not page["name"].strip():
             raise ValueError(f"Лист {i}. Задай название закладки")
@@ -237,6 +300,7 @@ def _audit_pdf(file, folder, report):
                 if not page.search_for(value):
                     errors.append(f"{pos}. Отсутствует надпись «{value}»")
             if first:
+                check_pdf_stamp(page, "E3", report)
                 field(w-55, h-25, 20, 5, "Лист 1")
                 field(w-35, h-25, 30, 5, f"Листов {len(doc)}")
                 field(w-125, h-41, 70, 6, report["name"])
@@ -251,17 +315,25 @@ def _audit_pdf(file, folder, report):
                 raise ValueError(f"Лист {i}. " + ". ".join(errors))
 
 
-def _build_list(source, output, report):
+def _build_list(source, output, report, font=None):
+    import listpdf
     import fitz
     from pdfcheck import inspect, check_frame, read_version
     code = report["code"][:-2]+"ПЭ3"
     pages, qty = generate(source, output, report["name"], code, version=report["pe3_version"],
-                          organization=report.get("organization", ""))
+                          organization=report["organization"], stamp=report["stamp"], font_path=font)
+    cfg = dict(report, version=report["pe3_version"])
+    report["pdf_list_checked"] = listpdf.check(source, output, font_path=font)
+    checked = report["pdf_list_checked"]
+    if (checked["pages"], checked["positions"]) != (pages, qty):
+        raise ValueError("Повторное чтение напечатанных строк ПЭ3 дало другой итог")
     positions = {pos for item in report["sheets"] for pos in item["refs"].values()}
     with fitz.open(output) as doc:
         if len(doc) != pages or qty != len(positions):
             raise ValueError("Проверь число страниц и записей ПЭ3")
         for i, page in enumerate(doc, 1):
+            if i == 1:
+                check_pdf_stamp(page, "PE3", cfg)
             _, refs, errors = inspect(page, "A4")
             errors += check_frame(page, "PE3", i == 1, electronic=True, zones=report["zones"])
             if read_version(page, "PE3", i == 1) != report["pe3_version"]:
@@ -274,25 +346,74 @@ def _build_list(source, output, report):
         if positions:
             raise ValueError(f"При печати ПЭ3 потеряны позиции {sorted(positions)}")
     report["pages_PE3"] = pages
+    report["positions"] = qty
+    add_workbook(source, output.with_suffix(".xlsx"), cfg, report, font)
 
 
-def build(folder, destination, reference=None):
+def _review(stage, report):
+    """Keep the original E3 destinations, then verify every link after merging."""
+    import fitz
+    import printfont
+    pages = len(report["sheets"])
+    path = stage/"Review.pdf"
+    with fitz.open(stage/"E3.pdf") as doc, fitz.open(stage/"PE3.pdf") as listing:
+        links = [[(link["page"], tuple(link["from"])) for link in p.get_links()] for p in doc]
+        doc.insert_pdf(listing)
+        doc.set_toc([[1, report["code"], 1],
+                     *[[2, f"{i}. {item['name']}", i] for i, item in enumerate(report["sheets"], 1)],
+                     [1, report["code"][:-2]+"ПЭ3", pages+1]])
+        doc.set_metadata({"title": report["name"] + ". Схема и перечень для просмотра"})
+        doc.save(path, garbage=4, deflate=True)
+    with fitz.open(path) as doc:
+        if len(doc) != pages+report["pages_PE3"]:
+            raise ValueError("Проверь число листов в экземпляре для просмотра")
+        for i, expected in enumerate(links):
+            actual = [(link["page"], tuple(link["from"])) for link in doc[i].get_links()]
+            if sorted(actual) != sorted(expected):
+                raise ValueError(f"В экземпляре для просмотра изменились переходы на листе {i+1}")
+        if "print_font" in report:
+            printfont.check_face(doc, report["print_font"]["postscript"])
+    report["links_checked"] = sum(map(len, links))
+
+
+def build(folder, destination, reference=None, *, font=None, inkscape="inkscape"):
     """Publish only after a successful PDF round trip. Never replace user files."""
     import fitz
-    if destination.exists():
+    if destination.exists() or destination.is_symlink():
         raise FileExistsError(f"Уже существует {destination}")
+    sources = _sources(folder, reference)
     report = check(folder, reference)
+    report["input_sha256"] = sources
     destination.parent.mkdir(exist_ok=True, parents=True)
     with TemporaryDirectory(dir=destination.parent) as tmp:
         result = Path(tmp) / "ready"
         result.mkdir()
+        import printfont
+        if font:
+            local = Path(tmp) / "print.ttf"
+            shutil.copyfile(font, local)
+            font = local
+            report["print_font_sha256"] = hashlib.sha256(font.read_bytes()).hexdigest()
         pdf = result / "E3.pdf"
         with fitz.open() as doc:
             for i, item in enumerate(report["sheets"], 1):
                 source = (folder / item["svg"]).resolve()
                 output = (Path(tmp) / f"{i}.pdf").resolve()
-                subprocess.run(["inkscape", str(source), "--export-area-page", "-o", str(output)],
-                               check=True, timeout=120)
+                if i == 1 and report["stamp"]:
+                    work = Path(tmp)/"first.svg"
+                    shutil.copyfile(source, work)
+                    source = work
+                    stamp.apply_svg(source, report["stamp"], report["organization"], font_path=font)
+                if font:
+                    artwork = printfont.render(source, output, font, inkscape=inkscape)
+                    if i == 1:
+                        report["print_font"] = printfont.describe(font)
+                    artwork.rename(result/f"E3-{i:02}-print.svg")
+                else:
+                    if i == 1 and report["stamp"]:
+                        shutil.copyfile(source, result/"E3-01-print.svg")
+                    subprocess.run([inkscape, str(source), "--export-area-page", "-o", str(output)],
+                                   check=True, timeout=120)
                 with fitz.open(output) as part:
                     if len(part) != 1:
                         raise ValueError(f"{source} должен содержать один лист")
@@ -301,11 +422,23 @@ def build(folder, destination, reference=None):
             doc.set_metadata({"title": report["name"] + ". " + report["code"]})
             doc.save(pdf, garbage=4, deflate=True)
         _audit_pdf(pdf, folder, report)
-        _build_list(folder / "PE3.csv", result / "PE3.pdf", report)
+        _build_list(folder / "PE3.csv", result / "PE3.pdf", report, font)
+        _review(result, report)
+        report["sha256"] = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+                            for p in sorted(result.iterdir())}
         report["limitations"] = ("Проверена топология размеченных связей. Вручную сверь УГО, "
                                  "распиновку, зоны, номиналы и исходные документы.")
         (result / "checks.json").write_text(json.dumps(report, indent=2, ensure_ascii=False)+"\n",
                                            encoding="utf-8")
+        from release import digest
+        manifest = {"format":"eskd-multisheet/1",
+                    "files":dict(report["sha256"], **{"checks.json":digest(result/"checks.json")})}
+        (result/"manifest.json").write_text(json.dumps(manifest, indent=2)+"\n", encoding="utf-8")
+        verify_package(result)
+        if _sources(folder, reference) != sources:
+            raise ValueError("Исходные файлы изменились во время сборки")
+        if destination.exists() or destination.is_symlink():
+            raise FileExistsError(destination)
         result.rename(destination)
     return report
 
@@ -314,13 +447,23 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("project", type=Path)
     cli.add_argument("out", type=Path, nargs="?", help="Новый каталог с PDF и отчётом")
+    cli.add_argument("--verify", action="store_true", help="Проверить опись готового комплекта")
     cli.add_argument("--check-only", action="store_true", help="Проверить исходники без экспорта PDF")
     cli.add_argument("--reference", type=Path, help="Свой CSV, KiCad XML или плата вместо pins.csv")
+    cli.add_argument("--font", type=Path, help="Один TTF для всех листов Э3 и ПЭ3")
+    cli.add_argument("--inkscape", default="inkscape", help="Путь к Inkscape")
     args = cli.parse_args()
+    if args.verify:
+        if args.out or args.reference or args.check_only or args.font or args.inkscape!="inkscape":
+            cli.error("Для --verify нужен только каталог готового комплекта")
+        print(f"Сверено файлов — {verify_package(args.project)}")
+        return
+    if args.check_only and args.font:
+        cli.error("--font требует сборки и проверки печатных листов")
     if args.check_only == bool(args.out):
         cli.error("Задай либо новый каталог, либо --check-only")
     result = (check(args.project, args.reference) if args.check_only
-              else build(args.project, args.out, args.reference))
+              else build(args.project, args.out, args.reference, font=args.font, inkscape=args.inkscape))
     print(json.dumps(result["counts"], ensure_ascii=False))
 
 

@@ -167,7 +167,7 @@ class ProjectTests(unittest.TestCase):
 
     def test_invalid_bom(self):
         for data in ("A,B\nR1,2", "Reference,Qty\n", "Reference,Designator\nR1,R2",
-                     "Reference,Qty\nR1,1\nR1,1", "Reference,Qty\nR1–R4,4", "Reference,Qty\nR1,2,3",
+                     "Reference,Qty\nR1,1\nR1,1", "Reference,Qty\nR1–4,4", "Reference,Qty\nR1,2,3",
                      "Reference,Qty\nR1,2.1", "Reference,DNP\nR1,unknown"):
             with self.subTest(data=data), self.assertRaises(ValueError):
                 bom_rows(self.write("bad.csv", data))

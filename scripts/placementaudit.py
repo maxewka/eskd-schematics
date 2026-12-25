@@ -14,7 +14,7 @@ from inventory import parse, children, field, props
 from projectaudit import identifiers, bom_rows, natural
 
 
-# Conventions of order/build_order.py. These are comparison settings, not process tolerances.
+# Upper-side CPL comparison settings, not process tolerances.
 SNAP_MM = .01
 XY_MM = .00001
 ANGLE_DEG = .00051

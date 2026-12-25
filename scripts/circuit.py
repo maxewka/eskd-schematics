@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from connectivity import layout, trace, verify, read_pins
 from sheet import Drawing
 from symbols import catalog, connector
-from connectors import profile, ROW
+from connectors import profile, valid_pin, ROW
 
 
 class Circuit(Drawing):
@@ -77,8 +77,11 @@ class Circuit(Drawing):
     def place(self, symbol, ref, x, y, numbers, angle=0, shown=None):
         """Map every library role to a distinct physical pin before drawing."""
         placed = symbol.place(shown or ref, x, y, angle)
-        if set(numbers) != set(placed.pins) or len(set(numbers.values())) != len(numbers):
+        if (not isinstance(numbers, dict) or set(numbers) != set(placed.pins)
+                or not all(map(valid_pin, numbers.values())) or len(set(numbers.values())) != len(numbers)):
             raise ValueError(f"{ref}: требуется однозначная распиновка {sorted(placed.pins)}")
+        if symbol.pin_numbers and numbers != symbol.single_pins():
+            raise ValueError(f"{ref}. Номера выводов расходятся с распиновкой УГО {symbol.key}")
         pins = {numbers[role]: xy for role, xy in placed.pins.items()}
         self.part(ref, pins, placed.svg, shown)
         return pins

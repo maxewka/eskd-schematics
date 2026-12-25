@@ -105,6 +105,24 @@ class SymbolTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             Symbol("bad", "Проба", "", {"A": (1, 2, 0, 2)}, "", (("A", "B"),))
 
+    def test_inner_end_and_anchor_bounds(self):
+        for size, line in [((32,32),(0,0,500,0)), ((32,16),(2,0,2,8)),
+                           ((16,32),(0,0,-8,1)), ((0,32),(0,0,1,1)),
+                           ((32,),(0,0,1,1)), ((math.inf,32),(0,0,1,1))]:
+            with self.subTest(size=size, line=line), self.assertRaises(ValueError):
+                Symbol("bad", "Проба", "", {"G":line}, "", size=size)
+        for group in [("A", "A", "B"), "AB"]:
+            with self.assertRaises(ValueError):
+                Symbol("bad", "Проба", "", {"A":(0,0,1,1), "B":(0,2,1,2)}, "", joins=(group,))
+
+    def test_malformed_pin_maps(self):
+        for numbers in ("12", ["1","1"], ["1,2"], [1], [True], ["1 "], [[]]):
+            with self.subTest(numbers=numbers), self.assertRaises(ValueError):
+                Symbol("bad", "Проба", "", {"A":(-12,0,-3,0)}, "", pin_numbers={"A":numbers})
+        for row in [("A",), ("A",1,2), ("A",True), "A1", 1]:
+            with self.subTest(row=row), self.assertRaises(ValueError):
+                chip("bad", "Проба", "F", [row], [], "", "", "")
+
     def test_dimensions(self):
         for key in ["r", "pot", "trim", "shunt4", "fuse", "ptc", "ntc", "varistor", "photo_r"]:
             rect = ET.fromstring(self.library[key].svg()).find(".//" + SVG + "rect")

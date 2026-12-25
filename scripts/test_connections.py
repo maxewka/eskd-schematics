@@ -1,5 +1,7 @@
 """Small positive and destructive examples on disposable copies."""
 import csv
+import json
+import xml.etree.ElementTree as ET
 from pathlib import Path
 import tempfile
 import unittest
@@ -29,9 +31,49 @@ class ElectricalTests(unittest.TestCase):
         circuit.example().checked_write(generated,DEMO/"rc-pins.csv")
         self.assertEqual(generated.read_bytes(),(DEMO/"rc-checked.svg").read_bytes())
         refs,pins = bundle.audit(RLC/"E3.svg",RLC/"PE3.csv",RLC/"pins.csv")
-        self.assertEqual((len(refs),len(pins),len(set(pins.values()))),(33,66,12))
+        self.assertEqual((len(refs),len(pins),len(set(pins.values()))),(33,66,15))
         self.assertEqual(refs["J2"],"XP1")
         self.assertEqual(Worksheet().generate(True),(BASE/"assets/eskd-e3-electronic.kicad_wks").read_text())
+
+    def test_package_mapping(self):
+        library=circuit.catalog()
+        sheet=circuit.Circuit("A4")
+        chip=library["ucc27211d"]
+        numbers=chip.single_pins()
+        with self.assertRaises(ValueError):
+            sheet.place(chip,"DA1",80,80,dict(numbers,VDD="7",VSS="1"))
+        with self.assertRaises(ValueError):
+            sheet.place(library["sir570dp"],"VT1",160,80,{"S":"1","D":"5","G":"4"})
+        self.assertFalse(sheet.refs)
+        pins=sheet.place(chip,"DA1",80,80,numbers)
+        sheet.wire(pins["1"],(25,pins["1"][1]))
+        svg=self.p/"chip.svg"
+        sheet.write(svg)
+        self.assertEqual(len(layout(svg)[2]),8)
+        tree=ET.parse(svg)
+        part=tree.find(".//{*}g[@data-eskd='part']")
+        pins=json.loads(part.get("data-pins"))
+        pins["1"],pins["7"]=pins["7"],pins["1"]
+        part.set("data-pins",json.dumps(pins))
+        tree.write(svg)
+        with self.assertRaisesRegex(ValueError,"Номера контактов"):
+            layout(svg)
+
+    def test_library_pin_strokes(self):
+        path=self.p/"rc.svg"
+        for tag,attr,value in [
+                ("g[@data-symbol='r']","transform","translate(91 112) rotate(0)"),
+                ("g[@data-symbol='r']","transform","translate(90 112) rotate(180)"),
+                ("g[@data-symbol='c']","data-pins-mm",'{"A":[120,127],"A":[120,151]}'),
+                ("path[@data-port='A']","d","M-12 0 L-4 0"),
+                ("path[@data-port='A']","transform","translate(0 1)"),
+                ("path[@data-port='A']","stroke-opacity","0"),
+                ("path[@data-port='A']","data-port","B")]:
+            tree=ET.parse(DEMO/"rc-checked.svg")
+            tree.find(".//{*}"+tag).set(attr,value)
+            tree.write(path)
+            with self.subTest(tag=tag,k=attr,value=value),self.assertRaises(ValueError):
+                layout(path)
 
     def test_edited_list(self):
         listing = self.p/"bad.csv"

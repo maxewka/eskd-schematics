@@ -94,6 +94,11 @@ class Table:
         return self.pins(edge,first)
 
 
+def valid_pin(number):
+    """The same physical contact syntax is used for generation and independent readback."""
+    return isinstance(number, str) and bool(re.fullmatch(r"[a-zA-Zа-яА-ЯёЁ0-9._+-]+", number))
+
+
 def profile(contacts):
     """One physical pin per row. User order, alphanumeric pin identifiers."""
     entries = tuple(contacts)
@@ -104,7 +109,7 @@ def profile(contacts):
         if not isinstance(entry,(tuple,list)) or len(entry)!=2:
             raise ValueError("Нужны пары номер, имя цепи")
         number,text = entry
-        if not isinstance(number,str) or not re.fullmatch(r"[a-zA-Zа-яА-ЯёЁ0-9._+-]+",number) or number in seen:
+        if not valid_pin(number) or number in seen:
             raise ValueError(f"Недопустимый или повторный контакт {number!r}")
         if not isinstance(text,str) or not text:
             raise ValueError(f"Проверь имя цепи контакта {number}")

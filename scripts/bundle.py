@@ -66,15 +66,23 @@ def audit(svg, listing, reference):
     return refs, pins
 
 
-def build(project, output, reference=None, font=None, inkscape="inkscape"):
+def build(project, output, reference=None, font=None, inkscape="inkscape", *, print_font=None):
     import fitz
     import pe3pdf
     from pdfcheck import inspect, check_frame, read_version
     from printcheck import examine
 
-    if output.exists():
+    if print_font is not None and font is not None:
+        raise ValueError("Выбери один шрифт печати или отдельный шрифт ПЭ3")
+    if output.exists() or output.is_symlink():
         raise FileExistsError(f"Выбери новый каталог вместо {output}")
-    cfg = json.loads((project / "project.json").read_text(encoding="utf-8"))
+    cfg = json.loads((project / "project.json").read_text(encoding="utf-8-sig"))
+    import stamp
+    from readback import check_pdf_stamp
+    fields = stamp.validate(cfg.get("stamp"))
+    org = cfg.get("organization", "")
+    if not isinstance(org, str):
+        raise ValueError("organization должна быть строкой")
     code = cfg["code"].strip()
     if not code.endswith("Э3") or code.endswith("ПЭ3") or not code[:-2].strip():
         raise ValueError("Нужно обозначение документа с кириллическим кодом Э3")
@@ -82,6 +90,11 @@ def build(project, output, reference=None, font=None, inkscape="inkscape"):
     svg, csv_path = project / "E3.svg", project / "PE3.csv"
     reference = reference or project / "pins.csv"
     refs, pins = audit(svg, csv_path, reference)
+    aliases = 0
+    if (project/"native.json").is_file():
+        from connectorcheck import check_aliases
+        native = json.loads((project/"native.json").read_text(encoding="utf-8-sig"))
+        aliases = check_aliases(svg, native, pins)
     if "compact" in cfg and not isinstance(cfg["compact"], bool):
         raise ValueError("compact должен быть логическим значением JSON")
     output.parent.mkdir(exist_ok=True, parents=True)
@@ -90,11 +103,31 @@ def build(project, output, reference=None, font=None, inkscape="inkscape"):
         stage = tmp / "result"
         stage.mkdir()
         pdf, table = stage/"E3.pdf", stage/"PE3.pdf"
-        subprocess.run([inkscape, str(svg.resolve()), "--export-area-page", "-o", str(pdf.resolve())],
-                       check=True, timeout=180)
+        # Do not stamp source/E3.svg: a release must be rebuildable without
+        # duplicating roles. Verify the base SVG against the final PDF ink.
+        artwork = svg
+        if fields:
+            artwork = tmp/"E3.svg"
+            shutil.copyfile(svg, artwork)
+            stamp.apply_svg(artwork, fields, org, font_path=print_font)
+        if print_font:
+            import printfont
+            printfont.render(artwork, pdf, print_font, inkscape=inkscape)
+            metrics = printfont.describe(print_font)
+        else:
+            subprocess.run([inkscape, str(artwork.resolve()), "--export-area-page", "-o", str(pdf.resolve())],
+                           check=True, timeout=180)
+            if fields:
+                shutil.copyfile(artwork, stage/"E3-print.svg")
         pages, qty = pe3pdf.generate(csv_path, table, cfg["name"], pe_code,
                                     version=cfg.get("version",""), organization=cfg.get("organization",""),
-                                    compact=cfg.get("compact",False), groups=cfg.get("groups",{}), font_path=font)
+                                    compact=cfg.get("compact",False), groups=cfg.get("groups",{}),
+                                    font_path=print_font or font, stamp=fields)
+        import listpdf
+        printed = listpdf.check(csv_path, table, compact=cfg.get("compact", False),
+                                groups=cfg.get("groups", {}), font_path=print_font or font)
+        if (printed["positions"], printed["pages"]) != (qty, pages):
+            raise ValueError("Повторное чтение напечатанных строк ПЭ3 дало другой итог")
         if qty != len(refs):
             raise ValueError("Изменилось количество позиций при печати")
         with csv_path.open(encoding="utf-8-sig", newline="") as stream:
@@ -103,6 +136,8 @@ def build(project, output, reference=None, font=None, inkscape="inkscape"):
         with fitz.open() as merged:
             for src, n, expected in [(pdf, 1, code), (table, pages, pe_code)]:
                 with fitz.open(src) as doc:
+                    if print_font and src == table:
+                        printfont.check_face(doc, metrics["postscript"])
                     if len(doc) != n:
                         raise ValueError(f"{src.name}: число листов")
                     for i, page in enumerate(doc, 1):
@@ -120,8 +155,10 @@ def build(project, output, reference=None, font=None, inkscape="inkscape"):
                             raise ValueError(f"{src.name}: лист {i}, проверь обозначение {expected}")
                         if i == 1 and " ".join(cfg["name"].split()) not in text:
                             raise ValueError(f"{src.name}: не найдено наименование изделия")
+                        if i == 1:
+                            check_pdf_stamp(page, "E3" if src == pdf else "PE3", cfg)
                         if src == pdf:
-                            notes.extend(examine(svg, page, connectors=tables))
+                            notes.extend(examine(artwork, page, connectors=tables))
                             missing = set(refs.values()) - found
                             if missing:
                                 raise ValueError(f"В PDF Э3 не найдены позиции {sorted(missing)}")
@@ -135,7 +172,7 @@ def build(project, output, reference=None, font=None, inkscape="inkscape"):
             writer.writerow(["Reference","ESKD","Pin","Net"])
             for (ref,pin), name in sorted(pins.items()):
                 writer.writerow([ref,refs[ref],pin,name])
-        result = dict(positions=len(refs), contacts=len(pins), nets=len(set(pins.values())),
+        result = dict(aliases_checked=aliases, positions=len(refs), contacts=len(pins), nets=len(set(pins.values())),
                       pages_E3=1, pages_PE3=pages, warnings=notices, connectors=tables,
                       values_checked=sum("data-value" in elem.attrib and elem.get("data-eskd")=="part"
                                          for elem in ET.parse(svg).iter()),
@@ -144,6 +181,14 @@ def build(project, output, reference=None, font=None, inkscape="inkscape"):
                       sha256={p.name:hashlib.sha256(p.read_bytes()).hexdigest()
                               for p in (svg, csv_path, project/"project.json", reference, pdf, table,
                                         stage/"Review.pdf",stage/"connections.csv")})
+        if fields:
+            result["stamp_checked"] = sorted(fields)
+        result["pdf_list_checked"] = printed
+        if (stage/"E3-print.svg").exists():
+            result["sha256"]["E3-print.svg"] = hashlib.sha256((stage/"E3-print.svg").read_bytes()).hexdigest()
+        if print_font:
+            result["lettering"] = metrics
+            result["print_font_sha256"] = hashlib.sha256(print_font.read_bytes()).hexdigest()
         (stage/"checks.json").write_text(json.dumps(result,ensure_ascii=False,indent=2)+"\n", encoding="utf-8")
         stage.rename(output)
     return result
@@ -154,11 +199,13 @@ if __name__ == "__main__":
     cli.add_argument("project", type=Path)
     cli.add_argument("out", type=Path)
     cli.add_argument("--reference", type=Path, help="Другая эталонная таблица, плата KiCad или XML")
-    cli.add_argument("--font", type=Path, help="TTF для ПЭ3, шрифт SVG установи в системе отдельно")
+    fonts = cli.add_mutually_exclusive_group()
+    fonts.add_argument("--print-font", type=Path, help="Один TTF для обоих PDF, включая Э3")
+    fonts.add_argument("--font", type=Path, help="TTF для ПЭ3, шрифт SVG установи в системе отдельно")
     cli.add_argument("--inkscape", default="inkscape", help="Путь к исполняемому файлу Inkscape")
     args = cli.parse_args()
     try:
-        r = build(args.project,args.out,args.reference,args.font,args.inkscape)
+        r = build(args.project,args.out,args.reference,args.font,args.inkscape,print_font=args.print_font)
     except (ValueError, KeyError, TypeError, OSError, ImportError, ET.ParseError, subprocess.SubprocessError) as err:
         sys.exit(f"Сборка остановлена: {err}")
     print(f"Позиций {r['positions']}, контактов {r['contacts']}, цепей {r['nets']}. Замечаний PDF {len(r['warnings'])}.")

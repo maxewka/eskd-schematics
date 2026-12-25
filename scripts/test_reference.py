@@ -58,6 +58,28 @@ class ReferenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             lookup.search("")
 
+    def test_filter_shunts_and_integral_jumper(self):
+        """Keep the worked PE3 capacitance sums consistent with pins and population."""
+        demo = DEMO / "rlc"
+        with (demo / "PE3.csv").open(encoding="utf-8-sig", newline="") as stream:
+            rows = {r[0]: r for r in list(csv.reader(stream))[1:] if r[0]}
+        with (demo / "pins.csv").open(encoding="utf-8-sig", newline="") as stream:
+            pins = {(r, p): n for r, p, n in list(csv.reader(stream))[1:]}
+        native = json.loads((demo / "native.json").read_text(encoding="utf-8"))
+        self.assertIs(native["parts"]["JP1"]["in_bom"], False)
+        self.assertEqual(rows["X1"][1], "")
+        self.assertIn("JP1", rows["X1"][3])
+        self.assertEqual((pins["JP1", "1"], pins["JP1", "2"]), ("/AUX", "/COM"))
+        for names, net in ((["C15", "C16", "C17"], "/IN"), (["C7", "C14"], "/OUT"),
+                           (["C6", "C13"], "/N6")):
+            total = 0
+            for ref in names:
+                self.assertEqual(pins[ref, "1"], net)
+                self.assertEqual(pins[ref, "2"], "/AUX" if ref == "C13" else "/COM")
+                total += int(re.search(r"(\d+) нФ", rows[ref][1])[1])
+            self.assertIn(f"{total} нФ", rows[names[-1]][3])
+        self.assertIn("замкнутой X1", rows["C13"][3])
+
     def test_docs(self):
         for p in BASE.rglob("*.md"):
             for name in re.findall(r"\]\(([^ ):]+)\)",p.read_text(encoding="utf-8")):
@@ -99,8 +121,8 @@ class ReferenceTests(unittest.TestCase):
         r=DEMO/"rlc"
         real=(r/"PE3.csv").read_text(encoding="utf-8")
         alt=self.p/"list.csv"
-        for text in ["110 Ом","10 кОм","10 ОмА"]:
-            alt.write_text(real.replace(" 10 Ом "," "+text+" ",1),encoding="utf-8")
+        for text in ["168 Ом","68 кОм","68 ОмА"]:
+            alt.write_text(real.replace(" 68 Ом "," "+text+" ",1),encoding="utf-8")
             with self.assertRaisesRegex(ValueError,"номинал"):
                 bundle.audit(r/"E3.svg",alt,r/"pins.csv")
         svg=self.p/"sheet.svg"

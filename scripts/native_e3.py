@@ -5,7 +5,6 @@ import json
 import math
 from pathlib import Path
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -13,7 +12,9 @@ import uuid
 import xml.etree.ElementTree as ET
 
 from bundle import audit
+from connectorcheck import contact_names
 from connectivity import read_pins, layout, trace, verify
+import stamp
 
 ROOT = Path(__file__).resolve().parents[1]
 LIB = "ESKD_Local"
@@ -238,6 +239,10 @@ def generated_part(obj, shown, meta, anchors, wires, baseline):
     is_port=meta.get("port") or bool(heads)
     if is_port and set(heads)!={"Конт.","Цепь"}:
         raise ValueError(f"{shown}. Нужны заголовки таблицы контактов")
+    if "contact_aliases" in meta and not is_port:
+        raise ValueError(f"{shown}. contact_aliases допустимы только в таблице контактов")
+    if is_port:
+        printed=contact_names(meta,original,shown,anchors,baseline)
     for n,raw in anchors.items():
         p=snap(raw)
         related=[a if b==raw else b for a,b in wires if raw in (a,b)]
@@ -247,7 +252,7 @@ def generated_part(obj, shown, meta, anchors, wires, baseline):
         angle=(0 if other[0]<raw[0] else 180) if other[1]==raw[1] else (270 if other[1]<raw[1] else 90)
         if is_port:
             row=[(txt,x) for txt,(x,y) in labels if abs(y-raw[1])<.001]
-            expected=[(n,heads["Конт."]),(baseline[(original,n)].lstrip("/"),heads["Цепь"])]
+            expected=[(n,heads["Конт."]),(printed[n],heads["Цепь"])]
             if sorted(row)!=sorted(expected):
                 raise ValueError(f"{shown}:{n}. Проверь видимые Конт. и Цепь")
         pinpos=xy(p[0]-origin[0],origin[1]-p[1])
@@ -274,6 +279,45 @@ def generated_part(obj, shown, meta, anchors, wires, baseline):
     return key,body,instance,rating
 
 
+def title_fields(cfg, root):
+    """Keep title fields editable. The sheet template contains only variable references."""
+    org=stamp.clean_organization(cfg.get("organization",""))
+    fields=stamp.validate(cfg.get("stamp"))
+    group=fields.get("group","")
+    title=[]
+    additions=[]
+    # KiCad drawing-sheet coordinates are measured from the lower right.
+    # Comment 1 is the document code and Comment 7 is the revision.
+    def place(key, variable, x, y, h, width):
+        additions.append(f'  (tbtext "{variable}" (name "eskd_{key}") (option page1only) '
+                         f'(pos {x} {y} rbcorner) (justify center) '
+                         f'(font (size {h} {h}) (linewidth 0.22)) (maxlen {width}))')
+
+    for number,(key,y) in enumerate(zip(stamp.ROLE_KEYS,(32.5,27.5,22.5,12.5,7.5)),2):
+        if key in fields:
+            title.append(f'(comment {number} {quoted(fields[key])})')
+            place(key, f"%C{number-1}", 161.5, y, 2, 21)
+    if org:
+        title.append(f'(company {quoted(org)})')
+        place("organization","%Y",30,16.25 if group else 12.5,2.5,46)
+    if group:
+        title.append(f'(comment 8 {quoted(group)})')
+        place("group","%C7",30,8.75 if org else 12.5,2.5,46)
+
+    # Earlier Circuit projects put the organization outside the frame group.
+    # Remove that one label in memory only, retaining the original SVG on disk.
+    _,_,w,h=map(float,root.get("viewBox").split())
+    for el in root.findall("{*}text"):
+        x,y=float(el.get("x")),float(el.get("y"))
+        if (org or group) and w-55<x<w-5 and h-20<y<h-5:
+            if len(el) or " ".join((el.text or "").split()) not in (org,group):
+                raise ValueError("Проверь имеющуюся запись в графе 9 Э3 и поле organization")
+            root.remove(el)
+        if fields and w-173<x<w-150 and h-35<y<h-5:
+            raise ValueError("Графа 11 Э3 уже заполнена, проверь исходный SVG")
+    return "".join(title), additions
+
+
 def generate(project, folder, reference=None):
     cfg=json.loads((project/"project.json").read_text(encoding="utf-8-sig"))
     native=json.loads((project/"native.json").read_text(encoding="utf-8-sig"))
@@ -288,8 +332,10 @@ def generate(project, folder, reference=None):
     catalog={}
     excluded=set()
     for ref,meta in native.get("parts",{}).items():
-        if set(meta)-{"types","in_bom","port","value","mpn","value_offset"}:
+        if set(meta)-{"types","in_bom","port","value","mpn","value_offset","contact_aliases"}:
             raise ValueError(f"{ref}. Неизвестное поле в native.json")
+        if "port" in meta and type(meta["port"]) is not bool:
+            raise ValueError(f"{ref}. port ожидается логическим значением")
         if not meta.get("in_bom",True):
             excluded.add(refs[ref])
         if "value_offset" in meta:
@@ -322,6 +368,7 @@ def generate(project, folder, reference=None):
             raise ValueError("Нужен SVG без скрытых элементов, масок и CSS")
         if el.get("stroke")=="none" and el.get("fill")!="black":
             raise ValueError("Обнаружена невидимая графика")
+    title,additions=title_fields(cfg,root)
     library,cache,objects,values=[],[],[],{}
     for i,element in enumerate(root):
         if element.get("id")=="frame":
@@ -368,16 +415,24 @@ def generate(project, folder, reference=None):
                                     drawing=dict(default_line_thickness=6),page_layout_descr_file=form))
     schematic=(f'(kicad_sch(version 20250114)(generator "eeschema")(generator_version "9.0")'
                f'(uuid "{uid("sheet")}")(paper {paper})\n(title_block(title {quoted(cfg["name"])})'
-               f'(comment 1 {quoted(cfg["code"])})(comment 7 {quoted(version)}))\n(lib_symbols '+
+               f'{title}(comment 1 {quoted(cfg["code"])})(comment 7 {quoted(version)}))\n(lib_symbols '+
                "\n".join(cache)+")\n"+"\n".join(objects)+'\n(sheet_instances(path "/"(page "1")))(embedded_fonts no))\n')
     files={SCHEME+".kicad_sch":schematic, SCHEME+".kicad_pro":json.dumps(project_cfg,indent=2)+"\n",
            LIB+".kicad_sym":'(kicad_symbol_lib(version 20241209)(generator "kicad_symbol_editor")\n'+"\n".join(library)+')\n',
-           'sym-lib-table':f'(sym_lib_table(version 7)(lib(name "{LIB}")(type "KiCad")'
-                           f'(uri "${{KIPRJMOD}}/{LIB}.kicad_sym")(options "")(descr "ЕСКД")))\n'}
+           # KiCad 10 detects the table type from its opening line before
+           # parsing the S-expression. A compact token stream can be skipped.
+           'sym-lib-table':(f'(sym_lib_table\n  (version 7)\n  (lib (name "{LIB}") (type "KiCad") '
+                            f'(uri "${{KIPRJMOD}}/{LIB}.kicad_sym") (options "") (descr "ЕСКД"))\n)\n')}
+    worksheet=(ROOT/"assets"/form).read_text(encoding="utf-8")
+    if additions:
+        body,closing,tail=worksheet.rpartition(")")
+        if not closing or tail.strip():
+            raise ValueError("Проверь окончание шаблона основной надписи")
+        worksheet=body+"\n".join(additions)+"\n)\n"
+    files[form]=worksheet
     folder.mkdir()
     for name,content in files.items():
         (folder/name).write_text(content,encoding="utf-8")
-    shutil.copyfile(ROOT/"assets"/form,folder/form)
     return refs,pins,values,labels,catalog,excluded
 
 
@@ -438,16 +493,27 @@ def build(project, out, reference=None, cli="kicad-cli"):
         run("sch","export","pdf","-b","-o","native.pdf",sch)
         import fitz
         from connectorcheck import inspect as inspect_tables
+        import nativeink
         with fitz.open(folder/"native.pdf") as doc:
+            if len(doc) != 1:
+                raise ValueError("Ожидался один лист экспорта KiCad")
             tables=inspect_tables(project/"E3.svg",doc[0],native=True)
+            wires,nodes,_=layout(project/"E3.svg")
+            edges = [(snap(a),snap(b)) for a,b in segments(wires,nodes)]
+            ink = nativeink.inspect(doc[0], edges)
         with (folder/"mapping.csv").open("w",encoding="utf-8-sig",newline="") as stream:
             writer=csv.writer(stream)
             writer.writerow(["Reference","ESKD","Pin","SourceNet","KiCadNet"])
             for (ref,n),name in sorted(pins.items()):
                 writer.writerow([ref,refs[ref],n,name,exported[(refs[ref],n)]])
         result=dict(kicad=version,parts=len(refs),pins=len(pins),nets=len(set(pins.values())),
-                    labels=len(labels),connectors=tables,values=len(values),mpn=len(catalog),excluded=sorted(excluded),topology="verified",erc_issues=len(issues))
+                    labels=len(labels),connectors=tables,wire_ink=ink,values=len(values),mpn=len(catalog),excluded=sorted(excluded),topology="verified",erc_issues=len(issues))
         (folder/"checks.json").write_text(json.dumps(result,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+        # KiCad 10 writes session state even for some headless exports.
+        # Remove it only from this newly generated temporary project.
+        (folder/(SCHEME+".kicad_prl")).unlink(missing_ok=True)
+        if out.exists() or out.is_symlink():
+            raise FileExistsError(out)
         folder.rename(out)
     return result
 

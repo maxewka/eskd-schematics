@@ -2,14 +2,16 @@
 import argparse
 import csv
 import math
-import os
 import re
-from dataclasses import dataclass
+import sys
+from dataclasses import dataclass, field
 from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR
 from html import escape
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
+
+from fontpaths import osifont_paths, windows_fonts
 
 # Import ReportLab only for rendering. Reading a table and computing ticks are pure Python.
 NUMBER = r"[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:[eE][+-]?\d+)?"
@@ -118,7 +120,10 @@ def scale(lo, hi, logarithmic=False, pad=False, target=7):
     if logarithmic:
         if lo <= 0:
             raise ValueError("логарифмическая шкала требует положительных значений")
-        a, b = math.floor(math.log10(lo)), math.ceil(math.log10(hi))
+        # Rounding log10 near powers of ten can put an endpoint outside the field.
+        a = Decimal(str(lo)).adjusted()
+        high = Decimal(str(hi))
+        b = high.adjusted() + int(high != Decimal(10) ** high.adjusted())
         if a == b:
             a, b = a - 1, b + 1
         if a < -307 or b > 308:
@@ -189,9 +194,9 @@ def font_path(request):
             raise ValueError(f"не найден файл шрифта {request}")
         return request
     candidates = [
-        Path("/usr/share/fonts/truetype/osifont/osifont.ttf"),
+        *osifont_paths(italic=False),
         Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
-        Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts/arial.ttf",
+        *(folder / "arial.ttf" for folder in windows_fonts()),
         Path("/System/Library/Fonts/Supplemental/Arial.ttf"),
     ]
     for path in candidates:
@@ -290,6 +295,14 @@ class Figure:
     def line(self, x, y, a, b, width=.35):
         self.path(((x, y), (a, b)), width)
 
+    def whisker(self, x, top, bottom):
+        """Draw a vertical measurement interval and its two end caps."""
+        if top == bottom:
+            return
+        self.line(x, top, x, bottom, .45)
+        for y in (top, bottom):
+            self.line(x - 1.5, y, x + 1.5, y, .45)
+
     def marker(self, x, y, index):
         # Distinguishable outlines rather than a line connecting discrete samples.
         if index == 0:
@@ -321,11 +334,14 @@ class Panel:
     stroke: float
     symbol: bool = False
     suffix: str = ""
+    intervals: dict = field(default_factory=dict)
 
 
 def axis_title(label, phase=False):
     """Put the angular unit directly after the scale values (Р 50-77-88, 5.2)."""
     name, comma, unit = label.rpartition(",")
+    if not label.strip() or (comma and (not name.strip() or not unit.strip())):
+        raise ValueError("пустая подпись оси или единица после запятой")
     if comma and unit.strip() in ("°", "′", "″"):
         if phase and unit.strip() != "°":
             raise ValueError("фаза LTspice задана в градусах")
@@ -333,6 +349,141 @@ def axis_title(label, phase=False):
     if phase and comma:
         raise ValueError("для фазы LTspice укажи «Фаза» или «Фаза, °»")
     return label.strip(), "°" if phase else ""
+
+
+# Case matters for milli vs mega. No guessing a unit from the name of a signal.
+BASE_UNITS = (("s", "с"), ("Hz", "Гц"), ("A", "А"), ("V", "В"), ("W", "Вт"),
+              ("F", "Ф"), ("H", "Гн"), ("Ω", "Ом"), ("J", "Дж"), ("C", "Кл"))
+PREFIXES = ({"p": -12, "n": -9, "u": -6, "µ": -6, "μ": -6, "m": -3, "": 0,
+             "k": 3, "M": 6, "G": 9},
+            {"п": -12, "н": -9, "мк": -6, "м": -3, "": 0, "к": 3, "М": 6, "Г": 9})
+UNITS = {prefix + symbol: (pair[0], 10. ** exponent)
+         for pair in BASE_UNITS for symbol, prefixes in zip(pair, PREFIXES)
+         for prefix, exponent in prefixes.items()}
+UNITS.update({"dB": ("dB", 1.), "дБ": ("dB", 1.), "1": ("ratio", 1.), "%": ("ratio", .01),
+              "°": ("angle", 1.), "′": ("angle", 1/60), "″": ("angle", 1/3600),
+              "rad": ("angle", 180/math.pi), "рад": ("angle", 180/math.pi)})
+
+
+def source_unit(trace):
+    """Known LTspice quantities, unambiguous header endings or an explicit bracketed unit."""
+    if trace.component == "db":
+        return "dB"
+    if trace.component == "phase":
+        return "°"
+    column = trace.column
+    known = {"time": "s", "freq.": "Hz"}.get(column.lower())
+    if known:
+        return known
+    if re.fullmatch(r"[VI]\([^()]+\)", column, re.I):
+        return "V" if column[0].upper() == "V" else "A"
+    match = re.search(r"\[([^\[\]]+)\]$", column)
+    unit = match[1].strip() if match else column.rpartition("_")[2] if "_" in column else ""
+    if unit not in UNITS:
+        raise ValueError(f"не определена единица столбца {column!r}. Укажи в заголовке, например u_V или u [В]")
+    return unit
+
+
+def check_axis(label, traces, logarithmic, strict):
+    """Check declared conversions. Never infer a multiplier from the observed data range."""
+    axis_title(label)
+    unit = label.rpartition(",")[2].strip() if "," in label else ""
+    if logarithmic and (unit.casefold() in ("дб", "db", "дбм", "dbm", "дбв", "dbv")
+                        or traces[0].component != "value"):
+        raise ValueError("отображай децибелы и фазу LTspice по линейной шкале")
+    if traces[0].component == "phase" and not unit and traces[0].factor == 1:
+        unit = "°"
+    for trace in traces:
+        if not strict and trace.component == "value":
+            continue
+        origin = source_unit(trace)
+        if not unit and origin == "1":
+            unit = "1"
+        if unit not in UNITS:
+            raise ValueError(f"укажи поддерживаемую единицу после запятой для {label!r}. Исходная единица {origin}")
+        if UNITS[origin][0] != UNITS[unit][0]:
+            raise ValueError(f"несовместимые единицы столбца {trace.column!r} и оси — {origin} и {unit}")
+        factor = UNITS[origin][1] / UNITS[unit][1]
+        if not math.isclose(trace.factor, factor, rel_tol=1e-10):
+            raise ValueError(f"для {trace.column!r} при переводе {origin} в {unit} нужен множитель {factor:.12g}")
+
+
+def error_intervals(values, errors, column):
+    """Return bounds in the same display units as values, before any logarithm."""
+    limits = []
+    for row, (v, e) in enumerate(zip(values, errors), 1):
+        if e < 0:
+            raise ValueError(f"столбец {column!r}, отсчёт {row} — отрицательная полуширина интервала")
+        value, error = Decimal(str(v)), Decimal(str(e))
+        lower, upper = float(value - error), float(value + error)
+        if not math.isfinite(lower) or not math.isfinite(upper) or (e and not lower < v < upper):
+            raise ValueError(f"столбец {column!r}, отсчёт {row} — переполнение или потеря точности интервала")
+        limits.append((lower, upper))
+    return limits
+
+
+def dead_times(xs, upper, lower):
+    """Dead time by outgoing channel. State at X is the new level held until the next sample."""
+    result = ([], [])
+    active = last = None
+    for t, high, low in zip(xs, upper, lower):
+        if high not in (0, 1) or low not in (0, 1):
+            raise ValueError(f"при X = {t} ожидаются только логические уровни 0 и 1")
+        if high and low:
+            raise ValueError(f"обе команды активны при X = {t}")
+        now = 0 if high else 1 if low else None
+        if now == active:
+            continue
+        if active is not None:
+            last = (active, t)
+        if now is not None:
+            if last and last[0] != now:
+                result[last[0]].append(float(Decimal(str(t)) - Decimal(str(last[1]))))
+            last = None
+        active = now
+    if not any(result):
+        raise ValueError("в окне нет завершённых переходов между командами")
+    return result
+
+
+def command_check(xs, panels, args):
+    """Check only the supplied digital commands, without extrapolating beyond the time window."""
+    limit = args.min_dead_time
+    if not args.dead_time:
+        if limit is not None:
+            raise ValueError("для --min-dead-time укажи пару через --dead-time")
+        return []
+    if limit is not None and (not math.isfinite(limit) or limit < 0):
+        raise ValueError("минимальная пауза должна быть конечной и неотрицательной")
+    unit = args.xlabel.rpartition(",")[2].strip()
+    if args.log_x or unit not in UNITS or UNITS[unit][0] != "s":
+        raise ValueError("для контроля пауз нужна линейная ось времени с единицей")
+    check_axis(args.xlabel, [Trace(args.x, args.xlabel, args.xfactor)], False, True)
+    if args.dead_time[0] == args.dead_time[1]:
+        raise ValueError("нужны два разных столбца команд")
+    channels = []
+    for name in args.dead_time:
+        matches = [(p, trace, ys) for p in panels for trace, ys in zip(p.traces, p.values)
+                   if trace.column == name]
+        if len(matches) != 1:
+            raise ValueError(f"выведи ровно один ряд команд {name!r}")
+        p, trace, ys = matches[0]
+        if p.kind != "steps" or p.logarithmic or trace.component != "value" or trace.factor != 1:
+            raise ValueError(f"для команд {name!r} нужны steps и исходные логические значения без пересчёта")
+        channels.append(ys)
+    times = dead_times(xs, *channels)
+    summary = []
+    for i, delays in enumerate(times):
+        pair = f"{args.dead_time[i]} → {args.dead_time[1-i]}"
+        if not delays:
+            if limit is not None:
+                raise ValueError(f"{pair} — нет завершённых переходов для контроля минимальной паузы")
+            summary.append(f"{pair} — нет завершённых переходов")
+        else:
+            if limit is not None and min(delays) < limit:
+                raise ValueError(f"{pair} — пауза {min(delays):.12g} {unit} меньше заданных {limit:g} {unit}")
+            summary.append(f"{pair} — пауз {len(delays)}, от {min(delays):.12g} до {max(delays):.12g} {unit}")
+    return summary
 
 
 def graph_points(xs, ys, steps):
@@ -380,8 +531,10 @@ def free_segments(start, end, covered):
 def legend(fig, panel, x, y, available):
     # Entirely coincident traces share one key and one curve.
     names = {}
-    for trace, values in zip(panel.traces, panel.values):
+    for i, (trace, values) in enumerate(zip(panel.traces, panel.values)):
         index = panel.values.index(values)
+        if panel.intervals.get(index) != panel.intervals.get(i):
+            raise ValueError(f"совпадающие значения с разными интервалами — {trace.column!r}. Разнеси по панелям")
         names.setdefault(index, []).append(trace.label)
     labels = [", ".join(group) for group in names.values()]
     widths = [fig.length(label, 3) for label in labels]
@@ -391,6 +544,8 @@ def legend(fig, panel, x, y, available):
     x -= total / 2
     for i, label, width in zip(names, labels, widths):
         if panel.kind == "points":
+            if i in panel.intervals:
+                fig.whisker(x + 7, y - 2.7, y + 2.7)
             fig.marker(x + 7, y, i)
         else:
             fig.path([(x, y), (x + 15, y)], panel.stroke, DASHES[i])
@@ -417,6 +572,15 @@ def panel_axes(fig, panel, xaxis, left, top, right, bottom, xunit, xs, xx, grid=
                     horizontal[a].append((xx[i-1], xx[i]))
                 if panel.kind == "steps" and a != b and xs[i] in vertical:
                     vertical[xs[i]].append(tuple(sorted([y_mm(a), y_mm(b)])))
+    else:
+        # Keep a coincident axis or grid line from swallowing the interval and caps.
+        for i, limits in panel.intervals.items():
+            for tx, x, y, (lo, hi) in zip(xs, xx, panel.values[i], limits):
+                if tx in vertical:
+                    vertical[tx].append((y_mm(hi) - .8, y_mm(lo) + .8))
+                for centre in (lo, hi, y):
+                    if centre in horizontal:
+                        horizontal[centre].append((x - 2.1, x + 2.1))
     for tick, covered in vertical.items():
         x = left + xaxis.position(tick) * (right - left)
         main = tick == xaxis.major[0]
@@ -453,6 +617,41 @@ def panel_axes(fig, panel, xaxis, left, top, right, bottom, xunit, xs, xx, grid=
     fig.path([(left, top - 5.8), (left - .62, top - 2.6), (left + .62, top - 2.6)], 0, fill=True)
 
 
+def readability(panel, series, xx, height):
+    """Report likely print ambiguity, using physical distances in the finished figure."""
+    warnings = []
+    if panel.kind == "steps":
+        for i in series:
+            ys = panel.values[i]
+            changes = [xx[k] for k in range(1, len(ys)) if ys[k] != ys[k-1]]
+            if any(b - a <= panel.stroke for a, b in zip(changes, changes[1:])):
+                warnings.append(f"«{panel.traces[i].label}» — расстояние между фронтами не больше толщины линии")
+    elif panel.kind == "points":
+        def level(y):
+            return height * panel.axis.position(y)
+        cells = {}
+        crowded = short = False
+        for i in series:
+            for k, (x, v) in enumerate(zip(xx, panel.values[i])):
+                y = level(v)
+                if i in panel.intervals:
+                    lo, hi = panel.intervals[i][k]
+                    if lo != hi and min(y - level(lo), level(hi) - y) < 1.5:
+                        short = True
+                if crowded:
+                    continue
+                a, b = math.floor(x / 2.6), math.floor(y / 2.6)
+                crowded = any(math.hypot(x - u, y - w) < 2.6
+                              for m in range(a-1, a+2) for n in range(b-1, b+2)
+                              for u, w in cells.get((m, n), ()))
+                cells.setdefault((a, b), []).append((x, y))
+        if crowded:
+            warnings.append(f"«{panel.label}» — расстояние между центрами маркеров меньше 2,6 мм")
+        if short:
+            warnings.append(f"«{panel.label}» — граница интервала ближе 1,5 мм к центру маркера")
+    return warnings
+
+
 def render(xs, panels, args):
     total_h = (args.height + 27) * len(panels) + 11 + (11 if args.caption else 0)
     if args.a4 and (total_h > 267 or args.width > 185):
@@ -464,12 +663,13 @@ def render(xs, panels, args):
         fig.svg.append(f"<title>{escape(args.caption)}</title>")
     xlabel, xunit = axis_title(args.xlabel)
     side = max(fig.length(p.label, 3.5) if p.symbol else 3.5 for p in panels)
-    left = ox + 9.5 + side + max(fig.tick(t, suffix=p.suffix) for p in panels for t in p.axis.major)
+    min_left = ox + 9.5 + side + max(fig.tick(t, suffix=p.suffix) for p in panels for t in p.axis.major)
     # Choose the finest readable scale without rotating, dropping or truncating tick labels.
     for target in range(8, 1, -1):
         xa = (manual_scale(args.x_ticks, xs[0], xs[-1], args.log_x) if args.x_ticks
               else scale(xs[0], xs[-1], args.log_x, target=target))
         widths = [fig.tick(t, suffix=xunit) for t in xa.major]
+        left = max(min_left, ox + widths[0] / 2 + 2)
         right = ox + args.width - max(8, widths[-1] / 2 + 2)
         offsets = [(right - left) * xa.position(t) for t in xa.major]
         if all(b - a >= 2 + (u + v) / 2 for a, b, u, v in
@@ -492,10 +692,21 @@ def render(xs, panels, args):
         fig.label(ox + 2.75 + side / 2, (top + bottom) / 2, panel.label, 3.5, vertical=not panel.symbol)
         panel_axes(fig, panel, xa, left, top, right, bottom, xunit, xs, xx, not args.no_grid)
         fig.svg.append('</g>')
+        warnings = readability(panel, unique, xx, args.height)
+        if warnings and args.strict_readability:
+            raise ValueError(". ".join(warnings) + ". Увеличь поле или раздели данные")
+        for warning in warnings:
+            print("Проверь печать.", warning, file=sys.stderr)
         for i in unique:
             ys = panel.values[i]
             fig.svg.append(f'<g id="curve-{j+1}-{i+1}"><title>{escape(panel.traces[i].label)}</title>')
             if panel.kind == "points":
+                if i in panel.intervals:
+                    fig.svg.append(f'<g id="intervals-{j+1}-{i+1}">')
+                    for x, (lo, hi) in zip(xx, panel.intervals[i]):
+                        fig.whisker(x, bottom - args.height * panel.axis.position(hi),
+                                    bottom - args.height * panel.axis.position(lo))
+                    fig.svg.append('</g>')
                 for x, y in zip(xx, ys):
                     fig.marker(x, bottom - args.height * panel.axis.position(y), i)
             else:
@@ -524,7 +735,7 @@ def plot(args):
         raise ValueError("толщина кривой должна быть в диапазоне 0,35–1,4 мм")
     if bool(args.y2) != bool(args.y2label):
         raise ValueError("для второй панели укажи вместе --y2 и --y2label")
-    if not args.y2 and (args.y2_symbol or args.y2_ticks or args.log_y2 or args.kind2 or args.component2 != "value" or args.y2factor != 1):
+    if not args.y2 and (args.y2_symbol or args.y2_ticks or args.y2_error or args.log_y2 or args.kind2 or args.component2 != "value" or args.y2factor != 1):
         raise ValueError("параметры второй панели заданы без --y2")
     for factor in (args.xfactor, args.yfactor, args.y2factor):
         if not math.isfinite(factor) or factor <= 0:
@@ -534,26 +745,51 @@ def plot(args):
         specs.append((args.y2, args.y2label, args.y2factor, args.kind2 or args.kind,
                       args.log_y2, args.component2))
     all_traces = [Trace(args.x, args.xlabel, args.xfactor)]
+    check_axis(args.xlabel, all_traces, args.log_x, args.check_units)
     panels = []
+    uncertainty = []
     for cols, label, factor, kind, logarithmic, component in specs:
+        cols = [(c, name.strip()) for c, name in cols]
         if len(cols) > len(DASHES):
             raise ValueError("размести на одной панели не более четырёх кривых")
         if any(len({s[i] for s in cols}) != len(cols) for i in [0, 1]):
             raise ValueError("на одной панели повторяются столбцы или названия серий")
-        if logarithmic and (component != "value" or label.strip().lower().endswith((", дб", ", db"))):
-            raise ValueError("отображай децибелы и фазу по линейной шкале Y")
         traces = [Trace(col, name, factor, component) for col, name in cols]
+        if component == "db" and "," not in label and label.strip():
+            label = label.strip() + ", дБ"
+        check_axis(label, traces, logarithmic, args.check_units)
         all_traces.extend(traces)
+        errors = args.y2_error if panels else args.y_error
+        if errors and (kind != "points" or component != "value"):
+            raise ValueError("интервалы допускаются только для чисел с режимом points на соответствующей панели")
+        columns = [t.column for t in traces]
+        indices = set()
+        for series, column in errors:
+            if series not in columns or series in indices:
+                raise ValueError(f"неизвестный или повторный ряд для интервалов — {series!r}")
+            if column == args.x or column in columns:
+                raise ValueError(f"задай отдельный столбец для полуширины интервала {series!r}")
+            indices.add(series)
+            error = Trace(column, series, factor)
+            check_axis(label, [error], logarithmic, args.check_units)
+            uncertainty.append((len(panels), columns.index(series), error))
         stroke = args.stroke or (1.0 if len(traces) == 1 else .65)
         label, suffix = axis_title(label, component == "phase" and factor == 1)
         symbol = (args.y2_symbol if panels else args.y_symbol) or len(label.split(",")[0].strip()) == 1
         panels.append(Panel(traces, label, kind, logarithmic, [], None, stroke, symbol, suffix))
     sep = {"tab": "\t", "comma": ",", "semicolon": ";"}.get(args.delimiter)
-    xs, *all_ys = read_table(args.input, all_traces, args.encoding, sep)
-    for panel, bounds in zip(panels, (args.y_ticks, args.y2_ticks)):
+    xs, *all_ys = read_table(args.input, all_traces + [entry[2] for entry in uncertainty], args.encoding, sep)
+    for panel in panels:
         n = len(panel.traces)
         panel.values, all_ys = all_ys[:n], all_ys[n:]
+    for (j, i, trace), errors in zip(uncertainty, all_ys):
+        panel = panels[j]
+        panel.intervals[i] = error_intervals(panel.values[i], errors, trace.column)
+    timing = command_check(xs, panels, args)
+    for panel, bounds in zip(panels, (args.y_ticks, args.y2_ticks)):
         lo, hi = min(map(min, panel.values)), max(map(max, panel.values))
+        for limits in panel.intervals.values():
+            lo, hi = min(lo, min(a for a, _ in limits)), max(hi, max(b for _, b in limits))
         if bounds:
             panel.axis = manual_scale(bounds, lo, hi, panel.logarithmic)
             continue
@@ -570,6 +806,10 @@ def plot(args):
     print(f"Отсчётов {len(xs)}. Шрифт {font_path(args.font).name}. Панелей {len(panels)}.")
     for trace, values in zip(all_traces, [xs] + [v for panel in panels for v in panel.values]):
         print(f"{trace.column} ({trace.component}) × {trace.factor:g} — {min(values):.9g} … {max(values):.9g}")
+    for (_, _, trace), errors in zip(uncertainty, all_ys):
+        print(f"Полуширина для {trace.label} по {trace.column} × {trace.factor:g} — {min(errors):.9g} … {max(errors):.9g}")
+    for line in timing:
+        print(line)
     print(*targets, sep="\n")
 
 
@@ -585,11 +825,20 @@ def parser():
     p.add_argument("--log-x", action="store_true", help="логарифмическая шкала X")
     p.add_argument("--x-ticks", type=float, nargs=3, metavar=("MIN", "MAX", "STEP"),
                    help="границы и шаг линейной шкалы X после пересчёта единиц")
+    p.add_argument("--dead-time", nargs=2, metavar=("HIGH", "LOW"),
+                   help="измерить паузы между двумя активными единицей двоичными командами в режиме steps")
+    p.add_argument("--min-dead-time", type=float, metavar="T",
+                   help="проверить нижнюю границу пауз в обоих направлениях в единицах оси X")
+    p.add_argument("--check-units", action="store_true", help="проверить единицы в заголовках и множители осей")
+    p.add_argument("--strict-readability", action="store_true",
+                   help="остановиться при слишком близких маркерах, границах интервалов или фронтах")
     for i in ["", "2"]:
         g = p.add_argument_group(f"Панель {i or 1}")
         g.add_argument("--y"+i, required=not i, action="append", nargs=2, metavar=("COLUMN", "LABEL"),
                        help="столбец и подпись в легенде, можно повторить до 4 раз")
         g.add_argument("--y"+i+"label", required=not i, help="обозначение и единица Y")
+        g.add_argument("--y"+i+"-error", action="append", default=[], nargs=2, metavar=("COLUMN", "DELTA"),
+                       help="столбец значений и столбец неотрицательных полуширин в тех же единицах для points")
         g.add_argument("--y"+i+"-symbol", action="store_true", help="расположить формулу Y горизонтально")
         g.add_argument("--y"+i+"factor", type=float, default=1, help="множитель чисел Y")
         g.add_argument("--log-y"+i, action="store_true", help="логарифмическая шкала Y")

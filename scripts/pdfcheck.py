@@ -13,7 +13,7 @@ def reference_tolerance(length):
     return 1.5 if length <= 150 else 2 if length <= 600 else 3
 
 
-def inspect(page, required=None, tol=.5):
+def inspect(page, required=None, tol=.5, *, visible_only=False):
     problems = []
     w, h = page.rect.width * MM, page.rect.height * MM
     fmt = next((name for name, dims in FORMATS.items()
@@ -38,26 +38,40 @@ def inspect(page, required=None, tol=.5):
     for xref, ext, kind, name, *_ in fonts:
         if not xref or ext == "n/a" and kind != "Type3":
             problems.append(f"проверить встраивание {name}")
+    if visible_only:
+        from visualaudit import visible_labels
+        visible = visible_labels(page)
+        if not visible and content.strip():
+            problems.append("извлечённый текст не подтверждён видимыми надписями")
+        content = "\n".join(label.text for label in visible)
     refs = set(re.findall(r"(?<!\w)[A-Z]+[1-9][0-9]*(?!\w)", content))
     return f"{fmt or '?'} {w:.2f} × {h:.2f} мм", refs, sorted(set(problems))
 
 
-def read_version(page, form, first=True):
+def read_version(page, form, first=True, *, visible_only=False):
     """Read graph 35 in a standard title block with selectable text."""
     w, h = page.rect.width * MM, page.rect.height * MM
     x = w - (15 if first else 25)
     top = h-5-((55 if form=="E3" else 40) if first else 15)
     chars = []
-    for item in page.get_text("words"):
-        rect = fitz.Rect(item[:4]) * page.rotation_matrix
+    if visible_only:
+        from visualaudit import visible_labels
+        words = ((label.rect, label.text) for label in visible_labels(page))
+    else:
+        words = ((fitz.Rect(word[:4]), word[4]) for word in page.get_text("words"))
+    for box, text in words:
+        rect = box * page.rotation_matrix
         a,b = (rect.x0+rect.x1)*MM/2,(rect.y0+rect.y1)*MM/2
         if x < a < x+10 and top+5 < b < top+15:
-            chars.append((a,item[4]))
+            chars.append((a,text))
     return "".join(t for _,t in sorted(chars))
 
 
 def check_frame(page, form, first=True, electronic=False, zones=False):
     """Raster probes of an ordinary one-sided form. These are engineering checks."""
+    # Keep the diagnostic bounded even if the page units are inappropriate for paper.
+    if max(page.rect.width, page.rect.height) * MM > 1250:
+        return ["размер вне поддерживаемых форматов А4–А0, рамка не проверена"]
     mm_scale = 6
     pix = page.get_pixmap(matrix=fitz.Matrix(mm_scale*MM, mm_scale*MM),
                           colorspace=fitz.csGRAY, alpha=False, annots=False)
@@ -89,14 +103,24 @@ def check_frame(page, form, first=True, electronic=False, zones=False):
     notes = []
     for label, x1, y1, x2, y2 in segments:
         count = round(max(abs(x1-x2),abs(y1-y2))*2)
-        hits = 0
+        hits = contrast = 0
+        if count <= 0:
+            notes.append(f"{label}. Не определена длина линии")
+            continue
         for i in range(count):
             u = (i+.5)/count
             a = round((x1+u*(x2-x1))*mm_scale)
             b = round((y1+u*(y2-y1))*mm_scale)
-            hits += any(dark(a+j,b) if x1==x2 else dark(a,b+j) for j in range(-2,3))
+            if any(dark(a+j,b) if x1==x2 else dark(a,b+j) for j in range(-2,3)):
+                hits += 1
+                # A line needs light background as well as a dark centre. A black
+                # rectangle cannot serve as every missing line of a title block.
+                contrast += any(not (dark(a+j,b) if x1==x2 else dark(a,b+j))
+                                for j in (-7, 7, -5, 5))
         if hits < .95*count:
             notes.append(f"{label}: линия обнаружена на {hits/count:.0%} длины")
+        elif contrast < .5*count:
+            notes.append(f"{label}. Линию нельзя отличить от сплошной заливки")
     return notes
 
 
@@ -106,6 +130,8 @@ if __name__ == "__main__":
     cli.add_argument("--format", choices=FORMATS)
     cli.add_argument("--pages", type=int)
     cli.add_argument("--expect", nargs="+", help="Отдельные ожидаемые текстовые метки, например R1 C1")
+    cli.add_argument("--visible-only", action="store_true",
+                     help="Для --expect и --version учитывать только видимые полные надписи")
     cli.add_argument("--paper-tolerance", action="store_true", help="Допуски сторон по таблице 3 ГОСТ 2.301-68")
     cli.add_argument("--form", choices=["E3","PE3","TE4"], help="Проверить рамку и часть граф, раздельные PDF")
     cli.add_argument("--electronic", action="store_true", help="Проверить линии графы 35 вместе с --form")
@@ -125,10 +151,10 @@ if __name__ == "__main__":
             warnings += 1
         for i, page in enumerate(doc, 1):
             size, refs, notes = inspect(page, args.format or ("A4" if args.form in ("PE3","TE4") else None),
-                                        None if args.paper_tolerance else .5)
+                                        None if args.paper_tolerance else .5, visible_only=args.visible_only)
             if args.form:
                 notes.extend(check_frame(page, args.form, i==1, args.electronic, args.zones))
-                if args.version and read_version(page,args.form,i==1) != args.version:
+                if args.version and read_version(page,args.form,i==1,visible_only=args.visible_only) != args.version:
                     notes.append("не найдена ожидаемая версия в графе 35")
             found.update(refs)
             warnings += len(notes)

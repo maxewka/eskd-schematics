@@ -26,8 +26,11 @@ class NativeTests(unittest.TestCase):
 
     def test_roundtrip_fields(self):
         refs,pins,values,labels,mpns,excluded = native.generate(self.src, self.dest)
+        table = (self.dest/"sym-lib-table").read_text(encoding="utf-8")
+        self.assertEqual(table.splitlines()[0], "(sym_lib_table")
+        self.assertIn('${KIPRJMOD}/ESKD_Local.kicad_sym',table)
         parts, files = collect(self.dest / "scheme.kicad_sch")
-        self.assertEqual((len(files),len(pins),len(set(pins.values())),len(labels)),(1,66,12,5))
+        self.assertEqual((len(files),len(pins),len(set(pins.values())),len(labels)),(1,66,15,5))
         self.assertEqual(len(parts), 33)
         self.assertEqual(set(parts), set(refs.values()))
         self.assertEqual({k:v[0][0] for k,v in parts.items()}, values)
@@ -35,7 +38,7 @@ class NativeTests(unittest.TestCase):
         self.assertEqual(len(mpns), 32)
         self.assertEqual({k for k,v in parts.items() if v[0][3]=="no"}, excluded)
         self.assertEqual(excluded, {"X1"})
-        self.assertEqual(parts["C11"][0][1], "R76PI31005050J")
+        self.assertEqual(parts["C11"][0][1], "DEMO-C10")
         self.assertTrue(all(not v[0][2] for v in parts.values()))
 
     def reject(self, reason):
@@ -45,13 +48,13 @@ class NativeTests(unittest.TestCase):
         self.assertFalse(self.dest.exists())
 
     def test_mpn_and_position(self):
-        self.data["parts"]["C11"]["mpn"] = "R75PI310050H3J"
+        self.data["parts"]["C11"]["mpn"] = "DEMO-C10-OTHER"
         self.reject("артикул")
         self.data["parts"]["C100"] = {}
         self.reject("позиции")
 
     def test_wrong_anchor(self):
-        self.data["labels"]["/PH_A"] = [55,250]
+        self.data["labels"]["/IN"] = [55,250]
         self.reject("горизонтальной")
 
     def test_wire_split(self):
@@ -67,15 +70,15 @@ class NativeTests(unittest.TestCase):
             native.render_primitive(ET.fromstring('<path d="M 0 0 Z"/>'))
 
     def test_xml_mismatch(self):
-        args = {"J1":"XT1"}, {("J1","1"):"/PH_A"}, {"XT1":"Вход"}, {"/PH_A":[1,1]}, {"XT1":"XYZ"}, set()
+        args = {"J1":"XT1"}, {("J1","1"):"/IN"}, {"XT1":"Вход"}, {"/IN":[1,1]}, {"XT1":"XYZ"}, set()
         xml = self.root / "export.xml"
         sample = ('<export><components><comp ref="XT1"><value>Вход</value><fields>'
                   '<field name="SourceRef">J1</field><field name="MPN">XYZ</field></fields>'
-                  '</comp></components><nets><net name="/PH_A"><node ref="XT1" pin="1"/>'
+                  '</comp></components><nets><net name="/IN"><node ref="XT1" pin="1"/>'
                   '</net></nets></export>')
         xml.write_text(sample, encoding="utf-8")
-        self.assertEqual(native.check_netlist(xml, *args), {("XT1","1"):"/PH_A"})
-        for a,b in [("J1","J2"), ("XYZ","Other"), ("Вход","Выход"), ("PH_A","PH_B"),
+        self.assertEqual(native.check_netlist(xml, *args), {("XT1","1"):"/IN"})
+        for a,b in [("J1","J2"), ("XYZ","Other"), ("Вход","Выход"), ("IN","COM"),
                     ('pin="1"','pin="2"'), ('</comp>','<property name="dnp"/></comp>'),
                     ('</comp>','<property name="exclude_from_bom"/></comp>')]:
             xml.write_text(sample.replace(a,b), encoding="utf-8")
@@ -94,10 +97,10 @@ class NativeTests(unittest.TestCase):
     def test_reference(self):
         altered = self.root / "changed.csv"
         raw = (self.src / "pins.csv").read_text(encoding="utf-8-sig")
-        altered.write_text(raw.replace("/PH_A","/ANOTHER"), encoding="utf-8")
+        altered.write_text(raw.replace("/IN","/ANOTHER"), encoding="utf-8")
         self.assertEqual(release.snapshot(self.src, self.dest, altered, False)["renamed"],
-                         [("/PH_A","/ANOTHER")])
-        altered.write_text(raw.replace("/PH_A","/PH_B"), encoding="utf-8")
+                         [("/IN","/ANOTHER")])
+        altered.write_text(raw.replace("/IN","/COM"), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "Объединены"):
             release.snapshot(self.src, self.root / "copy", altered, False)
 
@@ -105,13 +108,15 @@ class NativeTests(unittest.TestCase):
         svg = self.src / "E3.svg"
         text = svg.read_text(encoding="utf-8")
         for a,b,reason in [
-            ("M221 74.25 L229 74.25","M221 77.25 L229 77.25","касается"),
+            ("M112 128.25 L120 128.25","M112 131.25 L120 131.25","касается"),
             ('data-eskd="wire"','data-eskd="wire" opacity="0"',"скрытых"),
-            (">R_SENSE_P<",">R_SENSE_N<","под текстом"),
-            (">PH_A<",">PH_B<","Конт.")]:
+            (">TAP_NODE4<",">TAP_NODE3<","под текстом"),
+            (">IN<",">COM<","Конт.")]:
             with self.subTest(a=a):
-                # The last occurrence of R_SENSE_P is the external wire label.
-                svg.write_text(b.join(text.rsplit(a,1)), encoding="utf-8")
+                # The last occurrence of TAP_NODE4 is the external wire label.
+                self.assertIn(a, text)
+                broken = text.replace(a,b,1) if a == ">IN<" else b.join(text.rsplit(a,1))
+                svg.write_text(broken, encoding="utf-8")
                 self.reject(reason)
 
     def test_offsets(self):
@@ -122,8 +127,72 @@ class NativeTests(unittest.TestCase):
         del self.data["parts"]["J1"]["port"]
         svg = self.src / "E3.svg"
         text = svg.read_text(encoding="utf-8")
-        svg.write_text(text.replace(">PH_A<",">PH_B<",1), encoding="utf-8")
+        svg.write_text(text.replace(">IN<",">COM<",1), encoding="utf-8")
         self.reject("Конт.")
+
+    def test_local_contact_names(self):
+        svg = self.src / "E3.svg"
+        svg.write_text(svg.read_text(encoding="utf-8").replace(">IN<",">Сигнал А<",1),
+                       encoding="utf-8")
+        self.reject("Конт.")
+        self.data["parts"]["J1"]["contact_aliases"]={"1":{"net":"/IN","text":"Сигнал А"}}
+        self.cfg.write_text(json.dumps(self.data),encoding="utf-8")
+        _,pins,_,labels,_,_=native.generate(self.src,self.dest)
+        self.assertEqual(pins["J1","1"],"/IN")
+        self.assertIn("/IN",labels)
+        sch=(self.dest/"scheme.kicad_sch").read_text(encoding="utf-8")
+        self.assertIn('(text "Сигнал А"',sch)
+        self.assertIn('(label "IN"',sch)
+        self.assertNotIn('(label "Сигнал А"',sch)
+
+    def test_bad_contact_names(self):
+        for aliases,reason in [
+                ([], "номера контактов"),
+                ({"3":{"net":"/IN","text":"Сигнал А"}}, "номера контактов"),
+                ({"1":{"net":"/COM","text":"Сигнал А"}}, "ожидается цепь"),
+                ({"1":{"text":"Сигнал А"}}, "ожидается цепь"),
+                ({"1":{"net":"/IN","text":""}}, "Проверь текст"),
+                ({"1":{"net":"/IN","text":"Новая"}}, "Конт."),
+                ({"1":{"net":"/IN","text":"COM"}}, "разные цепи"),
+                ({"1":{"net":"/IN","text":"Сигнал"},
+                  "2":{"net":"/COM","text":"Сигнал"}}, "разные цепи")]:
+            with self.subTest(aliases=aliases):
+                self.data["parts"]["J1"]["contact_aliases"]=aliases
+                self.reject(reason)
+        del self.data["parts"]["J1"]["contact_aliases"]
+        self.data["parts"]["C1"]["contact_aliases"]={}
+        self.reject("таблице контактов")
+
+    def test_editable_stamp(self):
+        path=self.src/"project.json"
+        cfg=json.loads(path.read_text(encoding="utf-8"))
+        cfg["stamp"]={"developer":'Автор "А"', "checker":"Проверка", "tech_control":"Тест",
+                      "norm_control":"Норма", "approver":"Пример", "group":"Группа 10"}
+        path.write_text(json.dumps(cfg),encoding="utf-8")
+        form="eskd-e3-electronic.kicad_wks"
+        template=native.ROOT/"assets"/form
+        initial=template.read_bytes()
+        native.generate(self.src,self.dest)
+        sch=(self.dest/"scheme.kicad_sch").read_text(encoding="utf-8")
+        worksheet=(self.dest/form).read_text(encoding="utf-8")
+        self.assertEqual(template.read_bytes(),initial)
+        self.assertEqual(sch.count("Учебный пример"),1)
+        self.assertIn('(company "Учебный пример")',sch)
+        self.assertIn('(comment 7 "1")',sch)
+        self.assertIn('(tbtext "%Y"',worksheet)
+        for i,value in zip((2,3,4,5,6,8),cfg["stamp"].values()):
+            self.assertIn(f'(comment {i} {native.quoted(value)})',sch)
+            self.assertIn(f'(tbtext "%C{i-1}"',worksheet)
+            self.assertNotIn(value,worksheet)
+
+    def test_stamp_invalid(self):
+        path=self.src/"project.json"
+        cfg=json.loads(path.read_text(encoding="utf-8"))
+        for key,value,reason in [("stamp",{"checker":"${TITLE}"},"Недопустимый текст"),
+                                 ("organization","Другая запись","графе 9")]:
+            with self.subTest(key=key):
+                path.write_text(json.dumps({**cfg,key:value}),encoding="utf-8")
+                self.reject(reason)
 
     def test_cad_reconciliation(self):
         parts = {}

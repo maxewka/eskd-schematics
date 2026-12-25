@@ -63,10 +63,82 @@ def point(x, y):
     return p
 
 
+def _coordinates(text):
+    """JSON with unique physical pin identifiers and explicit finite coordinate pairs."""
+    def unique(pairs):
+        result = dict(pairs)
+        if len(result) != len(pairs):
+            raise ValueError("Повтор контакта в таблице координат")
+        return result
+
+    data = json.loads(text, object_pairs_hook=unique)
+    if not isinstance(data, dict) or not data or any(
+            not key.strip() or not isinstance(xy, list) or len(xy) != 2 or
+            not all(type(v) in (float, int) for v in xy) for key, xy in data.items()):
+        raise ValueError("Нужны номера контактов и пары чисел в мм")
+    return {key:point(*xy) for key, xy in data.items()}
+
+
+def _verify_symbol(part, group, physical, library):
+    """Reconstruct placed lead anchors from the actual straight SVG strokes."""
+    import re
+    key, ref = group.get("data-symbol"), part.get("data-ref")
+    match = re.fullmatch(r"translate\((\S+) (\S+)\) rotate\((0|90|180|270)\)",
+                         group.get("transform", ""))
+    if not match or group not in list(part):
+        raise ValueError(f"{ref}. Проверь преобразование библиотечного УГО")
+    cx, cy = point(match[1], match[2])
+    angle = int(match[3])
+    roles = _coordinates(group.get("data-pins-mm", "{}"))
+    if len(roles) != len(physical) or set(roles.values()) != set(physical.values()):
+        raise ValueError(f"{ref}. Координаты ролей УГО расходятся с выводами элемента")
+    leads = {}
+    children = set(group)
+    blocked = {"style", "mask", "clip-path", "filter", "visibility", "display", "opacity",
+               "stroke-opacity", "stroke-dasharray"}
+
+    def hidden(el):
+        width = float(el.get("stroke-width", 1))
+        return (bool(blocked.intersection(el.attrib)) or not math.isfinite(width) or width <= 0
+                or el.get("stroke", "black").lower() in ("none","transparent","white","#fff","#ffffff"))
+
+    if hidden(part) or hidden(group):
+        raise ValueError(f"{ref}. Проверь видимость библиотечного УГО")
+    for path in group.iter():
+        role = path.get("data-port")
+        if role is None:
+            continue
+        command = re.fullmatch(r"M(\S+) (\S+) L(\S+) (\S+)", path.get("d", ""))
+        if (not command or path.tag.rsplit("}",1)[-1] != "path" or path not in children
+                or path.get("transform") or role in leads or hidden(path)):
+            raise ValueError(f"{ref}. Проверь линию вывода {role}")
+        x, y = point(command[1], command[2])
+        end = point(command[3], command[4])
+        if (x, y) == end:
+            raise ValueError(f"{ref}. Нулевая длина вывода {role}")
+        leads[role] = (x, y, *end)
+        dx, dy = ((x, y), (-y, x), (-x, -y), (y, -x))[angle // 90]
+        if roles.get(role) != (cx+dx, cy+dy):
+            raise ValueError(f"{ref}. Нарисованный вывод {role} смещён относительно data-pins-mm")
+    if set(leads) != set(roles):
+        raise ValueError(f"{ref}. Видимые выводы не соответствуют ролям УГО")
+    if group.get("data-connector") == "compact":
+        if physical != roles or angle:
+            raise ValueError(f"{ref}. Проверь нумерацию и ориентацию таблицы")
+        return
+    symbol = library.get(key)
+    if symbol:
+        if symbol.leads != leads or (symbol.fixed and angle):
+            raise ValueError(f"{ref}. Линии выводов не соответствуют библиотечному УГО {key}")
+        if symbol.pin_numbers and {n: roles[r] for r,n in symbol.single_pins().items()} != physical:
+            raise ValueError(f"{ref}. Номера контактов не соответствуют библиотечному УГО {key}")
+
+
 def layout(path):
     """Read only explicitly marked geometry. Reject transformations of the network."""
     svg = ET.parse(path).getroot()
     wires, nodes, contacts = [], set(), {}
+    library = None
     parents = {child: parent for parent in svg.iter() for child in parent}
     for obj in svg.iter():
         role = obj.get("data-eskd")
@@ -88,8 +160,17 @@ def layout(path):
             nodes.add(xy)
         elif role == "part" and tag == "g":
             ref = a["data-ref"]
-            for number, xy in json.loads(a["data-pins"]).items():
-                add(contacts, ref, str(number), point(*xy))
+            physical = _coordinates(a["data-pins"])
+            groups = [el for el in obj.iter() if "data-symbol" in el.attrib]
+            if len(groups) > 1:
+                raise ValueError(f"{ref}. Нужна одна библиотечная группа на элемент")
+            if groups:
+                if library is None:
+                    from symbols import catalog
+                    library = catalog()
+                _verify_symbol(obj, groups[0], physical, library)
+            for number, xy in physical.items():
+                add(contacts, ref, number, xy)
         else:
             raise ValueError(f"Неизвестный объект {tag} / {role}")
     if not wires or not contacts:
