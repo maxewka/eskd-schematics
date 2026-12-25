@@ -1,0 +1,51 @@
+{
+  "product": {
+    "name": "Учебный индикатор",
+    "designation": null,
+    "variant": "Учебный макет",
+    "revision": null,
+    "organization": null,
+    "source": "Условный пример для проверки шаблонов. Значения не относятся к реальному изделию.",
+    "purpose": "Индикация двух состояний логической модели переключателя.",
+    "contents": "Модель индикатора и панель переключателя.",
+    "safety": null,
+    "conditions": "Работа в программном симуляторе.",
+    "storage": null,
+    "warranty": null,
+    "disposal": null
+  },
+  "requirements": [
+    {
+      "id": "T1",
+      "requirement": "На панели должны различаться два состояния индикатора.",
+      "mode": "Последовательно выбрать оба положения переключателя.",
+      "method": "Сопоставить надпись на панели с положением переключателя.",
+      "accuracy": null,
+      "criterion": "В положении 0 видна надпись «Выключен», в положении 1 видна надпись «Включен».",
+      "record": "Записать положение переключателя и фактическую надпись для каждого шага."
+    }
+  ],
+  "ТУ": {
+    "code": null, "version": null,
+    "packaging": null, "environment": null, "acceptance": null
+  },
+  "ПМ": {
+    "code": null, "version": null,
+    "samples": null, "goal": "Проверить соответствие индикатора требованию T1.",
+    "basis": null, "scope": "Проверить оба состояния по T1.",
+    "conditions": null, "safety": null, "equipment": null, "metrology": null,
+    "reporting": "Приложить снимки панели к протоколу проверки."
+  },
+  "РЭ": {
+    "code": null, "version": null,
+    "operation": "Индикатор показывает текущее положение переключателя.",
+    "preparation": "Открыть панель в симуляторе.",
+    "usage": "Выбрать положение переключателя и прочитать надпись на панели.",
+    "faults": null, "maintenance": null, "repair": null
+  },
+  "ПС": {
+    "code": null, "version": null,
+    "manufacturer": null, "serial": null, "manufactured": null,
+    "lifetime": null, "preservation": null, "packing_record": null, "acceptance_record": null
+  }
+}

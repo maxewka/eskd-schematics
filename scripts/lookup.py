@@ -123,6 +123,10 @@ if __name__ == "__main__":
         results = search(" ".join(args.query),args.standard,args.copies,locator,args.pdf)[:args.limit]
     except (ValueError, OSError) as exc:
         cli.error(str(exc))
+    from norms import snapshot, snapshot_label
+    official=snapshot()
+    for row in results:
+        row['rf_snapshot']=official.get(row['document'])
     if args.json:
         print(json.dumps(results,ensure_ascii=False,indent=2))
     else:
@@ -131,6 +135,7 @@ if __name__ == "__main__":
             print("Совпадений нет. Проверь обозначение, копию и исходный PDF вручную.")
         for row in results:
             print(row["document"],row["title"],row["evidence"],sep=" · ")
+            print(" ",snapshot_label(row["rf_snapshot"]))
             if row["pages"]:
                 print("  Страницы PDF",", ".join(map(str,row["pages"])))
             if row["note"]:

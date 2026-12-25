@@ -24,7 +24,7 @@
 
 ## Сборка
 
-Задай K по [практикуму](tools.md), укажи новый каталог результатов в проекте. Нужны Python, fontTools, ReportLab и OSIFont с кириллицей в прямом и наклонном начертаниях. Для PDF дополнительно нужны Inkscape и PyMuPDF.
+Задай K по [практикуму](tools.md), укажи новый каталог результатов в проекте. Нужны Python, fontTools, ReportLab и OSIFont с кириллицей в прямом и наклонном начертаниях. OSIFont служит для метрик рабочего SVG. Для PDF через CLI нужны GOST, Inkscape и PyMuPDF.
 
 ```bash
 OUT=review/functional

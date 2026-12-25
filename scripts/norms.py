@@ -10,6 +10,25 @@ REF = ROOT / 'references'
 KINDS = {'!':'правило редакции', '~':'рекомендация', '+':'допуск', '>':'отсылка'}
 
 
+def snapshot():
+    return json.loads((REF/'official.json').read_text(encoding='utf8'))
+
+
+def snapshot_label(card):
+    if not card:
+        return 'РФ · карточка не подтверждена'
+    labels=['РФ на '+card['checked'],card['status']]
+    if card['status']=='Принят':
+        labels.extend([card['effective'],card['note']])
+    if card['partial']!='-' or card['withdrawn']!='-':
+        labels.append('Сверь частичные ограничения')
+    for k in ('rf','replacement'):
+        if card[k]!='-':
+            labels.append('Сверь '+card[k])
+    labels.append(card['url'])
+    return ' · '.join(labels)
+
+
 def rows(name):
     with (REF/name).open(encoding='utf-8-sig', newline='') as stream:
         return list(csv.DictReader(stream))
@@ -79,13 +98,15 @@ if __name__ == '__main__':
     if args.limit < 1 or not ' '.join(args.query).strip():
         cli.error('Нужны тема и положительный лимит')
     hits = find(cards,' '.join(args.query))[:args.limit]
+    official=snapshot()
     if args.json:
         print(json.dumps([dict(r, source=docs[r['standard']]['Копия PDF'],
-                              status='Актуальность не подтверждена', modality=KINDS[r['kind']])
+                              rf_snapshot=official.get(r['standard']), status='Применимость к изделию требует проверки', modality=KINDS[r['kind']])
                           for r in hits],ensure_ascii=False,indent=2))
     else:
         print('Сверь применимость и изменения. Для поиска вне карточек используй lookup.py.')
         for r in hits:
             print(r['id'],r['standard'],r['clause'],'PDF '+r['pages'],KINDS[r['kind']],sep=' · ')
+            print(snapshot_label(official.get(r['standard'])))
             print(r['rule'],r['check'])
     raise SystemExit(0 if hits else 1)
