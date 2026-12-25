@@ -86,6 +86,11 @@ class Circuit(Drawing):
         self.part(ref, pins, placed.svg, shown)
         return pins
 
+    def auto_positions(self, refs):
+        """Place selected designations above or right after drawing all wires."""
+        from autopos import position
+        return position(self, refs)
+
     def checked_write(self, dest, reference):
         """Validate serialized geometry before creating the destination file."""
         with TemporaryDirectory() as tmp:
