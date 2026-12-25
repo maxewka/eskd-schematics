@@ -2,6 +2,7 @@
 import argparse
 import csv
 import json
+from math import isfinite
 import re
 from pathlib import Path
 from xml.etree import ElementTree as ET
@@ -24,9 +25,17 @@ def _raw_cells(path):
     """Check before loading. Openpyxl discards non-anchor values in merged cells."""
     with ZipFile(path) as archive:
         for name in archive.namelist():
+            if name == "xl/sharedStrings.xml":
+                if ET.fromstring(archive.read(name)).find(".//{*}rPr") is not None:
+                    raise ValueError(f"{name}. Особое форматирование части текста")
             if not name.startswith("xl/worksheets/") or not name.endswith(".xml"):
                 continue
             root = ET.fromstring(archive.read(name))
+            # При чтении повторное определение может вытеснить скрытую строку или графу.
+            rows = [int(row.get("r", "0")) for row in root.findall("./{*}sheetData/{*}row")]
+            columns = [int(col.get("min", "0")) for col in root.findall("./{*}cols/{*}col")]
+            if len(set(rows)) != len(rows) or len(set(columns)) != len(columns):
+                raise ValueError(f"{name}. Повторное определение строки или графы")
             occupied = set()
             addresses = set()
             for cell in root.findall("./{*}sheetData/{*}row/{*}c"):
@@ -36,12 +45,15 @@ def _raw_cells(path):
                 addresses.add(address)
                 if cell.find("{*}f") is not None or cell.get("t") == "e":
                     raise ValueError(f"{name}, {address}. Формула или ошибка Excel")
+                if cell.find("./{*}is/{*}r/{*}rPr") is not None:
+                    raise ValueError(f"{name}, {address}. Особое форматирование части текста")
                 value = cell.find("{*}v")
                 if (value is not None and value.text) or cell.find("{*}is") is not None:
                     occupied.add(address)
-            if (root.find("{*}conditionalFormatting") is not None
+            if (root.find(".//{*}conditionalFormatting") is not None
                     or root.find("{*}autoFilter") is not None):
                 raise ValueError(f"{name}. Условное форматирование или автофильтр могут скрыть записи")
+            covered = set()
             for merged in root.findall("./{*}mergeCells/{*}mergeCell"):
                 ref = merged.get("ref", "")
                 left, top, right, bottom = range_boundaries(ref)
@@ -50,6 +62,9 @@ def _raw_cells(path):
                     raise ValueError(f"{name}. Объединение вне сетки ПЭ3 {ref!r}")
                 for r in range(top, bottom+1):
                     for c in range(left, right+1):
+                        if (r, c) in covered:
+                            raise ValueError(f"{name}. Пересечение объединений {ref}")
+                        covered.add((r, c))
                         if (r, c) != (top, left) and f"{get_column_letter(c)}{r}" in occupied:
                             raise ValueError(f"{name}. Скрытая запись внутри объединения {ref}")
 
@@ -73,9 +88,13 @@ def _page(sheet, number, total):
             or props is None or not props.fitToPage or (setup.fitToWidth, setup.fitToHeight) != (1, 1)
             or sheet.row_breaks.brk or sheet.col_breaks.brk or sheet.print_title_rows or sheet.print_title_cols):
         raise ValueError(f"{title}. Ожидается одна вертикальная страница А4 без разрывов и повторов")
+    options = sheet.print_options
+    if options.headings or options.gridLines or options.horizontalCentered or options.verticalCentered:
+        raise ValueError(f"{title}. Отключи печать заголовков, сетки и центрирование страницы")
     margins = sheet.page_margins
     for side, mm in dict(left=8, right=1, top=5, bottom=0, header=0, footer=0).items():
-        if abs(getattr(margins, side)*25.4 - mm) > .05:
+        actual = getattr(margins, side)*25.4
+        if not isfinite(actual) or abs(actual - mm) > .05:
             raise ValueError(f"{title}. Проверь поля печати листа ПЭ3")
     if any((sheet.oddHeader, sheet.oddFooter, sheet.evenHeader, sheet.evenFooter,
             sheet.firstHeader, sheet.firstFooter)):
@@ -84,9 +103,13 @@ def _page(sheet, number, total):
         raise ValueError(f"{title}. Скрытая строка")
     if any(d.hidden or d.width == 0 for d in sheet.column_dimensions.values()):
         raise ValueError(f"{title}. Скрытая графа")
+    if (set(sheet.row_dimensions) != set(range(1, sheet.max_row+1))
+            or sorted((d.min, d.max) for d in sheet.column_dimensions.values())
+            != [(i, i) for i in range(1, sheet.max_column+1)]):
+        raise ValueError(f"{title}. Проверь границы строк и граф сетки ПЭ3")
     heights = [d.height for d in sheet.row_dimensions.values()]
     widths = [d.width for d in sheet.column_dimensions.values()]
-    if (len(heights) != sheet.max_row or None in heights or len(widths) != sheet.max_column
+    if (any(v is None or not isfinite(v) or v <= 0 for v in heights + widths)
             or abs(sum(heights) / MM - 291) > .3 or abs(sum(widths)*DIGIT_PX / PX_PER_MM - 197) > .3):
         raise ValueError(f"{title}. Размеры сетки отличаются от формы ПЭ3")
     for row in sheet:
@@ -96,7 +119,11 @@ def _page(sheet, number, total):
             if c.data_type in ("f", "e") or c.number_format not in ("General", "@", "0"):
                 raise ValueError(f"{title}, {c.coordinate}. Формула, ошибка или особый формат значения")
             color = c.font.color
-            if (c.font.sz == 0 or (color and color.type == "rgb" and color.rgb[-6:].upper() == "FFFFFF")):
+            white = color and (color.tint == 1
+                               or color.type == "indexed" and color.indexed in (1, 9)
+                               or color.type == "rgb" and color.rgb[-6:].upper() == "FFFFFF")
+            same_fill = getattr(c.fill, "patternType", None) == "solid" and color == c.fill.fgColor
+            if white or same_fill or (c.font.sz is not None and not c.font.sz >= 1):
                 raise ValueError(f"{title}, {c.coordinate}. Проверь видимость надписи на белом листе")
             if isinstance(c.value, str) and not c.value.strip():
                 raise ValueError(f"{title}, {c.coordinate}. Вместо текста одни пробелы")
@@ -159,7 +186,18 @@ def _rows(sheet, first, zones):
     ref = cols[-4]
     if cols[0] != 3 or sheet.cell(2, ref).value != "обозначение":
         raise ValueError(f"{sheet.title}. Проверь заголовок позиции")
+    # Границы граф и строк по Page.body. Общий размер страницы может
+    # сохраниться даже при сжатии одной строки за счёт соседней.
+    widths = ([8] if zones else []) + [20, 110, 10, 37 if zones else 45]
+    ends = cols[1:] + [sheet.max_column+1]
+    for start, stop, mm in zip(cols, ends, widths):
+        width = sum(sheet.column_dimensions[get_column_letter(i)].width for i in range(start, stop))
+        if abs(width*DIGIT_PX/PX_PER_MM - mm) > .3:
+            raise ValueError(f"{sheet.title}. Проверь ширину графы {get_column_letter(start)} сетки ПЭ3")
+    merged = {(m.min_row, m.min_col): (m.max_row, m.max_col) for m in sheet.merged_cells.ranges}
     remaining = 29 if first else 32
+    step = (232 if first else 257) / remaining
+    height = 0
     for row in sheet.iter_rows(min_row=3):
         anchor = row[cols[0]-1]
         if isinstance(anchor, MergedCell):
@@ -173,6 +211,14 @@ def _rows(sheet, first, zones):
             return
         remaining -= 1
         where = f"{sheet.title}, строка {anchor.row}"
+        last = merged.get((anchor.row, cols[0]), (anchor.row, cols[0]))[0]
+        for start, stop in zip(cols, ends):
+            if merged.get((anchor.row, start), (anchor.row, start)) != (last, stop-1):
+                raise ValueError(f"{where}. Проверь объединение графы {get_column_letter(start)}")
+        height += step
+        actual = sum(sheet.row_dimensions[i].height for i in range(1, last+1)) / MM
+        if abs(actual - 15 - height) > .3:
+            raise ValueError(f"{where}. Проверь высоту строки сетки ПЭ3")
         if any(c.data_type == "f" or c.column not in cols for c in row
                if c.value is not None and c.column >= cols[0]):
             raise ValueError(f"{where}. Формула или запись вне граф")

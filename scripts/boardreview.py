@@ -152,17 +152,22 @@ def review(board, *, schematic=None, bom=None, plan=None, fit=None, revision=Non
     for record in tracks["duplicate_uuids"]:
         places = [f'№{a["segment"]} {a["layer"]} · {a.get("net_name") or a["net"]} · '
                   f'{a["start"]} → {a["end"]} мм' for a in record["tracks"]]
+        vias = record.get("vias", [])
+        places.extend(f'Переход №{a["via"]} · {a["at"]} мм' for a in vias)
         text = " · ".join(places[:5])
         if len(places) > 5:
             text += f" · и ещё {len(places)-5}"
-        add("conflict", "Дорожки", "uuid", text, "Повтор UUID прямых участков. " + record["uuid"],
+        add("conflict", "Дорожки", "uuid", text, "Повтор UUID. " + record["uuid"],
             "Проверить ссылки на объекты и идентификаторы в копии проекта.")
         issues[-1]["points_mm"] = [a[k] for a in record["tracks"] for k in ("start", "end")]
+        # Each via is a point, never a line joining two independent holes.
+        for via in vias:
+            issues[-1]["points_mm"].extend([via["at"], via["at"]])
     if ts["partial_overlaps_truncated"]:
         limitations.append(f'Частичных пар всего {ts["partial_overlap_pairs"]}, показано {len(tracks["partial_overlaps"])}.')
-    check("Дорожки", start, f'Прямых участков {ts["segments"]}, полных групп {ts["coincident_groups"]}, '
-          f'частичных пар {ts["partial_overlap_pairs"]}, повторных UUID {ts["duplicate_uuid_groups"]}.',
-          missing=not ts["segments"], partial=ts["partial_overlaps_truncated"])
+    check("Дорожки", start, f'Прямых участков {ts["segments"]}, переходов {ts["vias"]} (без UUID {ts["vias_without_uuid"]}), полных групп {ts["coincident_groups"]}, '
+          f'частичных пар {ts["partial_overlap_pairs"]} (разной ширины {ts["partial_mixed_width_pairs"]}), повторных UUID {ts["duplicate_uuid_groups"]}.',
+          missing=not (ts["segments"] or ts.get("vias")), partial=ts["partial_overlaps_truncated"] or bool(ts.get("vias_without_uuid")))
 
     for kind, primary, extra, source in [("erc", erc, diagnostic_erc, schematic), ("drc", drc, diagnostic_drc, board)]:
         src = kind.upper()

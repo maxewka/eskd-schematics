@@ -8,7 +8,7 @@ from zipfile import ZipFile
 
 from openpyxl import load_workbook
 from openpyxl.formatting.rule import FormulaRule
-from openpyxl.styles import Font
+from openpyxl.styles import Color, Font, PatternFill
 from openpyxl.worksheet.pagebreak import Break
 
 from listcheck import check
@@ -60,6 +60,34 @@ class LayoutTests(unittest.TestCase):
         self.rejected(lambda b: setattr(b.active["K3"], "number_format", ";;;"), "формат")
         self.rejected(lambda b: setattr(b.active["C3"], "font", Font(color="FFFFFF")), "видимость")
         self.rejected(lambda b: setattr(b.active["F4"], "value", "  "), "пробелы")
+
+    def test_compensated_dimensions_and_broken_merge(self):
+        self.build(2)
+
+        def rows(book):
+            dims = book.active.row_dimensions
+            dims[3].height -= 20
+            dims[4].height += 20
+
+        def cols(book):
+            dims = book.active.column_dimensions
+            dims["K"].width -= 2
+            dims["J"].width += 2
+
+        self.rejected(rows, "высоту строки")
+        self.rejected(cols, "ширину графы")
+        self.rejected(lambda b: b.active.unmerge_cells("C3:E3"), "объединение графы")
+        self.rejected(lambda b: setattr(b.active.column_dimensions["C"], "max", 4), "границы строк")
+
+    def test_print_overlays_and_low_contrast(self):
+        self.build()
+        for option in ("headings", "gridLines", "horizontalCentered", "verticalCentered"):
+            with self.subTest(option=option):
+                self.rejected(lambda b: setattr(b.active.print_options, option, True), "центрирование")
+        for font in (Font(color=Color(indexed=9)), Font(color=Color(theme=1, tint=1)), Font(sz=.5)):
+            self.rejected(lambda b: setattr(b.active["C3"], "font", font), "видимость")
+        black = PatternFill(patternType="solid", fgColor="000000")
+        self.rejected(lambda b: setattr(b.active["C3"], "fill", black), "видимость")
 
     def test_manual_breaks_print_area_and_fit(self):
         self.build()

@@ -130,6 +130,8 @@ def run(out, native=False, clearance=False, office=False, font=None):
         raise ValueError("Проверь анализ учебной платы")
     if native and sum(p["dnp_flashes"] for p in review["details"]["paste"])!=2:
         raise ValueError("На тестовой плате должно быть два нанесения на R2")
+    journal = out/"board-review/review.json"
+    script("boarddelta",journal,journal,out/"review-delta","--strict")
     script("boarddiff",demo/"pcb/board.kicad_pcb",board,out/"board-diff","--strict")
     script("harnesscheck",board,board,demo/"harness.json",out/"harness")
     wiring=json.loads((out/"harness/harness.json").read_bytes())

@@ -53,7 +53,7 @@ def _texts(node):
     return ["".join(el.itertext()).strip() for el in node.iter() if el.tag.endswith("}text")]
 
 
-def _endpoint(obj, page, contacts):
+def _endpoint(obj, page, contacts, neighbours):
     ref = obj.attrib["data-ref"]
     if not re.fullmatch(r"@[A-Za-z0-9._-]+", ref) or set(json.loads(obj.attrib["data-pins"])) != {"1"}:
         raise ValueError(f"{ref} требует код @ID и один контакт 1")
@@ -66,6 +66,28 @@ def _endpoint(obj, page, contacts):
         raise ValueError(f"{ref} требует буквенно-цифровые обозначения зон")
     if _texts(obj) != [p.caption]:
         raise ValueError(f"{ref} должна быть видна надпись «{p.caption}»")
+    label = next(el for el in obj.iter() if el.tag.endswith("}text"))
+    for el in (obj, label):
+        attrs = dict(el.attrib)
+        for rule in el.get("style", "").split(";"):
+            prop, sep, value = rule.partition(":")
+            if sep:
+                attrs[prop.strip().lower()] = value.strip().lower().removesuffix("!important").strip()
+        if (attrs.get("display") == "none" or attrs.get("visibility") in ("hidden", "collapse")
+                or (el is label and attrs.get("fill") in ("none", "transparent", "white", "#fff", "#ffffff"))
+                or any(re.fullmatch(r"[+-]?(?:0+\.?0*|\.0+)(?:%|px|mm|pt)?", attrs.get(k, "1"))
+                       for k in ("opacity", "fill-opacity", "font-size"))):
+            raise ValueError(f"Лист {page}, {ref}. Проверь видимость и стиль надписи «{p.caption}»")
+    x, y = p.xy
+    other_x, other_y = neighbours[p.xy]
+    anchor = "start" if other_x > x else "end"
+    transform = label.get("transform", "").strip()
+    if (other_y != y or label.get("text-anchor") != anchor
+            or not abs(float(label.get("x", "nan")) - x) < 3
+            or not 0 < y - float(label.get("y", "nan")) < 10
+            or label not in list(obj) or len(label) or "dx" in label.attrib or "dy" in label.attrib
+            or (transform and not re.fullmatch(r"rotate\(0(?:\.0+)?(?: [^ ]+ [^ ]+)?\)", transform))):
+        raise ValueError(f"Лист {page}, {ref}. Проверь привязку надписи «{p.caption}» к обрыву {p.xy}")
     return p
 
 
@@ -76,7 +98,7 @@ def _check_arrows(root, page):
         for key, value in el.attrib.items():
             if key.startswith("marker") and value != "none":
                 marked = True
-            if key == "style" and re.search(r"marker(?:-start|-mid|-end)?\s*:\s*url", value):
+            if key == "style" and re.search(r"marker(?:-start|-mid|-end)?\s*:\s*url", value, re.I):
                 marked = True
         if marked and el.get("data-eskd") == "wire":
             raise ValueError(f"Лист {page}. У межлистовых переходов не должно быть стрелок")
@@ -89,6 +111,10 @@ def _read_sheet(path, page, seen, links, physical, endpoints, items):
     geometry = layout(path)
     contacts = geometry[2]
     local = trace(*geometry)
+    # trace guarantees a single incident segment at each contact.
+    neighbours = {}
+    for a, b in geometry[0]:
+        neighbours[a], neighbours[b] = b, a
     root = ET.parse(path).getroot()
     _check_arrows(root, page)
     labels = set(_texts(root))
@@ -98,7 +124,7 @@ def _read_sheet(path, page, seen, links, physical, endpoints, items):
             continue
         ref = obj.attrib["data-ref"]
         if ref.startswith("@"):
-            p = _endpoint(obj, page, contacts)
+            p = _endpoint(obj, page, contacts, neighbours)
             links[p.key].append(p)
             endpoints[p] = (page, local[ref, "1"])
         else:
@@ -250,21 +276,50 @@ def check(folder, reference=None):
     return meta
 
 
+def _caption_boxes(page, transitions):
+    """Match complete printed lines, preserving case and the port location."""
+    import fitz
+    lines = defaultdict(list)
+    for block in page.get_text("dict", flags=0)["blocks"]:
+        for line in block.get("lines", []):
+            text = "".join(span["text"] for span in line["spans"])
+            lines[" ".join(text.split())].append(fitz.Rect(line["bbox"]))
+    boxes = []
+    scale = 72/25.4
+    for p in transitions:
+        x, y = p["xy"]
+        hits = [r for r in lines[" ".join(p["caption"].split())]
+                if min(abs(r.x0/scale-x), abs(r.x1/scale-x)) < 3
+                and 0 < y-(r.y0+r.y1)/scale/2 < 10]
+        if len(hits) != 1 or any(hits[0].intersects(other) for other, _ in boxes):
+            raise ValueError(f"Лист {page.number+1}. Проверь печать адреса {p['caption']} вблизи {x}, {y}")
+        boxes.append((hits[0], p["to"]-1))
+    return boxes
+
+
+def _check_links(page, transitions):
+    import fitz
+    links = page.get_links()
+    boxes = _caption_boxes(page, transitions)
+    if len(links) != len(boxes):
+        raise ValueError(f"Лист {page.number+1}. Не совпало число PDF-ссылок")
+    for box, target in boxes:
+        matches = [link for link in links if link["kind"] == fitz.LINK_GOTO
+                   and link.get("page") == target
+                   and all(abs(a-b) < .1 for a, b in zip(link["from"], box))]
+        if len(matches) != 1:
+            raise ValueError(f"Лист {page.number+1}. Проверь PDF-ссылку на лист {target+1} у {box}")
+        links.remove(matches[0])
+
+
 def _bookmarks(doc, pages):
     import fitz
     doc.set_toc([[1, f"{i}. {item['name']}", i] for i, item in enumerate(pages, 1)])
     for i, item in enumerate(pages):
         page = doc[i]
-        for p in item["transitions"]:
-            x, y = p["xy"]
-            scale = 72/25.4
-            hits = [r for r in page.search_for(p["caption"])
-                    if min(abs(r.x0/scale-x), abs(r.x1/scale-x)) < 3
-                    and abs((r.y0+r.y1)/scale/2-y) < 10]
-            if len(hits) != 1:
-                raise ValueError(f"Лист {i+1}. Проверь печать адреса {p['caption']} вблизи {x}, {y}")
-            page.insert_link({"kind": fitz.LINK_GOTO, "from": hits[0],
-                              "page": p["to"]-1, "to": fitz.Point(0, 0)})
+        for box, target in _caption_boxes(page, item["transitions"]):
+            page.insert_link({"kind": fitz.LINK_GOTO, "from": box,
+                              "page": target, "to": fitz.Point(0, 0)})
 
 
 def _audit_pdf(file, folder, report):
@@ -308,9 +363,7 @@ def _audit_pdf(file, folder, report):
                 field(w-125, h-29, 70, 6, "принципиальная")
             else:
                 field(w-15, h-15, 10, 10, str(i))
-            targets = sorted(p["to"]-1 for p in item["transitions"])
-            if sorted(link.get("page", -1) for link in page.get_links()) != targets:
-                errors.append("не совпали PDF-ссылки")
+            _check_links(page, item["transitions"])
             if errors:
                 raise ValueError(f"Лист {i}. " + ". ".join(errors))
 

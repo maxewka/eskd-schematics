@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only KiCad PCB audit of coincident and partially overlapping straight traces and reused segment UUIDs."""
+"""Read-only KiCad PCB audit of coincident and partially overlapping straight traces and reused segment/via UUIDs."""
 import argparse
 from collections import defaultdict
 from decimal import Decimal
@@ -54,6 +54,24 @@ def point_nm(point, index):
     return tuple(coords)
 
 
+def partial_record(a, b, first, second):
+    return dict(kind="same_width" if first["width"] == second["width"] else "mixed_width",
+                start=[v / NM_PER_MM for v in a], end=[v / NM_PER_MM for v in b],
+                tracks=sorted((first, second), key=lambda r: r["segment"]))
+
+
+def mixed_example(active, group, a, b):
+    # A mismatch exists. Compare against one representative on each side,
+    # avoiding a Cartesian product even for thousands of duplicate segments.
+    for end, _, previous in active:
+        for first in previous:
+            if first["width"] != group[0]["width"]:
+                return partial_record(a, min(end, b), first, group[0])
+    end, _, previous = active[0]
+    second = next(r for r in group if r["width"] != previous[0]["width"])
+    return partial_record(a, min(end, b), previous[0], second)
+
+
 def partial_pairs(axes):
     """Sweep distinct axis keys, counting all pairs but only expanding a sample."""
     lines = defaultdict(list)
@@ -67,29 +85,35 @@ def partial_pairs(axes):
         offset = dx * a[1] - dy * a[0]
         lines[net, layer, dx, dy, offset].append((a, b, group))
 
-    total, sample = 0, []
+    total, mixed, sample = 0, 0, []
     for intervals in lines.values():
         if len(intervals) < 2:
             continue
         active, count = [], 0
+        widths = defaultdict(int)
         # A line is strictly ordered lexicographically by (x, y).
         # Each unique interval joins only after pairing with the earlier ones.
         for a, b, group in sorted(intervals):
             while active and active[0][0] <= a:
-                count -= len(heapq.heappop(active)[2])
+                expired = heapq.heappop(active)[2]
+                count -= len(expired)
+                for row in expired:
+                    widths[row["width"]] -= 1
+            mixed_here = sum(count - widths[row["width"]] for row in group)
             total += count * len(group)
             if count and len(sample) < PARTIAL_LIMIT:
                 pairs = ((end, first, second) for end, _, previous in active
                          for first in previous for second in group)
                 for end, first, second in islice(pairs, PARTIAL_LIMIT - len(sample)):
-                    sample.append(dict(
-                        kind="same_width" if first["width"] == second["width"] else "mixed_width",
-                        start=[v / NM_PER_MM for v in a],
-                        end=[v / NM_PER_MM for v in min(end, b)],
-                        tracks=sorted((first, second), key=lambda r: r["segment"])))
+                    sample.append(partial_record(a, min(end, b), first, second))
+            if mixed_here and not mixed and all(p["kind"] == "same_width" for p in sample):
+                sample[-1] = mixed_example(active, group, a, b)
+            mixed += mixed_here
+            for row in group:
+                widths[row["width"]] += 1
             heapq.heappush(active, (b, a, group))
             count += len(group)
-    return total, sample
+    return total, mixed, sample
 
 
 def audit(path, *, include_axes=False):
@@ -116,15 +140,39 @@ def audit(path, *, include_axes=False):
         axes[net, row["layer"], a, b].append(row)
         uuids[row["uuid"].casefold()].append(row)
 
+    vias = items(board, "via")
+    via_ids = defaultdict(list)
+    missing = 0
+    for number, node in enumerate(vias, 1):
+        ids = items(node, "uuid")
+        if not ids:
+            missing += 1
+            continue
+        if (len(ids) != 1 or len(ids[0]) != 2 or not isinstance(ids[0][1], str)
+                or not ids[0][1].strip()):
+            raise ValueError(f"Переход №{number}. Проверь UUID")
+        uid = ids[0][1]
+        at = items(node, "at")
+        if (len(at) != 1 or len(at[0]) != 3 or
+                not all(isinstance(v, (int, float)) and math.isfinite(v) for v in at[0][1:])):
+            raise ValueError(f"Переход №{number}. Проверь координаты")
+        via_ids[uid.casefold()].append(dict(via=number, at=at[0][1:], uuid=uid))
+
     overlaps = []
     for group in axes.values():
         if len(group) < 2:
             continue
         same = len({row["width"] for row in group}) == 1
         overlaps.append(dict(kind="same_width" if same else "mixed_width", tracks=group))
-    reused = [dict(uuid=uid, tracks=group) for uid, group in uuids.items() if len(group) > 1]
-    pair_count, pairs = partial_pairs(axes)
-    summary = dict(segments=len(tracks), coincident_groups=len(overlaps),
+    reused = []
+    for uid in dict.fromkeys([*uuids, *via_ids]):
+        segments, holes = uuids.get(uid, []), via_ids.get(uid, [])
+        if len(segments) + len(holes) > 1:
+            reused.append(dict(uuid=uid, tracks=segments, vias=holes))
+    pair_count, mixed_count, pairs = partial_pairs(axes)
+    summary = dict(segments=len(tracks), vias=len(vias), vias_without_uuid=missing,
+                   partial_same_width_pairs=pair_count - mixed_count, partial_mixed_width_pairs=mixed_count,
+                   coincident_groups=len(overlaps),
                    same_width_groups=sum(g["kind"] == "same_width" for g in overlaps),
                    mixed_width_groups=sum(g["kind"] == "mixed_width" for g in overlaps),
                    duplicate_uuid_groups=len(reused), partial_overlap_pairs=pair_count,
@@ -139,7 +187,7 @@ def audit(path, *, include_axes=False):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Проверить совпадения прямых дорожек KiCad")
+    parser = argparse.ArgumentParser(description="Проверить совпадения прямых дорожек и UUID дорожек и переходов KiCad")
     parser.add_argument("board", type=Path)
     parser.add_argument("--json", type=Path, help="Сохранить подробности в новом файле JSON")
     parser.add_argument("--strict", action="store_true", help="Код 1 при обнаружении совпадений")
@@ -156,6 +204,8 @@ def main(argv=None):
     s = doc["summary"]
     print(f'{doc["board"]} · сегментов {s["segments"]} · совпадений осей {s["coincident_groups"]}'
           f' · из них разной ширины {s["mixed_width_groups"]} · частичных пар {s["partial_overlap_pairs"]}'
+          f' · из них разной ширины {s["partial_mixed_width_pairs"]}'
+          f' · переходов {s["vias"]} · без UUID {s["vias_without_uuid"]}'
           f' · повторов UUID {s["duplicate_uuid_groups"]}')
     for group in doc["coincident"]:
         row = group["tracks"][0]
@@ -169,7 +219,9 @@ def main(argv=None):
     if s["partial_overlaps_truncated"]:
         print(f'Показано {len(doc["partial_overlaps"])} из {s["partial_overlap_pairs"]} частичных пар')
     for group in doc["duplicate_uuids"]:
-        print("UUID", group["uuid"], ", ".join(f'№{r["segment"]}' for r in group["tracks"]))
+        places = [f'сегмент №{r["segment"]}' for r in group["tracks"]]
+        places.extend(f'переход №{r["via"]} {r["at"]} мм' for r in group["vias"])
+        print("UUID", group["uuid"], ", ".join(places))
     if args.strict and (doc["coincident"] or doc["duplicate_uuids"] or s["partial_overlap_pairs"]):
         return 1
     return 0

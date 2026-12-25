@@ -49,6 +49,34 @@ class TrackTests(unittest.TestCase):
         self.assertEqual(report["summary"]["duplicate_uuid_groups"], 1)
         self.assertEqual(self.cli("--strict"), 1)
 
+    def test_via_and_segment_uuid(self):
+        report = audit(self.board(track("abc"), '(via (at -1 2.5) (uuid "ABC"))',
+                                  '(via (at 0 0))', '(footprint "A" (via (uuid "abc")))'),
+                       include_axes=True)
+        self.assertEqual(report["summary"]["vias"], 2)
+        self.assertEqual(report["summary"]["vias_without_uuid"], 1)
+        self.assertEqual(report["axes"], [[1, 2, 3, 4]])
+        group, = report["duplicate_uuids"]
+        self.assertEqual(group["tracks"][0]["segment"], 1)
+        self.assertEqual(group["vias"], [dict(via=1, at=[-1, 2.5], uuid="ABC")])
+        self.assertEqual(self.cli("--strict"), 1)
+
+    def test_only_vias(self):
+        report = audit(self.board('(via (at 1 1) (uuid "X"))', '(via (at 2 2) (uuid "x"))'))
+        group, = report["duplicate_uuids"]
+        self.assertEqual(group["tracks"], [])
+        self.assertEqual([v["via"] for v in group["vias"]], [1, 2])
+        self.assertEqual(self.cli("--strict"), 1)
+        self.board('(via (at 1 1))', '(via (at 1 1) (uuid "x"))')
+        self.assertEqual(self.cli("--strict"), 0)
+
+    def test_invalid_via(self):
+        for row in ('(via (uuid "X"))', '(via (at 1 x) (uuid "X"))',
+                    '(via (at 1 2) (uuid "X") (uuid "Y"))'):
+            with self.subTest(row=row):
+                self.board(row)
+                self.assertEqual(self.cli(), 2)
+
     def test_scope_and_exactness(self):
         report = audit(self.board(track("a"), track("b", layer="B.Cu"), track("c", net='"1"'),
                                   track("d", start="1.000001 2"), track("e", start="3 4", end="4 5"),
@@ -89,6 +117,8 @@ class TrackTests(unittest.TestCase):
                                   track("d", start="2 -7", end="0.5 -2.5")))
         self.assertEqual(report["summary"]["coincident_groups"], 2)
         self.assertEqual(report["summary"]["partial_overlap_pairs"], 4)
+        self.assertEqual(report["summary"]["partial_mixed_width_pairs"], 2)
+        self.assertEqual(report["summary"]["partial_same_width_pairs"], 2)
         self.assertEqual({tuple(r["uuid"] for r in pair["tracks"])
                           for pair in report["partial_overlaps"]},
                          {("a", "c"), ("a", "d"), ("b", "c"), ("b", "d")})
@@ -117,6 +147,23 @@ class TrackTests(unittest.TestCase):
         self.assertEqual(report["summary"]["partial_overlap_pairs"], count * (count - 1) // 2 + 1)
         self.assertTrue(report["summary"]["partial_overlaps_truncated"])
         self.assertEqual(len(report["partial_overlaps"]), PARTIAL_LIMIT)
+
+    def test_mixed_after_sample_limit(self):
+        for changed in ("first", "second"):
+            with self.subTest(changed=changed):
+                rows = [track(str(i), start=f"{i} 0", end="50 0") for i in range(40)]
+                for name, start in (("first", "50 0"), ("second", "51 0")):
+                    rows.append(track(name, start=start, end="55 0"))
+                    if name == changed:
+                        rows.append(track("wide", start=start, end="55 0", width="0.5"))
+                report = audit(self.board(*rows))
+                self.assertEqual(report["summary"]["partial_same_width_pairs"], 781)
+                self.assertEqual(report["summary"]["partial_mixed_width_pairs"], 1)
+                self.assertEqual(len(report["partial_overlaps"]), PARTIAL_LIMIT)
+                last = report["partial_overlaps"][-1]
+                self.assertEqual(last["kind"], "mixed_width")
+                self.assertEqual(last["start"], [51, 0])
+                self.assertEqual(last["end"], [55, 0])
 
     def test_sub_nanometre_coordinate_rejected(self):
         self.board(track("sub", start="0 1.0000001"))

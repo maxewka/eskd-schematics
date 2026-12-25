@@ -9,7 +9,7 @@ import tempfile
 import unittest
 
 from circuit import Circuit
-from multisheet import build, check, port, verify_package, _sources
+from multisheet import build, check, port, verify_package, _sources, _check_links, _caption_boxes
 from pe3pdf import FONTS
 
 DEMO = Path(__file__).resolve().parents[1] / "examples" / "multisheet"
@@ -73,6 +73,54 @@ class MultisheetTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "надпись"):
             check(self.project)
 
+    def test_moved_caption(self):
+        self.change("02.svg", 'x="31" y="96.715"', 'x="31" y="176.715"')
+        with self.assertRaisesRegex(ValueError, "привязку"):
+            check(self.project)
+
+    def test_hidden_caption(self):
+        self.change("02.svg", 'x="31" y="96.715"', 'opacity="0" x="31" y="96.715"')
+        with self.assertRaisesRegex(ValueError, "видимость"):
+            check(self.project)
+
+    def test_hidden_caption_style(self):
+        self.change("02.svg", 'data-ref="@common"', 'data-ref="@common" style="display: none"')
+        with self.assertRaisesRegex(ValueError, "видимость"):
+            check(self.project)
+
+    def test_wrong_side(self):
+        self.change("01.svg", 'x="194" y="96.715" transform="rotate(0 194 95)" text-anchor="end"',
+                    'x="194" y="96.715" transform="rotate(0 194 95)" text-anchor="start"')
+        with self.assertRaisesRegex(ValueError, "привязку"):
+            check(self.project)
+
+    def test_swapped_pdf_links(self):
+        import fitz
+        transitions = [{"xy": (31, y), "caption": f"OUT ({target})", "to": target}
+                       for y, target in [(60, 2), (90, 3)]]
+        with fitz.open() as doc:
+            for _ in range(3):
+                doc.new_page()
+            page = doc[0]
+            for p in transitions:
+                x, y = p["xy"]
+                page.insert_text((x*72/25.4, (y-3)*72/25.4), p["caption"])
+            for box, target in _caption_boxes(page, transitions):
+                page.insert_link({"kind": fitz.LINK_GOTO, "from": box, "page": 3-target,
+                                  "to": fitz.Point(0, 0)})
+            with fitz.open(stream=doc.tobytes(), filetype="pdf") as saved:
+                self.assertEqual(sorted(link["page"] for link in saved[0].get_links()), [1, 2])
+                with self.assertRaisesRegex(ValueError, "PDF-ссылку"):
+                    _check_links(saved[0], transitions)
+
+    def test_pdf_caption_is_not_substring(self):
+        import fitz
+        with fitz.open() as doc:
+            page = doc.new_page()
+            page.insert_text((80, 160), "XOUT (2)")
+            with self.assertRaisesRegex(ValueError, "печать адреса"):
+                _caption_boxes(page, [{"xy": (31, 60), "caption": "OUT (2)", "to": 2}])
+
     def test_arrow(self):
         self.change("01.svg", 'x2="194"', 'marker-end="url(#arrow)" x2="194"')
         with self.assertRaisesRegex(ValueError, "стрелок"):
@@ -81,6 +129,9 @@ class MultisheetTests(unittest.TestCase):
     def test_crossed_ports(self):
         for old, new in [("[31,100]", "[31,999]"), ("[31,180]", "[31,100]"), ("[31,999]", "[31,180]")]:
             self.change("02.svg", old, new)
+        # Keep each label beside its swapped pin so the topology check runs.
+        for old, new in [("96.715", "999.715"), ("176.715", "96.715"), ("999.715", "176.715")]:
+            self.change("02.svg", f'x="31" y="{old}"', f'x="31" y="{new}"')
         with self.assertRaisesRegex(ValueError, "Обрыв|Объединены"):
             check(self.project)
 
