@@ -29,6 +29,11 @@ def inspect(page, edges):
     """Match the PDF line art to actual snapped wires, independently of searchable text."""
     expected = {tuple(sorted((tuple(round(x,ROUND_MM) for x in a),tuple(round(x,ROUND_MM) for x in b))))
                 for a,b in edges}
+    # Inkscape rounds to 1/256 pt in PDF. Match unrounded coordinates
+    # within 0.001 mm, and only when a single expected segment qualifies.
+    starts = defaultdict(list)
+    for edge in expected:
+        starts[tuple(round(v*100) for v in edge[0])].append(edge)
     found, extra = {}, []
     for path in page.get_drawings():
         if path["type"] not in ("s","fs") or path.get("stroke_opacity", 1) <= 0:
@@ -37,9 +42,17 @@ def inspect(page, edges):
         for line in path["items"]:
             if line[0] != "l":
                 continue
-            c,d = sorted(tuple(round(v*MM,ROUND_MM) for v in x) for x in line[1:3])
-            if (c,d) in expected:
-                found[c,d] = width
+            c,d = (tuple(v*MM for v in x) for x in line[1:3])
+            if abs(c[0]-d[0]) < .002:
+                c,d = sorted((c,d), key=lambda pt: pt[1])
+            else:
+                c,d = sorted((c,d))
+            x,y = (round(v*100) for v in c)
+            matches = [edge for i in (x-1,x,x+1) for j in (y-1,y,y+1)
+                       for edge in starts.get((i,j), ())
+                       if all(abs(a-b)<=.001 for a,b in zip(c+d,edge[0]+edge[1]))]
+            if len(matches)==1:
+                found[matches[0]] = width
             elif c!=d:
                 extra.append((c,d,width))
 

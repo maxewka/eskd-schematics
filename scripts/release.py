@@ -286,7 +286,7 @@ def build(project, out, *, reference=None, kicad=False, visual=False, strict=Fal
                 info.extend(["", "## Исполнение", "", note])
         if kicad:
             import native_e3
-            data = native_e3.build(source, stage / "KiCad")
+            data = native_e3.build(source, stage / "KiCad", font=font)
             ink = data["wire_ink"]
             if ink["missing"]:
                 notes.append(f'KiCad. В PDF не подтверждено участков {len(ink["missing"])}. '
@@ -303,7 +303,7 @@ def build(project, out, *, reference=None, kicad=False, visual=False, strict=Fal
                          "Исключены из BOM по заданию проекта — " + (", ".join(data["excluded"]) or "нет") + ".",
                          "Открывай KiCad/scheme.kicad_pro в рабочей копии. Связи с исходными позициями есть "
                          "в KiCad/mapping.csv. Посадочные места не назначены. Не обновляй плату из этой схемы.",
-                         "Для печати используй E3.pdf. В файле KiCad/native.pdf используется штриховой шрифт KiCad."])
+                         f"Для печати используй E3.pdf. KiCad/native.pdf собран из SVG KiCad. Шрифт {data['lettering']['postscript']}."])
         if visual:
             import visualaudit
             review = visualaudit.audit(stage / "Review.pdf", stage / "Review", positions=True)

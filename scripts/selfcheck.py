@@ -180,7 +180,7 @@ def run(out, native=False, clearance=False, office=False, font=None):
         execute("ERC", "kicad-cli","sch","erc","--exit-code-violations","-o",out/"erc.rpt",sch)
         execute("Netlist", "kicad-cli","sch","export","netlist","--format","kicadxml","-o",out/"rc.xml",sch)
         script("connectivity",out/"rc.xml","--svg",out/"rc.svg")
-        execute("Native PDF","kicad-cli","sch","export","pdf","-b","-o",out/"native.pdf",sch)
+        script("kicadprint",sch,out/"native.pdf",*(["--font",font.resolve()] if font else []))
         with fitz.open(out/"native.pdf") as doc:
             if len(doc)!=1 or check_frame(doc[0],"E3",True,True):
                 raise ValueError("Проверь рамку и графы в native.pdf")

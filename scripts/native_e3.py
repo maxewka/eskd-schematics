@@ -461,7 +461,7 @@ def check_netlist(path,refs,pins,values,labels,catalog,excluded):
     return exported
 
 
-def build(project, out, reference=None, cli="kicad-cli"):
+def build(project, out, reference=None, cli="kicad-cli", font=None):
     if out.exists():
         raise FileExistsError(out)
     out.parent.mkdir(parents=True,exist_ok=True)
@@ -490,7 +490,8 @@ def build(project, out, reference=None, cli="kicad-cli"):
         for uri in source.findall("./libraries/library/uri"):
             uri.text=Path(uri.text).name
         source.write(xml,encoding="utf-8",xml_declaration=True)
-        run("sch","export","pdf","-b","-o","native.pdf",sch)
+        import kicadprint
+        lettering = kicadprint.export(folder/sch, folder/"native.pdf", font, cli)
         import fitz
         from connectorcheck import inspect as inspect_tables
         import nativeink
@@ -506,7 +507,7 @@ def build(project, out, reference=None, cli="kicad-cli"):
             writer.writerow(["Reference","ESKD","Pin","SourceNet","KiCadNet"])
             for (ref,n),name in sorted(pins.items()):
                 writer.writerow([ref,refs[ref],n,name,exported[(refs[ref],n)]])
-        result=dict(kicad=version,parts=len(refs),pins=len(pins),nets=len(set(pins.values())),
+        result=dict(kicad=version,lettering=lettering,parts=len(refs),pins=len(pins),nets=len(set(pins.values())),
                     labels=len(labels),connectors=tables,wire_ink=ink,values=len(values),mpn=len(catalog),excluded=sorted(excluded),topology="verified",erc_issues=len(issues))
         (folder/"checks.json").write_text(json.dumps(result,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
         # KiCad 10 writes session state even for some headless exports.
@@ -524,6 +525,7 @@ if __name__=="__main__":
     parser.add_argument("out",type=Path)
     parser.add_argument("--reference",type=Path)
     parser.add_argument("--cli",default="kicad-cli")
+    parser.add_argument("--font",type=Path)
     args=parser.parse_args()
     try:
         print(json.dumps(build(**vars(args)),ensure_ascii=False))

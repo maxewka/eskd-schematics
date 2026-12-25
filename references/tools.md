@@ -35,7 +35,7 @@ python -B "$K/scripts/sheet.py" review/first.svg --code "ПРИМЕР Э3" --nam
 python -B "$K/scripts/sheet.py" review/next.svg --format A3 --page 2 --total 2 --code "ПРИМЕР Э3"
 python -B "$K/scripts/sheet.py" review/rc.svg --demo
 inkscape review/rc.svg --export-filename=review/rc.pdf
-kicad-cli sch export pdf -b --drawing-sheet "$K/assets/eskd-e3.kicad_wks" -o review/scheme.pdf "$SRC"
+python -B "$K/scripts/kicadprint.py" "$SRC" review/scheme.pdf --drawing-sheet "$K/assets/eskd-e3.kicad_wks"
 ```
 
 - SVG использует миллиметры, А4 вертикально, А3 и А2 горизонтально. Для редактирования оставь текст и группы. При необходимости передавай дополнительно копию в кривых. В старой заготовке sheet.py шрифт Liberation Sans Italic — временная замена. Для размеченной схемы circuit.py используется OSIFont. До выпуска подставь разрешённый чертёжный шрифт и перепроверь ширину подписей. Встроенная оценка ширины приблизительна.
@@ -68,11 +68,11 @@ cp -R "$K/examples/kicad-rc" review/kicad-rc
 RC="review/kicad-rc/rc.kicad_sch"
 kicad-cli sch erc --exit-code-violations -o review/rc.rpt "$RC"
 kicad-cli sch export netlist --format kicadxml -o review/rc.xml "$RC"
-kicad-cli sch export pdf -b -o review/native.pdf "$RC"
+python -B "$K/scripts/kicadprint.py" "$RC" review/native.pdf
 python -B "$K/scripts/connectivity.py" review/rc.xml --svg "$K/examples/rc-checked.svg"
 python -B "$K/scripts/pdfcheck.py" review/native.pdf --form E3 --electronic
 ```
 
-Пример использует четыре библиотечных УГО, локальную sym-lib-table и электрические контакты в узлах сетки 1,27 мм. Внешние отрезки внутри символов выполнены графикой 0,35 мм до электрических контактов нулевой длины. Проводи провод до якоря. Проверяй подсветкой сети. В KiCad 9.0.2 текст в контрольном PDF сформирован видимыми штрихами и невидимым слоем Helvetica. Проверка может сообщить о невстроенном шрифте или нечитаемом скрытом тексте даже при визуально верном выводе. Просмотри рендер, проверь поиск кириллицы и требования к формату передачи.
+Пример использует четыре библиотечных УГО, локальную sym-lib-table и электрические контакты в узлах сетки 1,27 мм. Внешние отрезки внутри символов выполнены графикой 0,35 мм до электрических контактов нулевой длины. Проводи провод до якоря. Проверяй подсветкой сети. При прямом экспорте PDF в KiCad 9.0.2 текст сформирован видимыми штрихами и невидимым слоем Helvetica. Команда выше использует [вывод через SVG](native.md) с проверкой встраивания GOST. Просмотри рендер, проверь поиск кириллицы и требования к формату передачи.
 
 Для раздельных PDF без разворота листа --form E3 проверяет типовую форму 1 и 2а, --form PE3 и --form TE4 — 2 и 2а и часть граф таблицы. Для зонированного ПЭ3 добавь --zones. С --electronic проверяются линии графы 35, с --version 1 также читается её значение, если доступен текст. Не применяй проверку единой формы к объединённому Review.pdf. Выборочные растровые измерения с порогом 95 % длины линии — технический фильтр, пропуски возможны. Опция --paper-tolerance переключает проверку габаритов с технического порога 0,5 мм на допуски сторон из табл. 3 ГОСТ 2.301-68. Для особых форм и длинных форматов проверяй геометрию отдельно.

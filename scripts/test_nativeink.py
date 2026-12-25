@@ -38,6 +38,12 @@ class NativeInkTests(unittest.TestCase):
         edge=((5,20),(60,20))
         self.assertEqual(len(self.inspect([edge],[(*edge,.25),((40,1),(40,190),.25)])["conflicts"]),1)
 
+    def test_export_precision(self):
+        edge = [((5,20),(60,20))]
+        self.assertEqual(self.inspect(edge,[((5.0007,20),(60,20),.25)])["found"],1)
+        self.assertEqual(self.inspect(edge,[((5.005,20),(60,20),.25)])["found"],0)
+        self.assertEqual(self.inspect(edge,[((5,20),(30,20),.25),((31,20),(60,20),.25)])["found"],0)
+
     def test_missing_wire(self):
         report=self.inspect([((5,20),(60,20))],[])
         self.assertEqual(report["found"],0)
