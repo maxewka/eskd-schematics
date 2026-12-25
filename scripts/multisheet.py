@@ -477,6 +477,8 @@ def build(folder, destination, reference=None, *, font=None, inkscape="inkscape"
         _audit_pdf(pdf, folder, report)
         _build_list(folder / "PE3.csv", result / "PE3.pdf", report, font)
         _review(result, report)
+        from mergedcheck import check as check_merged
+        check_merged(result/"Review.pdf", [result/"E3.pdf", result/"PE3.pdf"])
         report["sha256"] = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
                             for p in sorted(result.iterdir())}
         report["limitations"] = ("Проверена топология размеченных связей. Вручную сверь УГО, "

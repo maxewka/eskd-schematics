@@ -5,6 +5,7 @@ import argparse
 import csv
 import json
 import math
+import re
 import sys
 import xml.etree.ElementTree as ET
 from collections import defaultdict
@@ -47,8 +48,21 @@ def read_pins(path):
                 add(pins, ref, pad[1], name, same_ok=True)
     elif path.suffix.lower() == ".csv":
         with path.open(encoding="utf-8-sig", newline="") as stream:
-            for row in csv.DictReader(stream):
-                add(pins, row["Reference"].strip(), row["Pin"].strip(), row["Net"].strip())
+            try:
+                reader = csv.reader(stream, strict=True)
+                header = [v.strip() for v in next(reader, [])]
+                if (not {"Reference","Pin","Net"}.issubset(header)
+                        or "" in header or len(header) != len(set(header))):
+                    raise ValueError("Нужны однозначные заголовки Reference,Pin,Net")
+                for values in reader:
+                    if not values:
+                        continue
+                    if len(values) != len(header):
+                        raise ValueError(f"Строка {reader.line_num}. Число полей не совпадает с заголовком")
+                    row = dict(zip(header, values))
+                    add(pins, row["Reference"].strip(), row["Pin"].strip(), row["Net"].strip())
+            except csv.Error as exc:
+                raise ValueError(f"Повреждён CSV контактов. {exc}") from exc
     else:
         raise ValueError("Ожидается .kicad_pcb, .xml (kicadxml) или CSV Reference,Pin,Net")
     if not pins:
@@ -134,6 +148,35 @@ def _verify_symbol(part, group, physical, library):
             raise ValueError(f"{ref}. Номера контактов не соответствуют библиотечному УГО {key}")
 
 
+def _visible(obj, role, parents):
+    # Inline styles override presentation attributes. Stroke/fill inherit,
+    # whereas a hidden group or zero group opacity suppresses its descendants.
+    inherited = {}
+    paint = {"wire":"stroke", "junction":"fill"}.get(role)
+    while obj is not None:
+        attrs = dict(obj.attrib)
+        for rule in obj.get("style", "").split(";"):
+            prop, sep, value = rule.partition(":")
+            if sep:
+                attrs[prop.strip().lower()] = value.strip().lower().removesuffix("!important")
+        def zero(v):
+            return bool(re.fullmatch(r"[+-]?(?:0+\.?0*|\.0+)(?:%|px|mm|pt)?",v.strip()))
+        if attrs.get("display", "").strip().lower() == "none" or zero(attrs.get("opacity","1")):
+            raise ValueError(f"Проверь видимость скрытых объектов схемы ({role})")
+        if attrs.get("transform", "none").strip() != "none":
+            raise ValueError("Для электрической геометрии нужны абсолютные координаты без transform")
+        for key in ("visibility","stroke","stroke-width","stroke-opacity","fill","fill-opacity"):
+            if key in attrs and attrs[key].strip().lower() != "inherit":
+                inherited.setdefault(key,attrs[key].strip().lower())
+        obj = parents.get(obj)
+    if inherited.get("visibility") in ("hidden","collapse"):
+        raise ValueError(f"Проверь видимость скрытых объектов схемы ({role})")
+    if paint and (inherited.get(paint) in ("none","transparent","white","#fff","#ffffff")
+                  or zero(inherited.get(paint+"-opacity","1"))
+                  or (role=="wire" and zero(inherited.get("stroke-width","1")))):
+        raise ValueError(f"Невидимая электрическая геометрия {role}")
+
+
 def layout(path):
     """Read only explicitly marked geometry. Reject transformations of the network."""
     svg = ET.parse(path).getroot()
@@ -144,6 +187,7 @@ def layout(path):
         role = obj.get("data-eskd")
         if role is None:
             continue
+        _visible(obj, role, parents)
         parent = obj
         while parent is not None:
             if "transform" in parent.attrib or (parent is not svg and parent.tag.endswith("}svg")):

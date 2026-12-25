@@ -48,6 +48,8 @@ def mapping(path, old_col, new_col):
 
 def load(path):
     doc = ET.parse(path)
+    if doc.getroot().tag != "export":
+        raise ValueError(f"{path}. Нужен экспорт KiCad XML")
     parts, pins, groups, net_ids = {}, {}, {}, set()
     lib = {(s.get('lib'), s.get('part')): {required(p, 'num') for p in s.findall('pins/pin')}
            for s in doc.findall('libparts/libpart')}
@@ -55,6 +57,13 @@ def load(path):
         ref = required(c, 'ref')
         if ref in parts:
             raise ValueError(f'{path}: повторное обозначение {ref}')
+        for tag in ("value", "footprint", "libsource"):
+            if len(c.findall(tag)) > 1:
+                raise ValueError(f"{ref}. Повтор поля {tag}")
+        for tag in ("property", "fields/field"):
+            keys = [required(node, "name") for node in c.findall(tag)]
+            if len(keys) != len(set(keys)):
+                raise ValueError(f"{ref}. Повтор поля {tag}")
         props = {p.get('name'): p.get('value', '') for p in c.findall('property')}
         fields = {p.get('name'): p.text or '' for p in c.findall('fields/field')}
         meta = {key: c.findtext(key) or '' for key in ('value', 'footprint')}
@@ -76,7 +85,12 @@ def load(path):
             pins[(ref, pin)] = None
     if not parts:
         raise ValueError(f'{path}: нет компонентов')
+    labels = set()
     for net in doc.findall('nets/net'):
+        label = required(net, "name")
+        if label in labels:
+            raise ValueError(f"{path}. Повтор имени цепи {label}")
+        labels.add(label)
         code = required(net, 'code')
         if code in net_ids:
             raise ValueError(f'{path}: повторный код цепи {code}')

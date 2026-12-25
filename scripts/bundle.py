@@ -167,6 +167,8 @@ def build(project, output, reference=None, font=None, inkscape="inkscape", *, pr
             merged.set_metadata({"title": cfg["name"] + ". Схема и перечень для просмотра"})
             merged.set_toc([[1, code, 1], [1, pe_code, 2]])
             merged.save(stage/"Review.pdf", garbage=4, deflate=True)
+        from mergedcheck import check as check_merged
+        check_merged(stage/"Review.pdf", [stage/"E3.pdf", stage/"PE3.pdf"])
         with (stage/"connections.csv").open("x", encoding="utf-8-sig", newline="") as stream:
             writer = csv.writer(stream)
             writer.writerow(["Reference","ESKD","Pin","Net"])
