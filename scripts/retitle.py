@@ -88,15 +88,17 @@ def build(project, fields_path, destination, *, font=None):
     with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
         stage = Path(tmp)/"source"
         stage.mkdir()
-        for name in ("E3.svg", "pins.csv", "PE3.csv", "native.json"):
-            if name != "native.json" or (project/name).is_file():
+        for name in ("E3.svg", "pins.csv", "PE3.csv", "native.json", "grounds.csv"):
+            if name not in ("native.json", "grounds.csv") or (project/name).exists() or (project/name).is_symlink():
                 shutil.copyfile(project/name, stage/name)
         svg = stage/"E3.svg"
         before = layout(svg)
         _change_frame(svg, old, cfg)
         if before != layout(svg):
             raise ValueError("Изменилась геометрия электрических связей")
-        audit(svg, stage/"PE3.csv", stage/"pins.csv")
+        from grounds import assess
+        _, pins = audit(svg, stage/"PE3.csv", stage/"pins.csv")
+        assess(stage, pins)
         if cfg.get("stamp"):
             proof = Path(tmp)/"proof.svg"
             shutil.copyfile(svg, proof)

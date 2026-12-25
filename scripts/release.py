@@ -113,6 +113,8 @@ def verify_release(folder):
 def snapshot(project, source, reference, native):
     source.mkdir()
     names = ["project.json", "E3.svg", "PE3.csv"]
+    if (project/"grounds.csv").exists() or (project/"grounds.csv").is_symlink():
+        names.append("grounds.csv")
     if native or (project / "native.json").is_file():
         names.append("native.json")
     for name in names:
@@ -313,6 +315,13 @@ def build(project, out, *, reference=None, kicad=False, visual=False, strict=Fal
             raise ValueError("Замечания при сборке. " + " / ".join(notes))
         info.extend(["", "## Автоматические проверки", ""])
         info.extend([f"- {s}" for s in notes] or ["Замечаний в выполненных проверках нет."])
+        grounds = result["grounds"]
+        if grounds["profile"]:
+            info.append(f'По grounds.csv проверено независимых пар цепей — {grounds["independent_pairs"]}. '
+                        f'Цепей для ручной проверки по именам — {len(grounds["review"])}.')
+        else:
+            info.append(f'Нет grounds.csv. Независимость земель отдельно не проверялась. '
+                        f'По именам найдено кандидатов — {len(grounds["candidates"])}.')
         info.extend(["", result["limitations"], "Проверь применимые редакции стандартов и получи нормоконтроль. "
                      "Сохрани исходный архив отдельно. Опись помогает найти изменения после передачи. "
                      "Для подтверждения подлинности нужна отдельная доверенная подпись.", ""])

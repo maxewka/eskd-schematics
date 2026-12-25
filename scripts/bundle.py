@@ -91,6 +91,8 @@ def build(project, output, reference=None, font=None, inkscape="inkscape", *, pr
     svg, csv_path = project / "E3.svg", project / "PE3.csv"
     reference = reference or project / "pins.csv"
     refs, pins = audit(svg, csv_path, reference)
+    from grounds import assess
+    grounds = assess(project, pins)
     aliases = 0
     if (project/"native.json").is_file():
         from connectorcheck import check_aliases
@@ -186,6 +188,7 @@ def build(project, output, reference=None, font=None, inkscape="inkscape", *, pr
                                         stage/"Review.pdf",stage/"connections.csv")})
         if fields:
             result["stamp_checked"] = sorted(fields)
+        result["grounds"] = grounds
         result["pdf_list_checked"] = printed
         if (stage/"E3-print.svg").exists():
             result["sha256"]["E3-print.svg"] = hashlib.sha256((stage/"E3-print.svg").read_bytes()).hexdigest()

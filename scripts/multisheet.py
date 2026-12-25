@@ -191,6 +191,8 @@ def _sources(folder, reference):
     config = folder/"project.json"
     files = {"project.json": digest(config), "PE3.csv": digest(folder/"PE3.csv"),
              "reference": digest(reference or folder/"pins.csv")}
+    if (folder/"grounds.csv").exists():
+        files["grounds.csv"] = digest(folder/"grounds.csv")
     sheets = json.loads(config.read_text(encoding="utf-8-sig"))["sheets"]
     if not isinstance(sheets, list) or not 2 <= len(sheets) <= 999:
         raise ValueError("Нужны от 2 до 999 листов одной Э3")
@@ -266,6 +268,8 @@ def check(folder, reference=None):
         page["refs"], page["values"] = _read_sheet(path, i, seen, links, physical, endpoints, items)
         page["transitions"] = [vars(p) | {"caption": p.caption} for p in endpoints if p.page == i]
     _join(links, endpoints, physical, expected)
+    from grounds import assess
+    meta["grounds"] = assess(folder, expected)
     if set(items) != set(seen.values()):
         raise ValueError(f"Позиции Э3 и ПЭ3 различаются {sorted(set(items) ^ set(seen.values()))}")
     meta["zones"] = any(item.zone for item in items.values())
