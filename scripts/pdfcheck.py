@@ -137,6 +137,8 @@ if __name__ == "__main__":
     cli.add_argument("--electronic", action="store_true", help="Проверить линии графы 35 вместе с --form")
     cli.add_argument("--zones", action="store_true", help="ПЭ3 с дополнительной графой Зона")
     cli.add_argument("--version", help="Ожидаемая версия в графе 35, подразумевает --electronic")
+    cli.add_argument("--form1-pages", type=int, nargs="+", default=[],
+                     help="Последующие листы Э3 с формой 1 вместо 2а")
     args = cli.parse_args()
     if args.version:
         args.electronic = True
@@ -146,6 +148,9 @@ if __name__ == "__main__":
         cli.error("--electronic требует --form")
     warnings, found = 0, set()
     with fitz.open(args.pdf) as doc:
+        if args.form1_pages and (args.form != "E3" or
+                                 any(i < 2 or i > len(doc) for i in args.form1_pages)):
+            cli.error("--form1-pages только для последующих листов --form E3")
         if args.pages and len(doc) != args.pages:
             print(f"Ожидалось листов {args.pages}, найдено {len(doc)}")
             warnings += 1
@@ -153,8 +158,9 @@ if __name__ == "__main__":
             size, refs, notes = inspect(page, args.format or ("A4" if args.form in ("PE3","TE4") else None),
                                         None if args.paper_tolerance else .5, visible_only=args.visible_only)
             if args.form:
-                notes.extend(check_frame(page, args.form, i==1, args.electronic, args.zones))
-                if args.version and read_version(page,args.form,i==1,visible_only=args.visible_only) != args.version:
+                full = i == 1 or i in args.form1_pages
+                notes.extend(check_frame(page, args.form, full, args.electronic, args.zones))
+                if args.version and read_version(page,args.form,full,visible_only=args.visible_only) != args.version:
                     notes.append("не найдена ожидаемая версия в графе 35")
             found.update(refs)
             warnings += len(notes)

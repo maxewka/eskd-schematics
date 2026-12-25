@@ -242,7 +242,7 @@ def check_positions(cfg, sources):
             raise ValueError(f"{name}. В переданных Э3 найдено совпадений {count}, требуется одно")
 
 
-def build(source, out, pdf=None, e3=()):
+def build(source, out, pdf=None, e3=(), *, font=None):
     if out.suffix.lower() != ".svg" or (pdf and pdf.suffix.lower() != ".pdf"):
         raise ValueError("Ожидаются расширения .svg и .pdf")
     for destination in (out, pdf):
@@ -261,8 +261,12 @@ def build(source, out, pdf=None, e3=()):
             import fitz
             from pdfcheck import inspect, check_frame, read_version
             rendered = svg.with_suffix(".pdf")
-            subprocess.run(["inkscape", str(svg), "--export-area-page", "-o", str(rendered)],
-                           check=True, timeout=180)
+            if font:
+                from printfont import render
+                render(svg, rendered, font)
+            else:
+                subprocess.run(["inkscape", str(svg), "--export-area-page", "-o", str(rendered)],
+                               check=True, timeout=180)
             with fitz.open(rendered) as doc:
                 page = doc[0]
                 issues = inspect(page, "A4")[2]
@@ -289,8 +293,10 @@ if __name__ == "__main__":
     cli.add_argument("--pdf", type=Path)
     cli.add_argument("--e3", type=Path, action="append", default=[],
                      help="Лист Э3 в SVG от Circuit для сверки позиций. Можно повторять")
+    cli.add_argument("--font", type=Path, help="TTF для печати PDF")
     args = cli.parse_args()
+    from fontpaths import drawing_font
     try:
-        build(args.source, args.out, args.pdf, args.e3)
+        build(args.source, args.out, args.pdf, args.e3, font=drawing_font(args.font) if args.pdf else None)
     except (ValueError, OSError, ET.ParseError, subprocess.SubprocessError) as err:
         cli.exit(1, f"Проверь Э2. {err}\n")

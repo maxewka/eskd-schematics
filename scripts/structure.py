@@ -95,7 +95,7 @@ def diagram(cfg):
     return sheet
 
 
-def build(source, dest, pdf=None):
+def build(source, dest, pdf=None, *, font=None):
     if dest.exists() or (pdf and (pdf.exists() or pdf.resolve()==dest.resolve())):
         raise FileExistsError("Укажи разные свободные пути для новых файлов")
     sheet = diagram(json.loads(source.read_text(encoding="utf-8-sig")))
@@ -106,8 +106,12 @@ def build(source, dest, pdf=None):
             import fitz
             from pdfcheck import inspect, check_frame
             temp = Path(td)/"sheet.pdf"
-            subprocess.run(["inkscape",str(svg),"--export-area-page","-o",str(temp)],
-                           check=True,timeout=180)
+            if font:
+                from printfont import render
+                render(svg, temp, font)
+            else:
+                subprocess.run(["inkscape", str(svg), "--export-area-page", "-o", str(temp)],
+                               check=True, timeout=180)
             with fitz.open(temp) as doc:
                 page = doc[0]
                 issues = inspect(page,sheet.fmt)[2]+check_frame(page,"E3")
@@ -124,8 +128,10 @@ if __name__=="__main__":
     cli.add_argument("source",type=Path)
     cli.add_argument("out",type=Path)
     cli.add_argument("--pdf",type=Path)
+    cli.add_argument("--font", type=Path, help="TTF для печати PDF")
     args = cli.parse_args()
+    from fontpaths import drawing_font
     try:
-        build(args.source,args.out,args.pdf)
+        build(args.source,args.out,args.pdf, font=drawing_font(args.font) if args.pdf else None)
     except (OSError,ValueError,TypeError,KeyError,AttributeError,subprocess.SubprocessError) as err:
         sys.exit(f"Проверь Э1. {err}")

@@ -94,7 +94,8 @@ def search(query, only="", copies=False, locator=None, pdf=None):
                     continue
             results.append((score, dict(document=doc, title=row["Наименование"], evidence=row["Основание"],
                                         note=row["Замечание"], pages=pages, topics=list(hits),
-                                        source=row["Копия PDF"] or row["Каталог 06.08.2024"] or row["Relaton"],
+                                        source=row["Копия PDF"] or row["Каталог 06.08.2024"] or row["Relaton"] or
+                                        (row["Замечание"].split()[-1] if row["Основание"]=="Указатель" else ""),
                                         sha256=row["SHA-256 PDF"])))
     return [result for _,result in sorted(results, key=lambda x:-x[0])]
 

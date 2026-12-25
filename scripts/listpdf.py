@@ -209,6 +209,7 @@ def check(source, pdf, *, compact=False, groups=None, font_path=None):
 
 
 def main(argv=None):
+    from fontpaths import drawing_font
     cli = argparse.ArgumentParser(description="Сверить напечатанные строки ПЭ3 с исходным CSV")
     cli.add_argument("source", type=Path)
     cli.add_argument("pdf", type=Path)
@@ -224,7 +225,7 @@ def main(argv=None):
         groups[key] = title.strip()
     try:
         result = check(args.source, args.pdf, compact=args.compact, groups=groups,
-                       font_path=args.font)
+                       font_path=drawing_font(args.font))
     except (ValueError, OSError, csv.Error, TTLibError, TTFError) as exc:
         print(f"Проверка не завершена. {exc}", file=sys.stderr)
         return 2

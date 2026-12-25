@@ -1,0 +1,80 @@
+{
+  "name": "Усилитель с обратной связью",
+  "code": "ПРИМЕР Э1",
+  "format": "A3",
+  "organization": "Учебный пример",
+  "version": "1",
+  "blocks": [
+    {
+      "id": "in",
+      "col": 1,
+      "row": 1,
+      "name": "Входной фильтр"
+    },
+    {
+      "id": "power",
+      "col": 2,
+      "row": 1,
+      "name": "Операционный\nусилитель"
+    },
+    {
+      "id": "out",
+      "col": 3,
+      "row": 1,
+      "name": "Буфер"
+    },
+    {
+      "id": "ref",
+      "col": 1,
+      "row": 2,
+      "name": "Опора"
+    },
+    {
+      "id": "ctrl",
+      "col": 2,
+      "row": 2,
+      "name": "Сумматор"
+    },
+    {
+      "id": "sensor",
+      "col": 3,
+      "row": 2,
+      "name": "Делитель"
+    }
+  ],
+  "links": [
+    {
+      "from": "in",
+      "to": "power",
+      "label": "Сигнал"
+    },
+    {
+      "from": "power",
+      "to": "out",
+      "label": "Выход"
+    },
+    {
+      "from": "out",
+      "to": "sensor",
+      "label": "Отбор"
+    },
+    {
+      "from": "sensor",
+      "to": "ctrl",
+      "label": "Связь"
+    },
+    {
+      "from": "ref",
+      "to": "ctrl",
+      "label": "Смещение"
+    },
+    {
+      "from": "ctrl",
+      "to": "power",
+      "label": "Ошибка"
+    }
+  ],
+  "notes": [
+    "Учебная структура. Физические выводы и защиту проверяют отдельно."
+  ]
+}

@@ -1,0 +1,85 @@
+{
+  "name": "Модуль контроля",
+  "code": "ПРИМЕР Э1",
+  "format": "A3",
+  "organization": "Учебный пример",
+  "version": "1",
+  "blocks": [
+    {
+      "id": "in",
+      "col": 1,
+      "row": 1,
+      "name": "Датчик"
+    },
+    {
+      "id": "power",
+      "col": 2,
+      "row": 1,
+      "name": "Микроконтроллер"
+    },
+    {
+      "id": "out",
+      "col": 3,
+      "row": 1,
+      "name": "Индикатор"
+    },
+    {
+      "id": "ref",
+      "col": 1,
+      "row": 2,
+      "name": "Опора"
+    },
+    {
+      "id": "ctrl",
+      "col": 2,
+      "row": 2,
+      "name": "Питание"
+    },
+    {
+      "id": "sensor",
+      "col": 3,
+      "row": 2,
+      "name": "Питание экрана"
+    }
+  ],
+  "links": [
+    {
+      "from": "in",
+      "to": "power",
+      "label": "Сигнал"
+    },
+    {
+      "from": "power",
+      "to": "out",
+      "label": "Код"
+    },
+    {
+      "from": "sensor",
+      "to": "out",
+      "label": "Питание"
+    },
+    {
+      "from": "ctrl",
+      "to": "sensor",
+      "label": "Питание"
+    },
+    {
+      "from": "ctrl",
+      "to": "ref",
+      "label": "Питание"
+    },
+    {
+      "from": "ctrl",
+      "to": "power",
+      "label": "Питание"
+    },
+    {
+      "from": "ref",
+      "to": "in",
+      "label": "Опора"
+    }
+  ],
+  "notes": [
+    "Учебная структура. Физические выводы и защиту проверяют отдельно."
+  ]
+}
