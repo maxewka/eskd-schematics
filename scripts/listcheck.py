@@ -258,7 +258,7 @@ def _entries(sheet, first, zones):
             else:
                 blanks += 1
             continue
-        if type(qty) is not int or qty < 1:
+        if type(qty) is not int or qty < 0:
             raise ValueError(f"{where}. Проверь количество для {label}")
         prefix = label.split(",", 1)[0].split("–", 1)[0].rstrip("0123456789*")
         separator = previous is not None and prefix != previous
@@ -276,8 +276,10 @@ def _entries(sheet, first, zones):
 def _compare(entry, items):
     """Сопоставить диапазон со следующими N позициями исходного CSV."""
     where = entry["where"]
-    if len(items) != entry["qty"]:
+    if len(items) != max(1, entry["qty"]):
         raise ValueError(f"{where}. Количество превышает остаток перечня")
+    if sum(item.quantity for item in items) != entry["qty"]:
+        raise ValueError(f"{where}. Количество в книге отличается от исходного CSV")
     first = items[0]
     label = first.label
     if len(items) > 1:
@@ -318,7 +320,7 @@ def check(csv_path, xlsx_path, *, groups=None):
             start = offset
             previous = None
             for entry in _entries(sheet, i == 0, bool(items[0].zone)):
-                end = offset + entry["qty"]
+                end = offset + max(1, entry["qty"])
                 _compare(entry, items[offset:end])
                 prefix = items[offset].prefix
                 if prefix != previous:

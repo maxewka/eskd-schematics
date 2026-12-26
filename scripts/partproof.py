@@ -5,7 +5,7 @@ import re
 _SCALE = {"": 0, "R": 0, "p": -12, "п": -12, "n": -9, "н": -9,
           "u": -6, "µ": -6, "μ": -6, "мк": -6, "m": -3, "м": -3,
           "k": 3, "K": 3, "к": 3, "M": 6, "М": 6, "G": 9, "Г": 9}
-_UNITS = {"R": r"(?:Ω|Ohms?|Ом)", "C": "(?:F|Ф)", "L": "(?:H|Гн)"}
+_UNITS = {"R": r"(?:Ω|(?i:ohms?|ом))", "C": "(?:F|Ф)", "L": "(?:H|Гн)"}
 _PREFIX = r"(?:мк|[пнмкpnuµμmkKMМGГ])"
 _NUMBER = r"(?:[0-9]+(?:[.,][0-9]+)?|[.,][0-9]+)"
 _DNP = re.compile(r"\b(?:DNP|DNI|DNF|do\s+not\s+(?:fit|populate|install)|не\s+"
@@ -109,6 +109,14 @@ def _has(text, token):
     number = r"(?![.,][0-9])" if token[-1].isdigit() else ""
     return bool(re.search(r"(?<!\w)"+re.escape(" ".join(token.split()))+
                           r"(?!\w)"+number, " ".join(text.split())))
+
+
+def zero_mount_note(note):
+    """Only allow an explicit unqualified no-fit note for the zero-count profile."""
+    # Do not infer this profile from a missing vendor line or a conditional note.
+    return bool(re.fullmatch(
+        r"\s*(?:(?:Исх[.]\s*)?[A-Z]+[1-9][0-9]*[.]\s*)?"
+        r"(?:Л[.]\s*[1-9][0-9]*[.]\s*)?(?:не\s+устанавливать|DNP)[.]?\s*", note, re.I))
 
 
 def assess(parts, items):

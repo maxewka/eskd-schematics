@@ -10,6 +10,7 @@ import re
 
 from fontpaths import osifont_paths
 import stamp as titleblock
+from listdata import HEADER, Item, read_items
 
 from fontTools.ttLib import TTFont as FontMetrics, TTLibError
 from reportlab.lib.units import mm
@@ -17,72 +18,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont, TTFError
 from reportlab.pdfgen.canvas import Canvas
 
-HEADER = ["Поз. обозначение", "Наименование", "Кол.", "Примечание"]
 FONTS = osifont_paths()
-
-
-@dataclass(frozen=True)
-class Item:
-    prefix: str
-    start: int
-    end: int
-    name: str
-    note: str
-    zone: str
-    adjustable: bool = False
-
-    @property
-    def quantity(self):
-        return self.end - self.start + 1
-
-    @property
-    def label(self):
-        first = f"{self.prefix}{self.start}"
-        if self.quantity == 1:
-            return first + ("*" if self.adjustable else "")
-        separator = ", " if self.quantity == 2 else "–"
-        return f"{first}{separator}{self.prefix}{self.end}"
-
-
-def read_items(path, compact=False):
-    """Validate the flat pe3.py format. Never remove excluded or DNP items."""
-    items = []
-    with path.open(encoding="utf-8-sig", newline="") as stream:
-        reader = csv.reader(stream, strict=True)
-        header = next(reader, [])
-        if header not in (HEADER, ["Зона"] + HEADER):
-            raise ValueError(f"Ожидаются графы {HEADER}, перед ними возможна графа «Зона»")
-        zones = header[0] == "Зона"
-        for row in reader:
-            if not any(cell.strip() for cell in row):
-                continue
-            if len(row) != len(header):
-                raise ValueError(f"Строка {reader.line_num}. Число граф не совпадает с шапкой")
-            ref, name, qty, note = (s.strip() for s in row[-4:])
-            zone = row[0].strip() if zones else ""
-            match = re.fullmatch(r"([A-Z]+)([1-9][0-9]*)([*]?)", ref)
-            if not match or qty != "1" or (not name and not note) or (zones and not zone):
-                raise ValueError(f"Строка {reader.line_num}. Нужна одна позиция с латинским "
-                                 "кодом, наименованием или пояснением, количеством 1 и заполненной зоной при её наличии")
-            prefix, n = match[1], int(match[2])
-            if match[3] and not note:
-                raise ValueError(f"{ref} требует указания допустимых пределов подбора в примечании")
-            items.append(Item(prefix, n, n, name, note, zone, bool(match[3])))
-    if not items:
-        raise ValueError("Нет элементов")
-    result = []
-    for item in sorted(items, key=lambda x: (x.prefix, x.start)):
-        if result and result[-1].prefix == item.prefix:
-            prev = result[-1]
-            if prev.end >= item.start:
-                raise ValueError(f"Повтор позиции {item.label}")
-            if (compact and item.name and not prev.adjustable and not item.adjustable
-                    and prev.end + 1 == item.start
-                    and (prev.name, prev.note, prev.zone) == (item.name, item.note, item.zone)):
-                result[-1] = Item(item.prefix, prev.start, item.end, item.name, item.note, item.zone)
-                continue
-        result.append(item)
-    return result
 
 
 class Lettering:
@@ -387,7 +323,7 @@ def generate(source, destination, name, code="ПРИМЕР ПЭ3", *, font_path=
     canvas.save()
     with destination.open("xb") as stream:
         stream.write(buffer.getvalue())
-    return len(pages), sum(item.quantity for item in items)
+    return len(pages), sum(item.positions for item in items)
 
 
 def main():

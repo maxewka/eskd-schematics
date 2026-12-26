@@ -36,8 +36,23 @@ def field(node, key, default=""):
     return next((x[1] for x in children(node, key)), default)
 
 
+def property_pair(prop):
+    """KiCad 10 can prefix a name/value pair with the unquoted flag private.
+
+    Private fields can still be visible on a sheet. A normal field named
+    "private" has only two scalar arguments, followed by its optional effects.
+    """
+    offset = 2 if (len(prop) > 3 and str(prop[1]) == "private"
+                   and isinstance(prop[3], str)) else 1
+    pair = prop[offset:offset+2]
+    if len(pair) != 2 or not all(isinstance(s, str) for s in pair):
+        raise ValueError("У свойства KiCad требуются имя и значение")
+    return pair[0], pair[1]
+
+
 def props(node):
-    return {p[1].lower(): p[2] for p in children(node, "property")}
+    pairs = (property_pair(p) for p in children(node, "property"))
+    return {name.lower(): value for name, value in pairs}
 
 
 def collect(root):

@@ -16,6 +16,7 @@ import math
 import argparse
 import re
 import sexpdata as sp
+from inventory import property_pair
 
 S = sp.Symbol
 EPS = .0001
@@ -62,6 +63,32 @@ class Segment:
         return f'{self.label} {"xy"[self.axis]}={self.pos:g} [{self.low:g}…{self.high:g}]'
 
 
+def _rect_outline(pts):
+    """Recognize a box drawn as a closed four-edge orthogonal polyline."""
+    if len(pts) != 5 or pts[0] != pts[-1] or len(set(pts)) != 4:
+        return None
+    if not all((a[0] == b[0]) != (a[1] == b[1]) for a, b in zip(pts, pts[1:])):
+        return None
+    xs, ys = (sorted({p[i] for p in pts}) for i in (0, 1))
+    if len(xs) == len(ys) == 2:
+        return xs[0], ys[0], xs[1], ys[1]
+    return None
+
+
+def _identity(component):
+    pairs = [property_pair(p) for p in items(component, "property")]
+    refs = [v for k, v in pairs if k.casefold() == "reference"]
+    if len(refs) != 1 or not refs[0]:
+        raise ValueError("Требуется одно позиционное обозначение Reference")
+    labels = [v.strip() for k, v in pairs
+              if k.casefold() in {"позиция", "позиция ескд", "поз. обозначение", "eskd"}]
+    ic = any(re.fullmatch(r"(?:A|DA|DD)\d+(?:[.]\d+|[A-Z])?", v)
+             for v in refs + labels)
+    # The board designator stays the identity even when a printed alias
+    # determines which geometric checks apply.
+    return refs[0], ic
+
+
 def scan(path):
     raw = path.read_text(encoding="utf-8")
     sch = sp.loads(raw)
@@ -83,11 +110,11 @@ def scan(path):
         pts = [point(v) for v in items(first(w, "pts"), "xy")]
         for a, b in zip(pts, pts[1:]):
             add("wire", "wire", a, b)
-    for c in items(sch, "symbol"):
-        ref = next(p[2] for p in items(c, "property") if p[1] == "Reference")
-        ic = re.fullmatch(r"(A|DA|DD)\d+", ref)
-        if ref == "DD1":
-            ref += "." + str(value(c, "unit"))
+    symbols = [(c, *_identity(c)) for c in items(sch, "symbol")]
+    counts = Counter(r for _, r, _ in symbols)
+    for c, ref, ic in symbols:
+        if counts[ref] > 1 or value(c, "unit", 1) != 1:
+            ref += "." + str(value(c, "unit", 1))
         if ic:
             devices.add(ref)
         vertices = {}
@@ -119,6 +146,13 @@ def scan(path):
                 vertices[q] = label
             for line in items(sub, "polyline"):
                 lines.append([placed(c, point(v)) for v in items(first(line, "pts"), "xy")])
+        if ic and not boxes:
+            outlines = [r for pts in lines if (r := _rect_outline(pts))]
+            if outlines:
+                # A rectangle inside a larger one is not another package.
+                boxes = [r for r in outlines if all(
+                    r[0] <= u[0] and r[1] <= u[1] and u[2] <= r[2] and u[3] <= r[3]
+                    for u in outlines)]
         if ic and len(boxes) != 1:
             raise ValueError(f"{path.stem} {ref} — проверьте контур микросхемы")
         # Контактная линия может продолжать вывод за пределами прямоугольника.

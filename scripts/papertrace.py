@@ -4,7 +4,7 @@ import csv
 import math
 import re
 
-from inventory import parse, children, field, props
+from inventory import parse, children, field, props, property_pair
 from projectaudit import instance
 
 MM=25.4/72
@@ -21,7 +21,7 @@ def at(node):
 
 
 def anchor(sym, key):
-    values=[v for v in children(sym,"property") if v[1].casefold()==key]
+    values=[v for v in children(sym,"property") if property_pair(v)[0].casefold()==key.casefold()]
     if len(values)!=1 or not at(values[0]):
         return None
     prop=values[0]
@@ -29,6 +29,79 @@ def anchor(sym, key):
     hidden=any(field(raw,'hide')=='yes' or 'hide' in raw for raw in [prop,*effects])
     x,y,a=at(prop)
     return dict(x=x,y=y,angle=a,hidden=hidden)
+
+
+def _ink_positions(pdf, count):
+    """Visible text operators only. A matching label still needs visual review."""
+    import fitz
+    data = {}
+    with fitz.open(str(pdf)) as doc:
+        if doc.needs_pass or not doc.is_pdf or len(doc) != count:
+            raise ValueError(f"Для проверки подписей нужен доступный PDF из {count} листов Э3")
+        for p in doc:
+            labels = []
+            if p.rotation:
+                raise ValueError(f"Лист {p.number + 1}. Проверь поворот страницы отдельно")
+            for span in p.get_texttrace():
+                if span["type"] not in (0, 1, 2) or span.get("opacity", 1) <= 0:
+                    continue
+                text = "".join(chr(c[0]) for c in span["chars"]).strip()
+                if not re.fullmatch(r"[A-Z]+[0-9]+(?:[A-Z]|[.][0-9]+)?[*]?", text):
+                    continue
+                labels.append((text, *(v * MM for v in span["bbox"])))
+            data[str(p.number + 1)] = labels
+    return data
+
+
+def printed_aliases(root, names, key="Reference", pdf=None):
+    """Compare the independently supplied position map to every sheet occurrence."""
+    from projectaudit import hierarchy
+    sheets, parts = hierarchy(root)
+    if set(parts) != set(names):
+        raise ValueError("Разные множества позиций в корневой схеме и XML")
+    ink = _ink_positions(pdf, len(sheets)) if pdf is not None else None
+    if ink is not None and sorted(s["page"] for s in sheets) != sorted(ink):
+        raise ValueError("Для проверки PDF нужна сквозная нумерация листов Э3 от 1 до N")
+    issues, cache, used = [], {}, set()
+    count = 0
+    for sheet in sheets:
+        file = root.parent / sheet["file"]
+        if file not in cache:
+            cache[file] = parse(file)
+        page = sheet["page"]
+        for sym in children(cache[file], "symbol"):
+            branch = instance(sym, root.stem, sheet["path"])
+            ref = field(branch, "reference", props(sym).get("reference", ""))
+            if ref.startswith("#"):
+                continue
+            count += 1
+            unit = field(branch, "unit", field(sym, "unit", "1"))
+            expected = names[ref]
+            suffix = {expected, f"{expected}.{unit}"}
+            if unit.isascii() and unit.isdigit() and len(unit) <= 2 and 1 <= int(unit) <= 26:
+                suffix.add(expected + chr(64 + int(unit)))
+            loc = dict(ref=ref, printed=expected, sheet=page, unit=unit)
+            point = anchor(sym, key)
+            if not point or point["hidden"]:
+                issues.append(dict(loc, code="field_hidden", message=f"Проверь видимость и привязку «{key}»"))
+                continue
+            # Reference is resolved per instance. Arbitrary user fields are
+            # literal strings; unresolved text variables require manual review.
+            raw = ref if key.casefold() == "reference" else props(sym)[key.lower()].strip()
+            if raw.removesuffix("*") not in suffix:
+                issues.append(dict(loc, code="field_mismatch", actual=raw))
+            if ink is None:
+                continue
+            x, y = point["x"], point["y"]
+            near = [(i, s) for i, (s, a, b, c, d) in enumerate(ink[page])
+                    if a - 2 <= x <= c + 2 and b - 2 <= y <= d + 2]
+            hits = [i for i, s in near if s.removesuffix("*") in suffix and
+                    (key.casefold() == "reference" or s == raw)]
+            if len(hits) != 1 or (page, hits[0]) in used:
+                issues.append(dict(loc, code="print_anchor", mm=[x,y], nearby=[s for _,s in near]))
+            else:
+                used.add((page, hits[0]))
+    return count, issues
 
 
 def table(sym,lib,unit):

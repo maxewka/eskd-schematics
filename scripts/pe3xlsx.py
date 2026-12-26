@@ -212,7 +212,7 @@ def generate(source, destination, name, code="ПРИМЕР ПЭ3", *, font_path=
     book.save(buffer)
     with destination.open("xb") as stream:
         stream.write(buffer.getvalue())
-    return len(pages), sum(item.quantity for item in items)
+    return len(pages), sum(item.positions for item in items)
 
 
 def main():

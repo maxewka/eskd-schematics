@@ -187,7 +187,7 @@ def check(source, pdf, *, compact=False, groups=None, font_path=None):
     font = Lettering(Path(font_path) if font_path else None)
     pages = paginate(items, groups, font)
     zones = bool(items[0].zone)
-    counts = dict(pages=len(pages), positions=sum(i.quantity for i in items),
+    counts = dict(pages=len(pages), positions=sum(i.positions for i in items),
                   entries=len(items), rows=0, separators=0, headings=0, continuations=0,
                   positions_by_page=[])
     try:
@@ -202,7 +202,8 @@ def check(source, pdf, *, compact=False, groups=None, font_path=None):
                 counts["separators"] += blocks.count(None)
                 counts["headings"] += sum(isinstance(b, Heading) for b in blocks)
                 counts["continuations"] += len(rows) - len(blocks)
-                counts["positions_by_page"].append(sum(int(r[3] or 0) for r in rows))
+                counts["positions_by_page"].append(sum(
+                    b.item.positions for b in blocks if b is not None and not isinstance(b, Heading)))
     except (fitz.FileDataError, RuntimeError) as exc:
         raise ValueError("Не удалось прочитать PDF ПЭ3") from exc
     return counts
