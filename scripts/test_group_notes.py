@@ -25,6 +25,34 @@ def sample(values, notes, *, mpns=(), kind="R", series=False):
 
 
 class Groups(unittest.TestCase):
+    def test_scoped_statement_and_page_reference(self):
+        for note, named in (("C4, C1, C2, C3\nΣ 4 мкФ", True),
+                            ("C1–C4 ∑ 4 мкФ", True), ("C1-C4 Σ4 мкФ", True),
+                            ("Л. 3. Сумма 4 мкФ", False), ("Σ 4000 нФ", False)):
+            with self.subTest(note=note):
+                group = sample(["1u"]*4, [note]*4, kind="C")[0]
+                check, = group["total_notes"]
+                self.assertEqual(check["result"], "same")
+                self.assertEqual(check["named_refs"], ("C1", "C2", "C3", "C4") if named else None)
+
+    def test_explicit_scope_on_mixed_capacitors(self):
+        note = "C1, C3\nΣ 3 мкФ"
+        groups = sample(["1u", "100n", "2u"], [note, "", note],
+                        mpns=["DEMO-A", "DEMO-B", "DEMO-C"], kind="C")
+        self.assertEqual([x["mode"] for x in groups], ["parallel", "parallel_named"])
+        self.assertEqual(groups[1]["refs"], ["C1", "C3"])
+        self.assertEqual([x["total_notes"][0]["result"] for x in groups], ["partial", "same"])
+        duplicate = sample(["1u", "100n", "1u"], [note, "", note],
+                           mpns=["DEMO-A", "DEMO-B", "DEMO-A"], kind="C")
+        self.assertEqual([x["mode"] for x in duplicate], ["parallel", "parallel_subset"])
+        self.assertEqual(duplicate[1]["total_notes"][0]["result"], "different")
+
+    def test_bad_position_scope_is_never_an_arithmetic_match(self):
+        for scope in ("C1, C7", "C1–C3", "C2—C1", "C1, C1", "R1, R2", "C1-C9999999", "C1–R2"):
+            note = f"{scope}\nΣ 2 мкФ"
+            group, = sample(["1u"]*2, [note]*2, kind="C")
+            self.assertEqual(group["total_notes"][0]["result"], "scope", scope)
+
     def test_equal_text_on_two_banks_does_not_apply_to_all(self):
         note = "Суммарно 20 мкФ"
         groups = sample(["10u"] * 4 + ["100n"], [note] * 4 + [""], kind="C",

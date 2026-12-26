@@ -55,8 +55,27 @@ def numbering(parts, aliases):
     return names, {k: v for k, v in sorted(starts.items()) if v != 1}
 
 
-_TOTAL = re.compile(r"(Суммарно|Параллельно|Последовательно)\b\s*[:=]?\s*"
+_TOTAL = re.compile(r"(?:Л\.\s*[1-9][0-9]*\.\s*)?"
+                    r"(?:([RC][0-9][0-9RC,\s–—-]{0,180})\s+)?"
+                    r"(Суммарно|Сумма|Параллельно|Последовательно|Σ|∑)\s*[:=]?\s*"
                     r"((?:[0-9]|[.,R][0-9]).*)", re.I | re.S)
+
+
+def _named(text, kind):
+    """Return None for implicit scope and an empty tuple for a malformed selection."""
+    if not text:
+        return None
+    item = kind + r"([1-9][0-9]{0,6})"
+    span = re.fullmatch(item + r"\s*[-–—]\s*" + item, text.strip())
+    if span:
+        first, last = map(int, span.groups())
+        if first < last < first + 1000:
+            return tuple(f"{kind}{i}" for i in range(first, last + 1))
+        return ()
+    refs = [x.strip() for x in text.split(",")]
+    if len(set(refs)) == len(refs) > 1 and all(re.fullmatch(item, r) for r in refs):
+        return tuple(sorted(refs, key=order))
+    return ()
 
 
 def total_notes(refs, rows, mode, exact):
@@ -66,12 +85,15 @@ def total_notes(refs, rows, mode, exact):
         if ref in rows and _TOTAL.fullmatch(rows[ref].note):
             marked[rows[ref].note].append(ref)
     for note, found in marked.items():
-        term, value = _TOTAL.fullmatch(note).groups()
+        text, term, value = _TOTAL.fullmatch(note).groups()
+        named = _named(text, refs[0][0])
         declared = value_si(refs[0], value)
         direction = {"параллельно": "parallel", "последовательно": "series"}.get(term.lower())
         # A note carried by only some items cannot be checked against the total
         # of the surrounding group. The same applies to the inferred direction.
-        if len(found) != len(refs):
+        if named is not None and (not named or not set(found) <= set(named) <= set(refs)):
+            result = "scope"
+        elif len(found) != len(refs):
             result = "partial"
         elif direction and direction != mode.split("_")[0]:
             result = "direction"
@@ -83,7 +105,7 @@ def total_notes(refs, rows, mode, exact):
             result = "rounding"
         else:
             result = "different"
-        yield dict(refs=found, note=note, result=result,
+        yield dict(refs=found, note=note, result=result, named_refs=named,
                    declared_si=str(declared) if declared is not None else None)
 
 
@@ -141,9 +163,20 @@ def candidates(parts, groups, rows):
         for ref in refs:
             if parts[ref]["MPN"]:
                 repeated[parts[ref]["MPN"]].append(ref)
+        emitted = set()
         for subset in repeated.values():
             if 1 < len(subset) < len(refs):
+                emitted.add(tuple(sorted(subset, key=order)))
                 yield describe(subset, "parallel_subset", pair)
+        # A note may name a combination of different values or MPNs. Only
+        # compare it within one proven pair of nodes. Never add a guessed part.
+        eligible = set(refs)
+        for r in sorted(refs, key=order):
+            statement = r in rows and _TOTAL.fullmatch(rows[r].note)
+            named = statement and _named(statement[1], kind)
+            if named and r in named and set(named) < eligible and named not in emitted:
+                emitted.add(named)
+                yield describe(named, "parallel_named", pair)
 
     adjacent = defaultdict(set)
     for (_, node), refs in by_node.items():
