@@ -64,6 +64,23 @@ class ListTests(unittest.TestCase):
         self.alter("Цифровые", None)
         self.alter("=2+3", "=1+1")
 
+    def test_wrong_quantities_do_not_cancel_or_desynchronise(self):
+        rows = [["R1", "1 Ом", 1, ""]] + [[f"R{i}", "5 Ом", 1, ""] for i in range(2, 7)]
+        self.build(rows, compact=True)
+        book = load_workbook(self.book)
+        self.addCleanup(book.close)
+        first = book.worksheets[0]
+        self.assertEqual((first["C3"].value, first["C4"].value), ("R1", "R2–R6"))
+        first["K3"], first["K4"] = 2, 4
+        book.save(self.book)
+        with self.assertRaises(ValueError) as problem:
+            listcheck.check(self.csv, self.book)
+        a, b = str(problem.exception).splitlines()
+        self.assertIn("R1,", a)
+        self.assertIn("+1", a)
+        self.assertIn("R2–R6,", b)
+        self.assertIn("-1", b)
+
     def test_page_boundary(self):
         rows = [[f"C{n}", "1 мкФ", 1, ""] for n in range(1, 30)]
         rows += [["DA1", "Усилитель", 1, ""], ["DD1", "Логика", 1, ""]]

@@ -13,7 +13,7 @@ import xml.etree.ElementTree as ET
 import compare_xml
 from inventory import order
 from listdata import read_items
-from partproof import assess, ratings, value_si
+from partproof import assess, part_number, ratings, value_si
 import partfields
 
 
@@ -279,8 +279,79 @@ def check_connectors(root, names, groups, ink, profile, report, *, pdf=None):
     report["contact_rows"] = evidence
 
 
+def check_fit(parts, rows, report, basis, expected_dnp):
+    """Check one complete variant. Do not deduce its intended policy from a total."""
+    if basis not in (None, "positions", "mounted"):
+        raise ValueError("Для количества выбери positions или mounted")
+    if basis and not rows:
+        raise ValueError("Для сверки количества нужна таблица --list")
+    actual = set(report["dnp"])
+    omitted = actual
+    if expected_dnp is not None:
+        if isinstance(expected_dnp, str):
+            raise ValueError("Нужен список позиций DNP")
+        refs = list(expected_dnp)
+        omitted = set(refs)
+        if len(omitted) != len(refs) or omitted - parts.keys():
+            raise ValueError("Сверь повторы и обозначения Э3 в ожидаемом списке DNP")
+        for ref in sorted(actual ^ omitted, key=order):
+            report["conflicts"].append(dict(code="order_dnp", ref=ref, expected=ref in omitted,
+                actual=ref in actual, message="Признак DNP в XML отличается от задания на исполнение"))
+    counts = dict(basis=basis, source="order" if expected_dnp is not None else "xml",
+                  excluded=sorted(omitted, key=order), positions=len(parts),
+                  non_dnp=len(parts) - len(omitted), checked_rows=0)
+    if basis:
+        counts["expected_column"] = counts["non_dnp"] if basis == "mounted" else len(parts)
+        for ref, row in rows.items():
+            n = int(basis != "mounted" or ref not in omitted)
+            counts["checked_rows"] += 1
+            if row.quantity != n:
+                report["conflicts"].append(dict(code="quantity_basis", ref=ref,
+                    basis=basis, expected=n, actual=row.quantity,
+                    message="Количество в перечне расходится с выбранным способом учёта"))
+    report["fit_check"] = counts
+
+
+def check_order_codes(entries, report, strict):
+    """Note reciprocal order-code transpositions. Never automatically rename a part."""
+    source = defaultdict(list)
+    missing = {}
+    unmatched = {}
+    for entry in entries:
+        ref, code = entry["reference"], entry["mpn"]
+        if not part_number(code):
+            if strict and not code:
+                report["review"].append(dict(code="missing_mpn", ref=ref,
+                    message="У позиции нет MPN в XML. Проверка полного артикула невозможна"))
+            continue
+        source[code].append(ref)
+        if any(f["code"] == "mpn" for f in entry["issues"]):
+            missing[ref] = code
+            unmatched[ref] = " ".join(entry["name"].split())
+    # If two missing codes uniquely point to one another, show the pair.
+    # An unrecognised description is never proof of a swap.
+    cross = {}
+    for ref, code in missing.items():
+        if len(source[code]) != 1:
+            continue
+        pattern = part_number(code)
+        matches = [r for r, text in unmatched.items() if pattern.search(text)]
+        if len(matches) == 1:
+            cross[ref] = matches[0]
+    pairs = []
+    for a, b in cross.items():
+        if cross.get(b) == a and order(a) < order(b):
+            pairs.append([a, b])
+            report["review"].append(dict(code="mpn_swap", ref=a, other=b, expected=missing[a],
+                other_expected=missing[b], message="У двух позиций встречные артикулы. Сверь исходник и редакции"))
+    total = sum(map(len, source.values()))
+    report["mpn_check"] = dict(required=strict, known=total, name_matches=total-len(missing),
+                               without_code=len(entries)-total, possible_swaps=pairs)
+    return missing
+
+
 def review(xml, *, aliases=None, table=None, root=None, position_field="Reference", pdf=None,
-           contacts=None, svgs=()):
+           contacts=None, svgs=(), quantity_basis=None, expected_dnp=None, require_mpn=False):
     raw, pins, nets = compare_xml.load(xml, component_fields=partfields.FIELDS if table is not None else ())
     names, starts = numbering(raw, aliases or {})
     parts = {names[r]: part for r, part in raw.items()}
@@ -289,6 +360,8 @@ def review(xml, *, aliases=None, table=None, root=None, position_field="Referenc
                   dnp=sorted((r for r, p in parts.items() if p["dnp"]), key=order),
                   group_starts_to_review=starts, conflicts=[], review=[])
     rows = {}
+    if require_mpn and table is None:
+        raise ValueError("--require-mpn требует --list")
     if table is not None:
         items = read_items(table)
         rows = {r.label.rstrip("*"):r for r in items}
@@ -297,6 +370,7 @@ def review(xml, *, aliases=None, table=None, root=None, position_field="Referenc
                        in_bom="no" if p["exclude_from_bom"] else "yes")
                 for k, p in parts.items()}
         checked = assess(data, items)
+        missing_codes = check_order_codes(checked, report, require_mpn)
         explained = parameters(parts, rows, report)
         report["qualified_values"] = []
         report["value_clues"] = {}
@@ -312,11 +386,20 @@ def review(xml, *, aliases=None, table=None, root=None, position_field="Referenc
                 if issue["code"] == "qualifier" and ref in explained:
                     report["qualified_values"].append(ref)
                     continue
+                if require_mpn and issue["code"] == "mpn" and ref in missing_codes:
+                    issue = dict(issue, level="conflict")
                 key = "conflicts" if issue["level"] == "conflict" else "review"
                 report[key].append(dict(ref=ref, **issue))
         report["quantity_column"] = sum(x.quantity for x in items)
         report["zero_quantity"] = [k for k, v in rows.items() if not v.quantity]
+    check_fit(parts, rows, report, quantity_basis, expected_dnp)
     report["candidates_to_review"] = list(candidates(parts, groups, rows))
+    for group in report["candidates_to_review"]:
+        for evidence in group["total_notes"]:
+            if evidence["result"] in ("different", "direction"):
+                report["review"].append(dict(code="total_mismatch", refs=group["refs"],
+                    expected_si=group["equivalent_si"], mode=group["mode"], note=evidence["note"],
+                    reason=evidence["result"], message="Примечание расходится с расчётом. Проверь назначение группы"))
     # DNP, a tap or a broken connection may leave a declared total without
     # even a proposed grouping. Do not lose that declaration on successful exit.
     covered = {ref for group in report["candidates_to_review"] for ref in group["refs"]}
@@ -392,13 +475,23 @@ def main():
                      help="Свежий прямой экспорт SVG KiCad, повтори параметр для каждого листа")
     cli.add_argument("--contacts", type=Path, help="Ожидаемые надписи соединителей в обозначениях Э3")
     cli.add_argument("--pdf", type=Path, help="PDF Э3 в порядке отдельных листов 1…N, нужен PyMuPDF")
+    cli.add_argument("--quantity-basis", choices=("positions", "mounted"),
+                     help="Для одного исполнения учитывай все места или только устанавливаемые позиции")
+    cli.add_argument("--expected-dnp", metavar="REF,REF",
+                     help="Полный список DNP заказа в обозначениях Э3 через запятую, дефис для пустого")
+    cli.add_argument("--require-mpn", action="store_true",
+                     help="В этом проекте точный артикул MPN обязателен в наименовании каждой позиции")
     args = cli.parse_args()
     try:
         aliases = compare_xml.mapping(args.map, args.old, args.new)
         if args.map and not aliases:
             raise ValueError("Задана пустая таблица соответствия")
+        expected = args.expected_dnp
+        if expected is not None:
+            expected = [] if expected == "-" else [r.strip() for r in expected.split(",")]
         report = review(args.xml, aliases=aliases, table=args.table, root=args.root,
-                        position_field=args.field, pdf=args.pdf, contacts=args.contacts, svgs=args.svg)
+                        position_field=args.field, pdf=args.pdf, contacts=args.contacts, svgs=args.svg,
+                        quantity_basis=args.quantity_basis, expected_dnp=expected, require_mpn=args.require_mpn)
     except (ValueError, KeyError, OSError, csv.Error, ET.ParseError, ImportError) as err:
         cli.error(str(err))
     print(json.dumps(brief(report) if args.brief else report, ensure_ascii=False,

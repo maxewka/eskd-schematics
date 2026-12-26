@@ -3,7 +3,6 @@ import argparse
 from collections import Counter
 from contextlib import ExitStack
 from itertools import zip_longest
-from math import isfinite
 from pathlib import Path
 import re
 import sys
@@ -24,17 +23,18 @@ def near(a, b):
 def _bookmarks(doc):
     """Order and destinations survive a rebuild even if PDF object ids change."""
     import fitz
+    from linkview import checked_view
     for level, title, page, action in doc.get_toc(simple=False):
         if action.get('kind') == fitz.LINK_NONE and page == -1:
             yield level, title, None
             continue
-        point = action.get('to')
-        zoom = action.get('zoom', 0)
-        if (action.get('kind') != fitz.LINK_GOTO or not 1 <= page <= len(doc)
-                or action.get('page') != page-1 or not isinstance(point, fitz.Point)
-                or not all(isfinite(x) for x in (*point, zoom))):
-            raise ValueError(f'Закладка «{title}». Нужен однозначный внутренний переход')
-        yield level, title, (page, tuple(point), zoom)
+        try:
+            target = checked_view(doc, action)
+        except ValueError as exc:
+            raise ValueError(f'Закладка «{title}». Нужен однозначный внутренний переход') from exc
+        if target[0] != page - 1:
+            raise ValueError(f'Закладка «{title}». Расходятся номера листов')
+        yield level, title, target
 
 
 def _letters(page):
@@ -98,18 +98,17 @@ def check(merged, sources, dpi=216, extra=(), *, reprint=False):
                         raise ValueError(f"{label}. Изображение отличается при {dpi} dpi")
                     del a, b
                 def links(page, shift):
+                    from linkview import checked_view
                     items = []
                     for link in page.get_links():
-                        if link["kind"] != fitz.LINK_GOTO or link.get("page",-1) < 0:
-                            raise ValueError(f"{label}. Допустимы только внутренние переходы")
-                        point = link.get("to")
-                        if not isinstance(point, fitz.Point) or link["page"] >= len(page.parent):
-                            raise ValueError(f"{label}. Не определена цель ссылки")
+                        try:
+                            number, kind, args = checked_view(page.parent, link)
+                        except ValueError as exc:
+                            raise ValueError(f"{label}. Допустимы только внутренние переходы") from exc
                         if link["from"].is_empty or not page.rect.contains(link["from"]):
                             raise ValueError(f"{label}. Область ссылки вне листа")
-                        items.append((link["page"] + shift, tuple(link["from"]), tuple(point),
-                                      link.get("zoom",0) if reprint else 0))
-                    return sorted(items)
+                        items.append((number + shift, tuple(link["from"]), kind, args))
+                    return items
                 before, after = Counter(links(src, offset)), Counter(links(dst, 0))
                 new = after - before
                 added = Counter()

@@ -273,19 +273,26 @@ def _entries(sheet, first, zones):
         raise ValueError(f"{sheet.title}. Пустой лист или заголовок без позиций")
 
 
+def _span(entry, offsets, offset):
+    """The printed labels determine consumption. A bad count must not move the cursor."""
+    label = entry['label']
+    bounds = re.split(r', |–', label)
+    if (len(bounds) not in (1, 2) or offsets.get(bounds[0]) != offset or
+            bounds[-1] not in offsets or (len(bounds) == 2 and offsets[bounds[-1]] <= offset)):
+        issue = "Недопустимое объединение позиций" if len(bounds) > 1 else "Нарушена последовательность позиций"
+        raise ValueError(f"{entry['where']}. {issue} ПЭ3 у {label}")
+    return offsets[bounds[-1]] + 1
+
+
 def _compare(entry, items):
     """Сопоставить диапазон со следующими N позициями исходного CSV."""
     where = entry["where"]
-    if len(items) != max(1, entry["qty"]):
-        raise ValueError(f"{where}. Количество превышает остаток перечня")
-    if sum(item.quantity for item in items) != entry["qty"]:
-        raise ValueError(f"{where}. Количество в книге отличается от исходного CSV")
     first = items[0]
     label = first.label
     if len(items) > 1:
         for i, item in enumerate(items):
             if (item.prefix != first.prefix or item.start != first.start+i
-                    or item.adjustable or not item.name
+                    or item.adjustable or item.zero_mount or not item.name
                     or (item.name, item.note, item.zone) != (first.name, first.note, first.zone)):
                 raise ValueError(f"{where}. Недопустимое объединение позиций от {label}")
         label += (", " if len(items) == 2 else "–") + items[-1].label
@@ -306,6 +313,8 @@ def check(csv_path, xlsx_path, *, groups=None):
         raise ValueError("Для каждой группы требуется непустой текстовый заголовок")
     _raw_cells(xlsx_path)
     book = load_workbook(xlsx_path, keep_links=False)
+    offsets = {item.label: i for i, item in enumerate(items)}
+    quantities = []
     offset = entries = separators = 0
     counts, headings = [], {}
     try:
@@ -320,8 +329,14 @@ def check(csv_path, xlsx_path, *, groups=None):
             start = offset
             previous = None
             for entry in _entries(sheet, i == 0, bool(items[0].zone)):
-                end = offset + max(1, entry["qty"])
-                _compare(entry, items[offset:end])
+                end = _span(entry, offsets, offset)
+                group = items[offset:end]
+                _compare(entry, group)
+                expected_qty = sum(item.quantity for item in group)
+                if entry["qty"] != expected_qty:
+                    delta = entry["qty"] - expected_qty
+                    quantities.append(f"{entry['where']}. {entry['label']}, количество в книге "
+                                      f"{entry['qty']}, в CSV {expected_qty}, разница {delta:+d}")
                 prefix = items[offset].prefix
                 if prefix != previous:
                     observed = entry["heading"]
@@ -335,6 +350,8 @@ def check(csv_path, xlsx_path, *, groups=None):
             counts.append(offset-start)
     finally:
         book.close()
+    if quantities:
+        raise ValueError("\n".join(quantities))
     if offset != len(items):
         raise ValueError(f"В книге отсутствуют позиции начиная с {items[offset].label}")
     if groups is not None and set(groups) - {item.prefix for item in items}:

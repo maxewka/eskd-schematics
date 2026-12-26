@@ -103,6 +103,14 @@ def _ordering_code(token):
                       rf"(?![{edge}]|\.\w|,[0-9])")
 
 
+def part_number(token):
+    """Only exact, unambiguous source order codes are suitable for cross-checks."""
+    token = token.strip()
+    if not token or _EMPTY_MPN.fullmatch(token):
+        return None
+    return _ordering_code(token)
+
+
 def _has(text, token):
     if not token:
         return False
@@ -144,7 +152,7 @@ def assess(parts, items):
         clean = " ".join(name.split())
         # R123 may be a valid ordering code and look like 0.123 ohm. Mask
         # complete codes only, so a short code cannot erase part of a rating.
-        order = _ordering_code(mpn) if mpn and not _EMPTY_MPN.fullmatch(mpn) else None
+        order = part_number(mpn)
         stripped = order.sub(" ", clean).strip() if order else clean
         masked = stripped if mpn != value else clean
         combined = stripped + " " + row.note

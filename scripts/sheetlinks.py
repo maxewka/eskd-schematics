@@ -84,7 +84,8 @@ def _annotations(base, sheets):
     return data
 
 
-def endpoints(root, xml):
+def source_pins(root, xml, *, multisheet=False):
+    """Identify the physical instance of each pin before using page geometry."""
     sheets, parts = projectaudit.hierarchy(root.resolve())
     exported, pins, groups = compare_xml.load(xml)
     tree = ET.parse(xml)
@@ -92,8 +93,8 @@ def endpoints(root, xml):
         raise ValueError('Разные позиции в проекте и XML. Повтори экспорт')
     n = len(sheets)
     nums = {str(i) for i in range(1, n + 1)}
-    if n < 2 or {s['page'] for s in sheets} != nums or not sheets[0]['path'].strip('/'):
-        raise ValueError('Нужны несколько листов с номерами от 1 до N без повторов')
+    if (multisheet and n < 2) or {s['page'] for s in sheets} != nums or not sheets[0]['path'].strip('/'):
+        raise ValueError('Нужны уникальные номера 1…N и UUID корня' + (' для нескольких листов' if multisheet else ''))
     design = tree.findall('design/sheet')
     ids = {s['page']: s['path'][len(sheets[0]['path']) :] + '/' for s in sheets}
     if len(design) != n or {s.get('number'): s.get('tstamps') for s in design} != ids:
@@ -120,13 +121,18 @@ def endpoints(root, xml):
             raise ValueError(f'{ref}. Экземпляр символа в XML не соответствует схеме')
         for pin, page in _unit_pages(ref, c, units, numbers[ref]).items():
             locations[ref, pin] = page
+    return sheets, parts, locations, groups
+
+
+def endpoints(root, xml):
+    sheets, _, locations, groups = source_pins(root, xml, multisheet=True)
     by_net = {}
     for contacts, name in groups.items():
         anchors = {}
         for pin in contacts:
             anchors.setdefault(locations[pin], pin)
         by_net[name] = anchors
-    return n, by_net, _annotations(root.resolve().parent, sheets)
+    return len(sheets), by_net, _annotations(root.resolve().parent, sheets)
 
 
 # A single unzoned document with decimal sheet numbers. The geometric gates
@@ -192,7 +198,7 @@ def _nearby(box, candidates, segments):
 
 def _link_status(label, text, page, links):
     """Every digit of a multi-digit page number must hit the same annotation."""
-    import fitz
+    from linkview import destination
 
     normalized = ''.join(label.text.split())
     body = ''.join(text.split())
@@ -211,7 +217,7 @@ def _link_status(label, text, page, links):
         else:
             index = hits[0][0]
             link = links[index]
-            if link['kind'] != fitz.LINK_GOTO or link.get('page', -1) != target - 1:
+            if destination(page.parent, link, target) is None:
                 status = 'wrong'
             elif not page.rect.contains(link['from']) or target < 1 or target > len(page.parent):
                 status = 'outside'
@@ -231,7 +237,29 @@ def _cad_position(box, marks):
     ]
 
 
-def _cad_adjacent(box, mark, cad_labels, connectors):
+def _tag_frames(page):
+    """Recognize horizontal, closed KiCad tags with six connected segments.
+
+    A centred font may leave several mm between the last ink and the
+    electrical anchor.  Do not simply enlarge the tolerance for all rows.
+    """
+    for path in page.get_drawings():
+        items = path['items']
+        if (path.get('color') is None or (path.get('stroke_opacity') or 0) <= .01
+                or len(items) != 6 or not all(i[0] == 'l' for i in items)):
+            continue
+        if any(abs(a[2] - b[1]) > .05 for a, b in zip(items, items[1:] + items[:1])):
+            continue
+        a, b, c, d, e, f = [i[1] for i in items]
+        if (abs(a.y - d.y) > .05 or abs(b.y - c.y) > .05 or abs(e.y - f.y) > .05
+                or abs(b.x - f.x) > .05 or abs(c.x - e.x) > .05
+                or abs((b.y + f.y) / 2 - a.y) > .05 or abs(f.y - b.y) < 1
+                or not (a.x <= b.x < c.x <= d.x or d.x <= c.x < b.x <= a.x)):
+            continue
+        yield path['rect'], a
+
+
+def _cad_adjacent(box, mark, cad_labels, connectors, tags=()):
     """Corroborate a crowded row by both KiCad anchors. Never use targets."""
     if mark.align not in ('left', 'right'):
         return []
@@ -243,10 +271,20 @@ def _cad_adjacent(box, mark, cad_labels, connectors):
             0 <= dist * MM <= 8 and abs(r.y0 + r.y1 - box.y0 - box.y1) <= max(box.height, r.height) * 0.5
         ):
             continue
+        containers = [(rect, tip) for rect, tip in tags
+                      if (rect + (-.5, -.5, .5, .5)).contains(r)]
         for lab in cad_labels:
             if lab.angle not in (0, 180):
                 continue
-            if not r.x0 * MM - 2 < lab.x < r.x1 * MM + 2:
+            if containers and not lab.local:
+                if len(containers) != 1:
+                    continue
+                rect, tip = containers[0]
+                side = rect.x0 if lab.angle == 0 else rect.x1
+                if (abs(tip.x - side) > .05 or abs(lab.x - tip.x * MM) > .2
+                        or abs(lab.y - tip.y * MM) > .2):
+                    continue
+            elif not r.x0 * MM - 2 < lab.x < r.x1 * MM + 2:
                 continue
             # A local net name can be raised over a line. Global labels
             # in boxes must share the source y coordinate with the address.
@@ -255,7 +293,29 @@ def _cad_adjacent(box, mark, cad_labels, connectors):
     return out
 
 
-def _read_page(page, names, required, require_links, report, annotations):
+def _caption_box(label, signal, text, caption, connectors, segments, match):
+    """Anchor a link at the signal itself, not just at a nearby page number."""
+    import fitz
+
+    if signal:
+        printed = ''.join(label.text.split())
+        number = ''.join(text.split())
+        start = len(number) if printed.startswith(number) else 0
+        count = len(''.join(signal.split()))
+        if len(printed) == len(label.glyphs) and count:
+            glyphs = label.glyphs[start:start + count]
+            box = fitz.Rect(glyphs[0])
+            for rect in glyphs[1:]:
+                box |= rect
+            return box
+        return None
+    kind = 'row' if match == 'cad_row' else match
+    hits = [r for t, r in connectors if t == caption and
+            _nearby(label.rect, [(t, r)], segments) == [(t, kind)]]
+    return hits[0] if len(hits) == 1 else None
+
+
+def _read_page(page, names, required, require_links, report, annotations, focus):
     from visualaudit import visible_labels, _paths
 
     index = page.number + 1
@@ -274,6 +334,7 @@ def _read_page(page, names, required, require_links, report, annotations):
     report['source_labels'] += len(marks)
     found = Counter()
     segments = None
+    tags = None
     for label in printed:
         inline = _inline(label, names)
         if inline is None:
@@ -326,7 +387,9 @@ def _read_page(page, names, required, require_links, report, annotations):
                     review('source_changed', source=mark.text)
                 else:
                     report['source_matched'] += 1
-                confirmed = _cad_adjacent(label.rect, mark, cad_labels, connectors)
+                if tags is None:
+                    tags = list(_tag_frames(page))
+                confirmed = _cad_adjacent(label.rect, mark, cad_labels, connectors, tags)
                 if len(confirmed) == 1 and (confirmed[0][0], 'row') in near:
                     painted, authored = confirmed[0]
                     if painted != authored:
@@ -347,10 +410,44 @@ def _read_page(page, names, required, require_links, report, annotations):
                 report['common_labels'] += 1
             continue
         report['addresses'].append(dict(sheet=index, net=net, targets=targets, mm=xy, association=match))
+        from linkview import destination
+        box = _caption_box(label, signal, text, caption, connectors, segments, match)
+        for dest, status, i in data:
+            view = destination(page.parent, links[i], dest) if status == 'matched' else None
+            focus.append((index, net, xy, box, dest, view))
     report['other_links'] += len(links) - len(used)
     for k, m in enumerate(marks):
         if not found[k]:
             report['review'].append(dict(code='source_unread', sheet=index, mm=[m.x, m.y], text=m.text))
+
+
+def _verify_views(report, focus):
+    """A working return address on the same net is more than a page match."""
+    anchors = defaultdict(list)
+    for sheet, net, _, box, target, _ in focus:
+        if box is not None:
+            anchors[sheet, net, target].append(box)
+    counts = Counter()
+    for sheet, net, xy, _, target, view in focus:
+        if view is None:
+            counts['missing_or_wrong'] += 1
+            continue
+        hits = anchors[target, net, sheet]
+        status = view.covers(hits)
+        counts[status] += 1
+        if status == 'matched':
+            continue
+        if status in ('page', 'uncertain', 'no_anchor') and not report['require_focus']:
+            continue
+        report['review'].append(dict(
+            code='view_' + status, sheet=sheet, net=net, mm=xy, target=target,
+            target_anchors=len(hits), mode=view.mode,
+            view_mm=[round(v * MM, 2) for v in view.box],
+            anchors_mm=[[round(v * MM, 2) for v in b] for b in hits[:3]],
+        ))
+    report['views_by_status'] = dict(sorted(counts.items()))
+    report['focused_links'] = counts['matched']
+    report['unassigned_numbers'] = report['numbers'] - len(focus)
 
 
 def _routes(report, required):
@@ -396,9 +493,13 @@ def _routes(report, required):
     report['connected_signals'] = covered
 
 
-def inspect(pdf, pages, endpoints_by_name, annotations=None, *, common=(), require_links=False):
+def inspect(pdf, pages, endpoints_by_name, annotations=None, *, common=(), require_links=False,
+            require_focus=False, trailing_pages=0):
     import fitz
 
+    if type(trailing_pages) is not int or trailing_pages < 0:
+        raise ValueError('Укажи целое число страниц после Э3 от нуля')
+    require_links = bool(require_links or require_focus)
     if any(not 1 <= i <= pages for group in endpoints_by_name.values() for i in group):
         raise ValueError('Контакт находится за пределами Э3')
     required = {net: data for net, data in endpoints_by_name.items() if len(data) > 1}
@@ -424,6 +525,8 @@ def inspect(pdf, pages, endpoints_by_name, annotations=None, *, common=(), requi
         source_matched=0,
         anchors={net: dict(sorted(data.items())) for net, data in sorted(required.items())},
         require_links=require_links,
+        require_focus=require_focus,
+        trailing_pages=trailing_pages,
         labels=0,
         numbers=0,
         matched_links=0,
@@ -431,10 +534,12 @@ def inspect(pdf, pages, endpoints_by_name, annotations=None, *, common=(), requi
         addresses=[],
         review=[],
     )
+    focus = []
     with fitz.open(str(pdf)) as doc:
-        if doc.needs_pass or not doc.is_pdf or len(doc) != pages:
-            raise ValueError(f'Нужен отдельный доступный PDF из {pages} листов Э3')
-        for page in doc:
+        if doc.needs_pass or not doc.is_pdf or len(doc) != pages + trailing_pages:
+            raise ValueError(f'Нужен доступный PDF из {pages} листов Э3 и {trailing_pages} следующих страниц')
+        for i in range(pages):
+            page = doc[i]
             _read_page(
                 page,
                 names,
@@ -442,8 +547,10 @@ def inspect(pdf, pages, endpoints_by_name, annotations=None, *, common=(), requi
                 require_links,
                 result,
                 annotations[page.number + 1] if annotations is not None else ([], []),
+                focus,
             )
     _routes(result, required)
+    _verify_views(result, focus)
     result['reviews_by_code'] = dict(sorted(Counter(item['code'] for item in result['review']).items()))
     return result
 
@@ -452,17 +559,22 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('root', type=Path, help='Корень проекта KiCad')
     cli.add_argument('xml', type=Path, help='Новый экспорт kicadxml этого проекта')
-    cli.add_argument('pdf', type=Path, help='Отдельный PDF Э3 с листами 1…N без зон')
+    cli.add_argument('pdf', type=Path, help='PDF начинается с листов Э3 1…N без зон')
     cli.add_argument('--common', action='append', default=[], help='Отдельно проверенная общая цепь')
     cli.add_argument(
         '--require-links', action='store_true', help='Потребовать ссылку на каждой цифре адреса'
     )
+    cli.add_argument('--require-focus', action='store_true',
+                     help='Проверить приближение к видимой ответной метке в каждом переходе /FitR')
+    cli.add_argument('--trailing-pages', type=int, default=0,
+                     help='Точное число дополнительных страниц после Э3. Их содержимое не проверяется')
     cli.add_argument('--brief', action='store_true', help='Опустить таблицы контактов и считанных адресов')
     args = cli.parse_args()
     try:
         pages, nets, annotations = endpoints(args.root, args.xml)
         report = inspect(
-            args.pdf, pages, nets, annotations, common=args.common, require_links=args.require_links
+            args.pdf, pages, nets, annotations, common=args.common, require_links=args.require_links,
+            require_focus=args.require_focus, trailing_pages=args.trailing_pages
         )
     except (
         ValueError,
