@@ -5,9 +5,10 @@ from datetime import date, datetime
 from pathlib import Path
 from urllib.parse import quote
 from urllib.request import build_opener, HTTPRedirectHandler
+from urllib.error import HTTPError, URLError
 import argparse
 import html
-from http.client import HTTPException
+from http.client import HTTPException, IncompleteRead, RemoteDisconnected
 import json
 import os
 import re
@@ -31,11 +32,23 @@ class LocalRedirect(HTTPRedirectHandler):
 def fetch(path):
     if not (re.fullmatch(CARD, path) or re.fullmatch(r'/(?:gost|rst)/[?]search=[0-9A-Z.%-]+', path)):
         raise ValueError('Недопустимый путь')
-    with build_opener(LocalRedirect()).open(HOST+path, timeout=15) as response:
-        raw = response.read(4000001)
-    if len(raw)>4000000:
-        raise ValueError('Ответ слишком большой')
-    return raw.decode('utf-8')
+    for attempt in range(2):
+        try:
+            with build_opener(LocalRedirect()).open(HOST+path, timeout=15) as response:
+                raw = response.read(4000001)
+                if len(raw)>4000000:
+                    raise ValueError('Ответ слишком большой')
+                return raw.decode('utf-8')
+        except HTTPError as exc:
+            # GET only. Do not retry a refusal, an explicit cooldown, or a parser failure.
+            exc.close()
+            if attempt or exc.code not in (502,503,504) or (exc.headers and exc.headers.get("Retry-After")):
+                raise
+        except (URLError, TimeoutError, ConnectionResetError, IncompleteRead, RemoteDisconnected) as exc:
+            why = getattr(exc, 'reason', exc)
+            if attempt or not (isinstance(why, (TimeoutError, ConnectionResetError, IncompleteRead, RemoteDisconnected))
+                               or re.fullmatch(r'Tunnel connection failed: (502|503|504) [^\r\n]+', str(why))):
+                raise
 
 
 def _visible(data):
@@ -167,15 +180,45 @@ def _year(name):
     return int(year) + (1900 if len(year) == 2 else 0)
 
 
+class NoResults(ValueError):
+    """The portal explicitly reported zero matches for this exact query."""
+
+
+def _confirmed_empty(data, query, text):
+    # A card also uses "Документы не найдены" for an empty list of amendments.
+    # Require the full search UI, the echoed term and all three zero counts.
+    number = query.split()[-1]
+    form = '/rst' if query.startswith('Р ') else '/gost'
+    visible = _visible(data)
+    forms = re.findall(r'<form\b[^>]*\bid="searchForm"[^>]*>.*?</form>', visible, re.S)
+    if len(forms) != 1 or not re.search(r'<form\b[^>]*\baction="'+form+r'/?"', forms[0]):
+        return False
+    fields = re.findall(r'<input\b[^>]*\bname="search"[^>]*>', forms[0])
+    if len(fields) != 1 or not re.search(r'\bvalue="'+re.escape(number)+r'"', fields[0]):
+        return False
+    if re.search(r'/(?:gost|rst)/details/', visible, re.I):
+        return False
+    summary = 'Результаты поиска по всей базе Найдено: '
+    tail = '« '+number+' » — найдено 0 по всей базе Стр. 1 из 1 • Всего: 0 Документы не найдены'
+    return (text.count(summary) == 1 and summary+'0 ' in text and text.count(tail) == 1
+            and text.count('по всей базе Стр.') == 1 and text.index(summary) < text.index(tail))
+
+
 def _search_results(query):
     """Fail closed on omitted, ambiguous or paginated results."""
     data = search(query)
-    count = re.search(r'«\s*([^»]+?)\s*»\s*— найдено (\d+) по всей базе Стр\. 1 из (\d+)', plain(data))
+    text = plain(data)
+    counts = re.findall(r'«\s*([^»]+?)\s*»\s*— найдено (\d+) по всей базе Стр\. 1 из (\d+)', text)
     pairs = links(data)
-    if (not count or count[1] != query.split()[-1] or count[3] != '1' or int(count[2]) != len(pairs)
+    if (len(counts) != 1 or counts[0][0] != query.split()[-1] or counts[0][2] != '1'
+            or int(counts[0][1]) != len(pairs)
             or len({key(label) for label,_ in pairs}) != len(pairs)
             or len({url for _,url in pairs}) != len(pairs)):
         raise ValueError('Неполная или неоднозначная выдача Росстандарта')
+    if not pairs:
+        if _confirmed_empty(data, query, text):
+            raise NoResults('Портал вернул 0 результатов')
+        raise ValueError('Не подтверждена пустая выдача Росстандарта')
     return {label:HOST+path for label, path in sorted(pairs)}
 
 
@@ -190,14 +233,33 @@ def _discover(families, state, today):
             if not found:
                 raise ValueError('Нет результатов по номеру без года')
             return dict(results=found, checked=today.isoformat())
+        except NoResults:
+            return dict(empty=True)
         except (ValueError,OSError,HTTPException) as err:
             return dict(error=type(err).__name__+' '+str(err)[:160])
 
     with ThreadPoolExecutor(3) as pool:
         for query, answer in zip(families, pool.map(lookup, families)):
+            # Keep the last nonempty result and its original date, including unreviewed candidates.
+            # Store a negative observation separately for older readers of state.json.
+            if answer.get('empty'):
+                state.setdefault('empty_results', {})[query] = today.isoformat()
+                last = history.pop(query, {})
+                if last.get('results'):
+                    last.pop('error', None)
+                    history[query] = dict(last, attempted=today.isoformat())
+                continue
             if 'error' in answer:
                 answer = {**history.get(query, {}), **answer}
+            else:
+                state.get('empty_results', {}).pop(query, None)
             history[query] = dict(answer, attempted=today.isoformat())
+
+
+def _empty_stamp(state, query, last=None):
+    """Disregard an old negative when another client has since found a result."""
+    stamp = state.get('empty_results', {}).get(query)
+    return stamp if stamp and (not last or stamp >= last) else None
 
 
 def _attach_discoveries(rows, state, today):
@@ -211,8 +273,14 @@ def _attach_discoveries(rows, state, today):
         name, card = row['name'], row['card']
         group = family(name)
         record = state.get('families', {}).get(group, {})
+        empty = _empty_stamp(state, group, record.get('checked'))
         row['search'] = dict(query=group, checked=record.get('checked'),
-                             attempted=record.get('attempted'), error=record.get('error'))
+                             attempted=record.get('attempted') or empty, error=record.get('error'))
+        if empty:
+            row['search']['empty'] = empty
+            row['alerts'].append('По номеру без года найдено 0 результатов · '+empty)
+            if _expired(empty, today):
+                row['alerts'].append('Повтори поиск по номеру без года')
         if record.get('error'):
             row['alerts'].append('Сбой поиска новых редакций')
         if record.get('checked') and _expired(record['checked'], today):
@@ -313,12 +381,16 @@ def _validate(card, name):
 
 
 def _check_state(state, baseline):
-    for k in ('observations','errors','attempts','families'):
+    for k in ('observations','errors','attempts','families','empty_results'):
         if not isinstance(state.get(k, {}), dict):
             raise ValueError('Некорректный раздел кэша '+k)
     for collection in (baseline, state.get('observations', {})):
         for name, card in collection.items():
             _validate(card, name)
+    for query, stamp in state.get('empty_results', {}).items():
+        if (not isinstance(stamp, str) or date.fromisoformat(stamp).isoformat() != stamp or
+                not (EDITION.fullmatch(query) or EDITION.fullmatch(query+'-2000'))):
+            raise ValueError('Некорректная запись пустого ответа портала')
     for attempted in state.get('attempts', {}).values():
         date.fromisoformat(attempted)
     for err in state.get('errors', {}).values():
@@ -360,6 +432,8 @@ def inspect_cards(docs, cards, baseline, state, today, refresh=(), getter=None):
             if getter is None:
                 _validate(value, name)
             return value, None
+        except NoResults:
+            return None, None
         except (ValueError,OSError,HTTPException) as err:
             return None,type(err).__name__+' '+str(err)[:160]
     with ThreadPoolExecutor(4) as pool:
@@ -367,7 +441,11 @@ def inspect_cards(docs, cards, baseline, state, today, refresh=(), getter=None):
             attempts[name]=today.isoformat()
             if error is not None:
                 errors[name]=error
+            elif value is None:
+                errors.pop(name, None)
+                state.setdefault('empty_results', {})[name] = today.isoformat()
             else:
+                state.get('empty_results', {}).pop(name, None)
                 errors.pop(name,None)
                 cache[name]=value
     rows = []
@@ -378,6 +456,9 @@ def inspect_cards(docs, cards, baseline, state, today, refresh=(), getter=None):
         changes=compare(base,row) if row else {}
         alerts=[]
         crossed = _crossed(row, baseline, state, today, later.get(name))
+        empty = _empty_stamp(state, name, row.get('checked'))
+        if empty:
+            alerts.append('По точному обозначению найдено 0 результатов · '+empty)
         if name in errors:
             alerts.append('Сбой проверки')
         if not row:
@@ -413,6 +494,17 @@ def inspect_cards(docs, cards, baseline, state, today, refresh=(), getter=None):
                          alerts=alerts,changes=changes,error=errors.get(name),
                          later=later.get(name), transition_due=crossed or _overdue(row, today),
                          rules=[k for k,v in cards.items() if v['standard']==name]))
+        if empty:
+            rows[-1]['empty'] = empty
+    # Evidence in a successor's "supersedes" field is useful but is not a card of its predecessor.
+    missing = {key(r['name']): r for r in rows if not r['card']}
+    for source in rows:
+        for m in EDITION.finditer(source['card'].get('supersedes', '')):
+            old = missing.get(key(m[0]))
+            if old is not None:
+                c = source['card']
+                old.setdefault('indirect', {})[source['name']] = {
+                    k:c.get(k) for k in ('url','checked','status','effective','supersedes')}
     return rows
 
 
@@ -473,8 +565,10 @@ def due(docs, baseline, state, today, limit):
         if failed and not _expired(attempted, today, 1):
             continue
         crossed = _crossed(card, baseline, state, today, later.get(name))
-        if failed or crossed or _expired(checked, today, 1 if _overdue(card, today) else 7):
-            last = attempted if failed else checked
+        empty = _empty_stamp(state, name, checked)
+        last_observation = empty or checked
+        if failed or crossed or _expired(last_observation, today, 1 if _overdue(card, today) else 7):
+            last = attempted if failed else last_observation
             # With equal observation dates keep both editions together and check the new one first.
             priority = crossed and not failed and EDITION.fullmatch(name)
             group, year = (family(name), -_year(name)) if priority else (name, 0)
@@ -490,7 +584,7 @@ def _search_plan(docs, refresh, state, today, mode, limit):
         info = state.get('families', {}).get(query, {})
         if info.get('error'):
             return _expired(info.get('attempted'), today, 1)
-        return _expired(info.get('checked'), today)
+        return _expired(_empty_stamp(state, query, info.get('checked')) or info.get('checked'), today)
     scheduled = [query for query in selected if due_search(query)]
     # Use free slots for independent lookups, even when every card is up to date.
     waiting = sorted((state.get('families',{}).get(q,{}).get('attempted',''), q)
@@ -585,7 +679,10 @@ def _run(store,mode,names,limit):
                 candidates=len({key(n) for row in rows for n in row['candidates']}),
                 search_errors=len({r['search']['query'] for r in rows if r['search']['error']}),
                 transition_due=sum(r['transition_due'] for r in rows),
-                succeeded=sum(not r['error'] and r['name'] in refresh for r in rows),known=sum(bool(r['card']) for r in rows),
+                empty_cards=sum(bool(r.get('empty')) for r in rows),
+                empty_searches=len({r['search']['query'] for r in rows if r['search'].get('empty')}),
+                succeeded=sum(not r['error'] and not r.get('empty') and r['name'] in refresh for r in rows),
+                known=sum(bool(r['card']) for r in rows),
                 errors=sum(bool(r['error']) for r in rows),changes=sum(bool(r['changes']) for r in rows),
                 conflicts=len(issues),review=sum(bool(r['alerts']) for r in rows))
     report=dict(date=str(today),counts=counts,conflicts=issues,standards=rows)
@@ -615,6 +712,7 @@ def main():
         print(problem['file'],problem['line'],problem['message'])
     for row in report['standards']:
         if (row['changes'] or row['error'] or row['candidates'] or row['search']['error']
+                or row.get('empty') or row['search'].get('empty')
                 or row['transition_due'] or (args.strict and row['alerts'])
                 or row['name'] in (args.standard or ())):
             print(row['name'],row['card'].get('status','?'),', '.join(row['alerts']),
@@ -622,7 +720,8 @@ def main():
     result=report['counts']
     return int(bool(result['changes'] or result['conflicts'] or result['candidates'] or
                     result['transition_due'] or (args.strict and result['review']) or
-                    any((r['error'] or r['search']['error']) and (args.all or args.auto or r['name'] in (args.standard or ()))
+                    any((r['error'] or r['search']['error'] or r.get('empty') or r['search'].get('empty'))
+                        and (args.all or args.auto or r['name'] in (args.standard or ()))
                         for r in report['standards'])))
 
 

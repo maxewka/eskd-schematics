@@ -134,6 +134,9 @@ def render(scope,docs,rules):
                 [("Раздел",30),("Количество",18),("Что включено",84)],freeze="A5")
     totals=dict(known=sum(bool(r["card"]) for r in rows),alerts=sum(bool(r["alerts"] or r["attention"]) for r in rows),
                 searches=len({r["search"]["query"] for r in rows if r["search"]["checked"]}),
+                empty_lookups=len({r["search"]["query"] for r in rows if r["search"].get("empty")}),
+                empty_cards=sum(bool(r.get("empty")) for r in rows),
+                errors=sum(bool(r["error"]) for r in rows)+len({r["search"]["query"] for r in rows if r["search"]["error"]}),
                 queries=len({r["search"]["query"] for r in rows}),future=sum(r["card"].get("status")=="Принят" for r in rows),
                 notes=sum(len(r["card"].get("sources",{})) for r in rows),
                 candidates=len({k for r in rows for k in r.get("candidates",{})}),
@@ -143,7 +146,9 @@ def render(scope,docs,rules):
         ("Карточки",totals["known"],"Есть сохранённые сведения Росстандарта. Ссылка в первой графе открывает официальный источник.","Реестр РФ"),
         ("Без карточки",totals["missing"],_line(r["name"] for r in rows if not r["card"]) or "Все обозначения имеют карточки.","Проверить"),
         ("Проверить",totals["alerts"],"Сигналы для разбора, включая сроки переходов, оговорки и сбои. Это не число ошибок документации.","Проверить"),
-        ("Поиск по номеру",f'{totals["searches"]} из {totals["queries"]}',"Число разных запросов без года с сохранённой датой поиска. Последующие ошибки указаны в реестре.","Реестр РФ"),
+        ("Поиск по номеру",f'{totals["searches"]} из {totals["queries"]}',"Номера без года с сохранёнными результатами. Последующие нулевые ответы и ошибки указаны отдельно.","Реестр РФ"),
+        ("Нулевые ответы",totals["empty_cards"]+totals["empty_lookups"],f'По точному обозначению — {totals["empty_cards"]}, без года — {totals["empty_lookups"]}. Отсутствие результата не устанавливает статус документа.',"Пробелы"),
+        ("Сбои",totals["errors"],"Отдельно учтены ошибки доступа, формата и распознавания. Нулевые ответы сюда не входят.","Пробелы"),
         ("Новые кандидаты",totals["candidates"],"Новые обозначения, найденные вне реестра. Нужна проверка полных карточек и текстов.","Проверить"),
         ("Приняты",totals["future"],"Для каждого документа отдельно проверь дату введения, замену и право досрочного применения.","Переходы"),
         ("Изменения и поправки",totals["notes"],"По одной строке на ссылку в официальной карточке. Полный текст и применимость проверяются отдельно.","Изменения"),
@@ -151,20 +156,26 @@ def render(scope,docs,rules):
         ("Расхождения",len(scope["conflicts"]),"Проверки инструкций, выполненные программой. Ноль не исключает нераспознанного смыслового противоречия.","Расхождения")]:
         _row(main,[label,count,desc],{1:(tab,1)})
     gaps=_sheet(book,"Пробелы","00   /   Чего не удалось подтвердить",
-                "Ошибки обращения приведены отдельно от последнего успешного наблюдения. Поиск по номеру может относиться к нескольким редакциям.",
-                [("Запрос",33),("Предмет",30),("Попытка",18),("Подтверждено",19),("Причина",70)])
+                "Прямая ссылка в последней графе ведёт к другому документу. Его карточка не доказывает текущий статус запрошенного обозначения.",
+                [("Запрос",30),("Предмет",26),("Попытка",18),("Последние данные",22),("Результат сверки",65),("Ссылка из другой карточки",31)])
     queries=set()
     for r in rows:
         n,c=r["name"],r["card"]
-        if not c or r["error"]:
-            _row(gaps,[n,"Точная карточка",_date(r.get("attempted")),_date(c.get("checked")),
-                    r["error"] or "Нет подтверждённой карточки"],{1:indices[n]},mark="FDE1D8")
+        if not c or r["error"] or r.get("empty"):
+            indirect=list(r.get("indirect",{}).items())
+            for label,info in indirect or [(None,{})]:
+                why=_line([r["error"],"0 результатов · "+r["empty"] if r.get("empty") else "",
+                           "Нет подтверждённой карточки" if not c else "",
+                           "Упоминание в поле «Обозначение заменяемого(ых)» · "+info["checked"] if info else ""])
+                _row(gaps,[n,"Точная карточка",_date(r.get("attempted")),_date(c.get("checked")),why,label],
+                     {1:indices[n],6:info.get("url")},mark="FDE1D8")
         query=r["search"]
-        if query["error"] and query["query"] not in queries:
+        if (query["error"] or query.get("empty")) and query["query"] not in queries:
             queries.add(query["query"])
             _row(gaps,[query["query"],"Поиск без года",_date(query.get("attempted")),_date(query["checked"]),
-                       query["error"]],{1:indices[n]},mark="FBE8D0")
-    _row(main,["Пробелы",gaps.max_row-4,"Неудачные запросы карточек и поиска плюс обозначения без подтверждённых данных. Сохранённая ранее карточка может остаться доступной."],{1:("Пробелы",1)})
+                       _line([query["error"],"0 результатов · "+query["empty"] if query.get("empty") else ""]),None],
+                       {1:indices[n]},mark="FBE8D0")
+    _row(main,["Пробелы",gaps.max_row-4,"Строки для проверки отсутствующих карточек, нулевых ответов и сбоев. Дата последнего успешного получения сведений указана отдельно."],{1:("Пробелы",1)})
     review=_sheet(book,"Проверить","01   /   Очередь сверки","Первая графа ведёт к записи реестра. Сначала разбери отсутствующие карточки, ошибки и изменения.",
                   [("Обозначение",29),("Статус",23),("Проверено",18),("Введение",18),("Что проверить",66),("Кандидаты и ошибки",49)])
     register=_sheet(book,"Реестр РФ","02   /   Реестр РФ","Обозначение ведёт на портал Росстандарта, если есть подтверждённая карточка. Отбор из этого списка зависит от ТЗ.",

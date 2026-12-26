@@ -121,8 +121,14 @@ def filter_report(report,selected,review_date=None):
         links=_links(row,index)
         required=[]
         status=card.get("status")
-        if not card or row["error"]:
-            required.append("Нет подтверждения или сбой при сверке карточки")
+        if not card:
+            required.append("Нет подтверждения статуса по собственной карточке")
+        if row.get("error"):
+            required.append("Сбой при сверке карточки")
+        if row.get("empty") or row.get("search",{}).get("empty"):
+            required.append("Проверь отсутствие результатов на портале. Статус документа по нему не определяется")
+        if row.get("indirect"):
+            required.append("Есть упоминание в другой карточке. Сверь область применения и документы о замене")
         if row["changes"]:
             required.append("Изменения относительно рецензированной копии не приняты автоматически")
         if card and (status not in ("Действует","Действует только в РФ") or not card.get("effective")):
@@ -161,7 +167,9 @@ def filter_report(report,selected,review_date=None):
                          attention=list(dict.fromkeys(required))))
     return dict(date=today,as_of=day,standards=rows,conflicts=report["conflicts"],
                 summary=dict(selected=len(rows),attention=sum(bool(r['attention']) for r in rows),
-                             search_missing=sum(not r.get("search",{}).get("checked") for r in rows),
+                             search_missing=sum(not r.get("search",{}).get("checked") and
+                                                not r.get("search",{}).get("empty") for r in rows),
+                             search_empty=sum(bool(r.get("search",{}).get("empty")) for r in rows),
                              alerts=sum(bool(r['alerts']) for r in rows),
                              conflicts=len(report['conflicts'])))
 
@@ -183,6 +191,7 @@ def run(selected, store=None, refresh=False, review_date=None):
     if refresh:
         known={row["name"]:row for row in report["standards"]}
         related={link for n in selected for link in _links(known[n],known) if link in known}
+        related.update(link for n in selected for link in known[n].get("indirect",{}) if link in known)
         requested=list(selected)+sorted(related-set(selected))
         report=standardwatch.run(cache,"local",names=requested)
     result=filter_report(report,selected,review_date)
@@ -212,8 +221,14 @@ def markdown(scope):
         if c:
             parts.extend(["", f"[Карточка Росстандарта]({c['url']}) · {c['status']} на {c['checked']}. Введение {c.get('effective') or 'не указано'}."])
         search=row.get("search",{})
+        for name,source in row.get("indirect",{}).items():
+            parts.append(f"- Косвенное свидетельство · [{line(name)}]({source['url']}) · на {source['checked']} "
+                         f"в поле «Обозначение заменяемого(ых)» указано «{line(source['supersedes'])}». "
+                         "Карточка относится к другому документу.")
         if search.get("checked"):
             parts.append("- Поиск по номеру без года · "+line(search["query"])+" · "+line(search["checked"]))
+        if search.get("empty") and search.get("checked"):
+            parts.append("- Предыдущие результаты поиска сохранены для повторной сверки.")
         if search.get("error"):
             parts.append("- Сбой поиска · "+line(search["error"]))
         for label,key in [("Примечание","note"),("В РФ","rf"),("Заменяющий","replacement"),
