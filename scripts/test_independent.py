@@ -58,6 +58,67 @@ class Audit(unittest.TestCase):
             with self.assertRaises(ValueError):
                 compare_xml.load(path)
 
+    def print_fixture(self, name, *, outline=None, target=1, click=1, hidden=20,
+                      family="helv", start=1, extra=False, metadata="First"):
+        path = self.root/name
+        with fitz.open() as pdf:
+            for label in ('Input', 'Output'):
+                page = pdf.new_page(width=200,height=130)
+                page.insert_text((18,30),label)
+                page.insert_text((hidden,101),"index",render_mode=3,fontname=family)
+            pdf[0].insert_link(dict(kind=fitz.LINK_GOTO,page=click,to=fitz.Point(0,0),
+                                     **{"from":fitz.Rect(15,18,55,33)}))
+            if extra:
+                # Allocate an indirect object unrelated to the bookmark.
+                pdf.set_metadata(dict(subject="Another run"))
+            pdf.set_toc(outline if outline is not None else [[1,"in",target],[2,"out",2]])
+            pdf.set_page_labels([dict(startpage=0,prefix='P-',style='D',firstpagenum=start)])
+            pdf.set_metadata(dict(title=metadata))
+            pdf.save(path)
+        return path
+
+    def test_reprint_compares_content_not_object_ids(self):
+        src = self.print_fixture("original.pdf")
+        rebuilt = self.print_fixture("new.pdf",metadata="New",extra=True)
+        self.assertNotEqual(src.read_bytes(),rebuilt.read_bytes())
+        self.assertEqual(mergedcheck.check(rebuilt,[src],reprint=True),2)
+
+    def test_reprint_cannot_compare_a_file_to_itself_or_a_collection(self):
+        src = self.print_fixture("first.pdf")
+        other = self.print_fixture("other.pdf")
+        for originals,extra in [([src],()),([other,src],()),([other],[(1,2)])]:
+            with self.assertRaises(ValueError):
+                mergedcheck.check(src,originals,extra=extra,reprint=True)
+
+    def test_reprint_recovers_invisible_faults(self):
+        src = self.print_fixture("original.pdf")
+        faults = [
+            (dict(target=2), "Закладка"),
+            (dict(outline=[]), "Закладка"),
+            (dict(outline=[[1,"in",1],[1,"out",2]]), "Закладка"),
+            (dict(outline=[[1,"in",1],[2,"different",2]]), "Закладка"),
+            (dict(start=3), "метки страниц"),
+            (dict(hidden=37), "координаты"),
+            (dict(family="cour"), "шрифт"),
+            (dict(click=0), "межлистовые ссылки"),
+        ]
+        for index,(options, message) in enumerate(faults):
+            with self.subTest(options=options):
+                changed = self.print_fixture(f"fault{index}.pdf",**options)
+                with fitz.open(changed) as x,fitz.open(src) as y:
+                    self.assertEqual([p.get_pixmap().digest for p in x],
+                                     [p.get_pixmap().digest for p in y])
+                    self.assertEqual([p.get_text() for p in x],[p.get_text() for p in y])
+                with self.assertRaisesRegex(ValueError,message):
+                    mergedcheck.check(changed,[src],reprint=True)
+
+    def test_reprint_flags_external_action_even_if_both_files_agree(self):
+        link = [1,'spec',-1,{'kind':fitz.LINK_URI,'uri':'https://example.invalid/'}]
+        src = self.print_fixture("first.pdf",outline=[link])
+        other = self.print_fixture("other.pdf",outline=[link])
+        with self.assertRaisesRegex(ValueError,'внутренний'):
+            mergedcheck.check(other,[src],reprint=True)
+
     def test_independent_pdf(self):
         def draw(name, labels, fault=None):
             path = self.root/name
