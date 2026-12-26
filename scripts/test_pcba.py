@@ -48,6 +48,23 @@ class Assembly(unittest.TestCase):
         self.assertEqual(data["parts"]["U1"]["item"],7)
         self.assertEqual(data["parts"]["J2"]["process"],"THR")
 
+    def test_key_pin_net_number_and_numeric_name(self):
+        old = '(layers "*.Cu" "*.Mask") (net 1 "VCC")'
+        self.assertIn(old, self.board)
+        case = self.root / "pin1.kicad_pcb"
+        for record, correct, wrong in [('1', 'VCC', '1'), ('"1"', '1', 'VCC')]:
+            with self.subTest(record=record):
+                new = '(layers "*.Cu" "*.Mask") (net ' + record + ')'
+                case.write_text(self.board.replace(old, new, 1), encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    pcba.validate(case, self.change("J1", pin1_net=wrong))
+                data = pcba.validate(case, self.change("J1", pin1_net=correct))
+                self.assertEqual(data["parts"]["J1"]["pads"]["1"]["net"], correct)
+
+    def test_key_pin_rejects_relabelled_code(self):
+        self.reject_geometry('(layers "*.Cu" "*.Mask") (net 1 "VCC")',
+                             '(layers "*.Cu" "*.Mask") (net 2 "VCC")', 'номер и имя')
+
     def test_axes(self):
         data = pcba.validate(BOARD,self.plan)
         self.assertEqual(pcba.projected(data,"F",(100,80)),(41,52))

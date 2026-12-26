@@ -13,6 +13,8 @@ import sys
 
 import sexpdata
 
+from padnets import declared_nets
+
 
 def items(node, tag):
     return [v for v in node[1:] if isinstance(v, list) and v and v[0] == sexpdata.Symbol(tag)]
@@ -32,7 +34,7 @@ def read_segment(node, index):
         raise ValueError(f"Сегмент №{index}. Проверь координаты и ширину")
     layer, uid, net = field("layer"), field("uuid"), field("net")
     if (not isinstance(layer, str) or not layer or not isinstance(uid, str) or
-            not uid.strip() or not isinstance(net, (str, int))):
+            not uid.strip() or type(net) not in (str, int)):
         raise ValueError(f"Сегмент №{index}. Проверь слой, UUID и цепь")
     return dict(segment=index, layer=str(layer), net=net, start=list(start), end=list(end),
                 width=width, uuid=str(uid))
@@ -127,15 +129,16 @@ def audit(path, *, include_axes=False):
             roots[0][0] != sexpdata.Symbol("kicad_pcb")):
         raise ValueError("Ожидается один документ kicad_pcb")
     board = roots[0]
-    names = {net[1]: net[2] for net in items(board, "net")
-             if len(net) == 3 and isinstance(net[1], int) and isinstance(net[2], str)}
+    names = declared_nets(items(board, "net"))
     axes, uuids = defaultdict(list), defaultdict(list)
     tracks = items(board, "segment")
     for number, node in enumerate(tracks, 1):
         row = read_segment(node, number)
         net = row["net"]
         if isinstance(net, int):
-            row["net_name"] = names.get(net)
+            if net not in names:
+                raise ValueError(f"Сегмент №{number}. Неизвестный код цепи {net}")
+            net = row["net_name"] = names[net]
         a, b = sorted(point_nm(row[name], number) for name in ("start", "end"))
         axes[net, row["layer"], a, b].append(row)
         uuids[row["uuid"].casefold()].append(row)
@@ -186,6 +189,11 @@ def audit(path, *, include_axes=False):
     return result
 
 
+def net_label(row):
+    """Distinguish no net (code 0) from the valid name "0" in text reports."""
+    return row.get("net_name", row["net"]) or "без цепи"
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Проверить совпадения прямых дорожек и UUID дорожек и переходов KiCad")
     parser.add_argument("board", type=Path)
@@ -210,10 +218,10 @@ def main(argv=None):
     for group in doc["coincident"]:
         row = group["tracks"][0]
         tracks = ", ".join(f'№{r["segment"]} ({r["width"]} мм)' for r in group["tracks"])
-        print(row["layer"], row.get("net_name") or row["net"], row["start"], "→", row["end"], tracks)
+        print(row["layer"], net_label(row), row["start"], "→", row["end"], tracks)
     for pair in doc["partial_overlaps"]:
         row, other = pair["tracks"]
-        print("Перекрытие", row["layer"], row.get("net_name") or row["net"],
+        print("Перекрытие", row["layer"], net_label(row),
               pair["start"], "→", pair["end"],
               f'№{row["segment"]} ({row["width"]} мм), №{other["segment"]} ({other["width"]} мм)')
     if s["partial_overlaps_truncated"]:

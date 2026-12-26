@@ -39,6 +39,19 @@ class BoardReview(unittest.TestCase):
         p.write_text(s+"X1Y2D03*"*count+"M02*",encoding="utf-8")
         return p
 
+    def test_numeric_zero_name_is_not_an_unassigned_track(self):
+        path = self.root / "nets.kicad_pcb"
+        rows = [f'(segment (start 110 99) (end 115 99) (width 0.3) (layer "F.Cu") '
+                f'(net {net}) (uuid "{uid}"))'
+                for net, uid in [(0, "a"), ('""', "b"), ('"0"', "a"), ('"0"', "c")]]
+        path.write_text(self.orig.decode("utf-8").rstrip()[:-1] + " ".join(rows) + ")", encoding="utf-8")
+        issues = br.review(path)["issues"]
+        labels = {i["location"].split(" · ")[1] for i in issues if i["code"] == "coincident"}
+        self.assertEqual(labels, {"без цепи", "0"})
+        places = next(i["location"] for i in issues if i["code"] == "uuid")
+        self.assertIn(" · без цепи · ", places)
+        self.assertIn(" · 0 · ", places)
+
     def test_book_and_no_overwrite(self):
         doc = br.run(PCB, self.out, paste=[self.paste("R2")], **BASE)
         self.assertEqual(doc["dnp"],["R2"])

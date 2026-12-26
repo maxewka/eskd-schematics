@@ -15,6 +15,7 @@ from drawing_print import (PrintCircuit, centred_span, check_print,
 from fontpaths import drawing_font
 
 from inventory import parse, children, field, props
+from padnets import PadNetError, net_name, net_table
 
 SCALE = 2.5
 CENTRES = {"F": 116, "B": 322}
@@ -100,7 +101,8 @@ def projected_rect(board,side,rect):
 
 
 def geometry(board, config):
-    root = parse(board,"kicad_pcb")
+    root = parse(board, "kicad_pcb", net_codes=True)
+    names = net_table(root)
     rev = field(one_node(root,"title_block"),"rev")
     require(rev and config["board_revision"]==rev, "Проверь ревизию платы")
     thick = number(field(one_node(root,"general"),"thickness"))
@@ -164,7 +166,10 @@ def geometry(board, config):
                 w,h = h,w
             box = centre_box(a,b,w,h)
             require(w>0 and h>0 and inside(box[:2],rect) and inside(box[2:],rect),f"{ref}. Площадка вне платы")
-            net = one(p,"net")[-1] if children(p,"net") else ""
+            try:
+                net = net_name(p, names)
+            except PadNetError as exc:
+                raise PadNetError(f"{ref}.{num}. {exc}") from exc
             contacts[num] = dict(x=a,y=b,box=box,net=net)
         data["parts"][ref] = dict(at=at, side=side, package=fp[1].split(":")[-1], value=props_["value"], body=body, pads=contacts,
                                   process=process, dnp="dnp" in flags)

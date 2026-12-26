@@ -8,9 +8,14 @@ class PadNetError(ValueError):
 
 def net_table(board):
     """Use inventory.parse(..., net_codes=True). Zero means unassigned in coded records."""
+    return declared_nets(children(board, "net"))
+
+
+def declared_nets(rows):
+    """Validate net declarations from inventory or sexpdata without conflating symbols and names."""
     names, labels = {}, set()
-    for row in children(board, "net"):
-        if len(row) not in (2, 3) or not isinstance(row[-1], str):
+    for row in rows:
+        if len(row) not in (2, 3) or type(row[-1]) is not str:
             raise PadNetError("Неверная запись в таблице цепей платы")
         label = row[-1]
         if label in labels:

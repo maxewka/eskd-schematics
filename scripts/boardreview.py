@@ -143,14 +143,14 @@ def review(board, *, schematic=None, bom=None, plan=None, fit=None, revision=Non
     for field, label in (("coincident", "Совпадение по всей оси"), ("partial_overlaps", "Частичное перекрытие")):
         for record in tracks[field]:
             a = record["tracks"][0]
-            net = a.get("net_name") or a["net"]
+            net = trackcheck.net_label(a)
             ends = f'{record.get("start",a["start"])} → {record.get("end",a["end"])}'
             add("review", "Дорожки", field, f'{a["layer"]} · {net} · {ends} мм',
                 label + ". Ширина, мм — " + ", ".join(str(r["width"]) for r in record["tracks"]),
                 "Проверить назначение перекрытия. После правок сопоставить медь, заливки и DRC.")
             issues[-1]["points_mm"] = [record.get("start",a["start"]), record.get("end",a["end"])]
     for record in tracks["duplicate_uuids"]:
-        places = [f'№{a["segment"]} {a["layer"]} · {a.get("net_name") or a["net"]} · '
+        places = [f'№{a["segment"]} {a["layer"]} · {trackcheck.net_label(a)} · '
                   f'{a["start"]} → {a["end"]} мм' for a in record["tracks"]]
         vias = record.get("vias", [])
         places.extend(f'Переход №{a["via"]} · {a["at"]} мм' for a in vias)

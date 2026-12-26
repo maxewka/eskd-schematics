@@ -36,6 +36,27 @@ class TrackTests(unittest.TestCase):
         self.assertEqual(report["duplicate_uuids"], [])
         self.assertEqual(self.cli("--strict"), 1)
 
+    def test_net_code_and_name_share_a_group_but_numeric_label_is_distinct(self):
+        report = audit(self.board('(net 1 "A")', '(net 2 "1")', track("a", net=1),
+                                  track("b"), track("c", net='"1"'),
+                                  track("d", start="2 3", end="5 6")))
+        self.assertEqual(report["summary"]["same_width_groups"], 1)
+        self.assertEqual(report["summary"]["partial_overlap_pairs"], 2)
+        group = report["coincident"][0]["tracks"]
+        self.assertEqual([(r["uuid"], r["net"]) for r in group], [("a", 1), ("b", "A")])
+        self.assertEqual({r["uuid"] for p in report["partial_overlaps"] for r in p["tracks"]},
+                         {"a", "b", "d"})
+
+    def test_ambiguous_net_mapping(self):
+        for other in ['(net 1 "B")', '(net 2 "A")', '(net 2 A)']:
+            with self.subTest(other=other), self.assertRaises(ValueError):
+                audit(self.board('(net 1 "A")', other, track("a", net=1), track("b")))
+
+    def test_segment_needs_a_declared_code_or_quoted_label(self):
+        for net in [2, "A"]:
+            with self.subTest(net=net), self.assertRaises(ValueError):
+                audit(self.board('(net 1 "A")', track("a", net=net)))
+
     def test_three_widths_one_group(self):
         report = audit(self.board(track("a"), track("b", width="0.3"), track("a")))
         self.assertEqual(report["summary"]["mixed_width_groups"], 1)
