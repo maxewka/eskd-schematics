@@ -223,6 +223,9 @@ def deep_check(folder,report,font=None):
                 if any(v!=report[key][i][k] for k,v in seen.items()):
                     raise ValueError(f"{form}. Изменились видимые реквизиты или позиции на листе {i+1}")
 
+    for event in papertrace.uncovered(cad.get("circuits",[]),pins,report["drawings"]):
+        require(*event)
+
 
 def changes(before,after):
     """Semantic delta does not equate PDF byte equality with identical components."""

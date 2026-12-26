@@ -13,6 +13,7 @@ import tempfile
 
 from inventory import parse, children, field, props
 from projectaudit import bom_rows, identifiers, natural, value_si
+from padnets import net_name, net_table
 
 
 PROCESS = {"SMT": "SMT", "SMD": "SMT", "THT": "THT", "THR": "THR",
@@ -46,29 +47,10 @@ def at(element):
     return [number(v) for v in cells[0][1:]] + ([0.0] if len(cells[0]) == 3 else [])
 
 
-def net_name(pad, names):
-    nodes = children(pad, "net")
-    if not nodes:
-        return ""
-    if len(nodes) > 1 or len(nodes[0]) not in (2, 3):
-        raise ValueError(f"Неоднозначная цепь вывода {pad[1]}")
-    values = nodes[0][1:]
-    if len(values) == 2:
-        if values[0] in names and values[1] != names[values[0]]:
-            raise ValueError(f"Расходятся номер и имя цепи {values}")
-        return values[1]
-    return names.get(values[0], values[0])
-
-
 def read_board(path):
-    doc = parse(path, "kicad_pcb")
+    doc = parse(path, "kicad_pcb", net_codes=True)
     title = next(iter(children(doc, "title_block")), [])
-    names = {}
-    for net in children(doc, "net"):
-        if len(net) >= 3:
-            if net[1] in names:
-                raise ValueError(f"Повтор номера цепи {net[1]}")
-            names[net[1]] = net[2]
+    names = net_table(doc)
     items = {}
     for fp in children(doc, "footprint"):
         metadata = props(fp)

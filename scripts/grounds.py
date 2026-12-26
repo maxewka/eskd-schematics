@@ -48,23 +48,37 @@ def read_profile(data):
     return groups
 
 
-def check(groups, pins):
-    claimed, result = {}, []
+def diagnose(groups, pins):
+    """Check all surviving anchors. A missing point must not hide a second fault."""
+    claimed, result, errors = {}, [], []
     for domain, entries in groups.items():
-        anchor = entries[0][1]
+        witnesses = {}
         roles = set()
         for role, key in entries:
             roles.add(role)
             if key not in pins:
-                raise ValueError(f"{domain}. Нет контакта {key[0]}.{key[1]}")
-            net = pins[key]
-            if net != pins[anchor]:
-                raise ValueError(f"Разрыв {domain}. {anchor} и {key} попали в разные цепи")
-            other, first = claimed.setdefault(net, (domain, key))
+                errors.append(f"{domain}. Нет контакта {key[0]}.{key[1]}")
+                continue
+            witnesses.setdefault(pins[key], key)
+        if not witnesses:
+            continue
+        net, anchor = next(iter(witnesses.items()))
+        for name, key in witnesses.items():
+            if name != net:
+                errors.append(f"Разрыв {domain}. {anchor} и {key} попали в разные цепи")
+            other, first = claimed.setdefault(name, (domain, key))
             if other != domain:
-                raise ValueError(f"Объединены земли {other} {first} и {domain} {key} в цепи {net}")
-        result.append(dict(domain=domain, net=pins[anchor], contacts=len(entries),
+                errors.append(f"Объединены земли {other} {first} и {domain} {key} в цепи {name}")
+        result.append(dict(domain=domain, net=net, contacts=len(entries),
                            signs={r: SIGNS.get(r) for r in sorted(roles)}))
+    # Do not publish a partially verified set as independent domains.
+    return ([] if errors else result), errors
+
+
+def check(groups, pins):
+    result, errors = diagnose(groups, pins)
+    if errors:
+        raise ValueError(" · ".join(errors))
     return result
 
 

@@ -169,9 +169,6 @@ def review(path, form, font, identity, add, *, sheets=(), zones=False, electroni
             page.get_pixmap(matrix=fitz.Matrix(scale,scale)).save(folder/f'{i:03}.png')
             records.append(fields)
     if form=="E3" and circuits:
-        seen={(r["reference"],p["pin"]) for sheet in records for r in sheet["evidence"] for p in r["pins"]}
-        for item in circuits:
-            ref,pin=item["reference"],item["pin"]
-            if (ref,pin) not in seen:
-                add("review","circuit_missing",f"{ref}.{pin}","В профиле задана «Цепь», строка таблицы не распознана")
+        for event in papertrace.uncovered(circuits,contacts,records):
+            add(*event)
     return records

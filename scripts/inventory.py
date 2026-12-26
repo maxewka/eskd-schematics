@@ -6,7 +6,8 @@ import re
 from pathlib import Path
 
 
-def parse(path, root_tag="kicad_sch"):
+def parse(path, root_tag="kicad_sch", *, net_codes=False):
+    """Opt in to retain the distinction between (net 1) and (net "1") on a PCB."""
     stack = [[]]
     for token in re.findall(r'"(?:\\.|[^"\\])*"|[()]|[^\s()"]+', path.read_text(encoding="utf-8-sig")):
         if token == "(":
@@ -16,6 +17,10 @@ def parse(path, root_tag="kicad_sch"):
                 raise ValueError(f"{path}: лишняя скобка")
             node = stack.pop()
             stack[-1].append(node)
+        elif net_codes and stack[-1] == ["net"] and not token.startswith('"'):
+            if not re.fullmatch(r"[0-9]+", token):
+                raise ValueError(f"{path.name}. Проверь числовой код или кавычки имени цепи {token!r}")
+            stack[-1].append(int(token))
         else:
             stack[-1].append(json.loads(token) if token.startswith('"') else token)
     if len(stack) != 1 or len(stack[0]) != 1 or not isinstance(stack[0][0], list) or not stack[0][0] or stack[0][0][0] != root_tag:

@@ -13,6 +13,7 @@ from pathlib import Path
 
 from inventory import parse, children, props
 from netdiff import snapshot
+from padnets import PadNetError, net_name, net_table
 
 
 def add(pins, ref, number, name, same_ok=False):
@@ -35,33 +36,45 @@ def read_pins(path, *, unassigned=None):
         for key, data in snapshot(path)[1].items():
             add(pins, *key, data[0])
     elif path.suffix.lower() == ".kicad_pcb":
-        board = parse(path, "kicad_pcb")
-        old_nets = {node[1]: node[2] for node in children(board, "net") if len(node) >= 3}
-        for fp in children(board, "footprint"):
+        board = parse(path, "kicad_pcb", net_codes=True)
+        names = net_table(board)
+        missing, seen = set(), set()
+        footprints = children(board, "footprint")
+        for fp in footprints:
             ref = props(fp).get("reference", "")
+            electrical = False
             for pad in children(fp, "pad"):
-                if not pad[1]:
-                    continue  # Mechanical pads with no terminal number
-                nets = children(pad, "net")
-                if len(nets)>1:
-                    raise ValueError(f"{ref}.{pad[1]} имеет несколько цепей")
-                name=""
-                if nets:
-                    node=nets[0]
-                    if len(node)<2:
-                        raise ValueError(f"{ref}.{pad[1]} повреждена запись цепи")
-                    name=node[2] if len(node)>=3 else old_nets.get(node[1],node[1])
-                key=(ref,pad[1])
-                if not name or (nets and nets[0][1]=="0" and old_nets.get("0")==""):
-                    if unassigned is None or not ref:
-                        raise ValueError(f"{ref}.{pad[1]} без цепи. Сверь NC и подготовь явный CSV.")
-                    if key in pins:
-                        raise ValueError(f"{ref}.{pad[1]} площадки с цепью и без неё")
-                    unassigned.add(key)
+                if len(pad) < 2 or not isinstance(pad[1], str):
+                    raise PadNetError(f"{ref}. Проверь запись номера площадки")
+                number = pad[1]
+                try:
+                    name = net_name(pad, names)
+                except PadNetError as exc:
+                    raise PadNetError(f"{ref}.{number}. {exc}") from exc
+                if not number or (len(pad) > 2 and pad[2] == "np_thru_hole"):
+                    if name:
+                        raise ValueError(f"{ref}. У площадки без номера или NPTH есть цепь «{name}»")
                     continue
-                if unassigned is not None and key in unassigned:
-                    raise ValueError(f"{ref}.{pad[1]} площадки с цепью и без неё")
-                add(pins, ref, pad[1], name, same_ok=True)
+                if not electrical:
+                    if not ref.strip() or ref in seen:
+                        raise PadNetError(f"Повтор или пустая позиция посадочного места {ref!r}")
+                    seen.add(ref)
+                    electrical = True
+                key = (ref, number)
+                if not name:
+                    if unassigned is None or not ref:
+                        raise ValueError(f"{ref}.{number} без цепи. Сверь NC и подготовь явный CSV.")
+                    missing.add(key)
+                if key in missing and (name or key in pins):
+                    raise PadNetError(f"{ref}.{number} площадки с цепью и без неё")
+                if name:
+                    if pins.get(key, name) != name:
+                        raise PadNetError(f"{ref}.{number} площадки одного вывода имеют разные цепи")
+                    add(pins, ref, number, name, same_ok=True)
+        if unassigned is not None and footprints:
+            # Even a board with no assigned nets must report every lost connection.
+            unassigned.update(missing)
+            return pins
     elif path.suffix.lower() == ".csv":
         with path.open(encoding="utf-8-sig", newline="") as stream:
             try:

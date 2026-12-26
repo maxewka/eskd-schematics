@@ -140,6 +140,24 @@ def pin_profile(path, contacts):
     return data
 
 
+def uncovered(circuits, contacts, drawings):
+    """Still compare explicit Net expectations for rows we could not locate on paper."""
+    if not circuits:
+        return
+    seen={(r["reference"],p["pin"]) for sheet in drawings
+          for r in sheet.get("evidence",[]) for p in r["pins"]}
+    for item in circuits:
+        key=item["reference"],item["pin"]
+        if key in seen:
+            continue
+        where=".".join(key)
+        expected=item["net"]
+        if expected and expected!=contacts.get(key):
+            actual=contacts.get(key) or "нет контакта"
+            yield "conflict","pin_net",where,f"Ожидалась сеть «{expected}», XML «{actual}»"
+        yield "review","circuit_missing",where,"В профиле задана «Цепь», строка таблицы не распознана"
+
+
 def inspect(anchors, labels, trace, contacts, circuits=()):
     index=LocalLabels(labels)
     expected_names={(item["reference"],item["pin"]):item for item in circuits}

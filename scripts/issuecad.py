@@ -128,10 +128,8 @@ def _grounds(pins, profile):
         return result
     groups=grounds.read_profile(profile.read_bytes())
     totals=Counter(pins.values())
-    try:
-        result["domains"]=grounds.check(groups,pins)
-    except ValueError as exc:
-        result["errors"].append(str(exc))
+    result["domains"],result["errors"]=grounds.diagnose(groups,pins)
+    if result["errors"]:
         return result
     for d in result["domains"]:
         net=d["net"]

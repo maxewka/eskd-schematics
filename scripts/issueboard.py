@@ -1,11 +1,12 @@
 """Tie a trusted board copy to the issued sheet by physical pad membership and KiCad DRC."""
-from collections import defaultdict
+from collections import Counter, defaultdict
 import json
 from pathlib import Path
 import subprocess
 
 from compare_xml import kind
 from connectivity import read_pins
+from padnets import PadNetError
 from grounds import check as check_domains, read_profile
 import rulecheck
 
@@ -71,14 +72,41 @@ def inspect(path,root,audit,pins,profile,out):
         should={pin:net for pin,net in pins.items()
                 if audit["parts"].get(pin[0],{}).get("on_board")!="no"}
         data["membership"]=partition({p:v for p,v in should.items() if p not in nc},pads)
-        data["lost"]=sorted(_tag(p) for p in should.keys() & nc if kind(should[p],False)!=("auto","unconnected"))
+        totals=Counter(pins.values())
+        common_nc=should.keys() & nc
+        if common_nc:
+            data["shared_unassigned"]=len(common_nc)
+        data["lost"]=sorted(_tag(p) for p in common_nc
+                            if totals[should[p]]>1 or kind(should[p],False)!=("auto","unconnected"))
+        # A wired pin present in both the annotated instance and XML must have
+        # a terminal even on a DNP part. Off-board symbols are filtered above.
+        required=[]
+        for ref,pin in should.keys()-pads.keys()-nc:
+            part=audit["parts"].get(ref,{})
+            if (part.get("on_board")=="yes" and pin in part.get("pins",[])
+                    and totals[should[ref,pin]]>1):
+                required.append(_tag((ref,pin)))
+        if required:
+            data["required_missing"]=sorted(required)
         if profile:
             try:
-                data["domains"]=check_domains(read_profile(profile.read_bytes()),pads)
+                board_groups={}
+                skipped=[]
+                for domain,entries in read_profile(profile.read_bytes()).items():
+                    for role,pin in entries:
+                        if pin in pins and pin not in should:
+                            skipped.append(_tag(pin))
+                        else:
+                            board_groups.setdefault(domain,[]).append((role,pin))
+                if skipped:
+                    data["off_board_domains"]=sorted(skipped)
+                data["domains"]=check_domains(board_groups,pads)
             except ValueError as exc:
                 data["domain_error"]=str(exc)
     except ValueError as exc:
         data["pin_error"]=str(exc)
+        if isinstance(exc,PadNetError):
+            data["invalid_nets"]=True
     try:
         data["drc"]=_drc(board,root,out)
     except (OSError,ValueError,subprocess.SubprocessError) as exc:
@@ -90,20 +118,29 @@ def findings(data):
     where="Плата · "+data["file"]
     if "domain_error" in data:
         yield "conflict","board_ground",where,data["domain_error"]
+    if data.get("off_board_domains"):
+        yield "review","board_ground_scope",where,("Вне платы по схеме, сверь раздельно · "
+                +", ".join(data["off_board_domains"][:12]))
     if "pin_error" in data:
-        yield "review","board_pins",where,"Связи площадок не сверены. "+data["pin_error"]
+        level="conflict" if data.get("invalid_nets") else "review"
+        yield level,"board_pins",where,"Связи площадок не сверены. "+data["pin_error"]
     if data.get("unassigned"):
         yield "review","board_nc",where,"Без цепи, проверь NC · "+", ".join(data["unassigned"][:12])
     if data.get("lost"):
         yield "conflict","board_lost",where,"Цепь схемы не назначена площадке · "+", ".join(data["lost"][:12])
     if "membership" in data:
         match=data["membership"]
-        if not match["shared"]:
+        if not match["shared"] and not data.get("shared_unassigned"):
             yield "conflict","board_no_common",where,"Нет общих контактов схемы и платы"
-        for key,text in [("missing","Нет на плате"),("extra","Только на плате")]:
-            if match[key]:
-                names=", ".join(match[key][:12])
-                yield "review","board_"+key,where,f"{text} · {len(match[key])} шт. · {names}"
+        required=data.get("required_missing",[])
+        if required:
+            names=", ".join(required[:12])
+            yield "conflict","board_missing_wired",where,f"Нет площадок подключённых выводов · {len(required)} шт. · {names}"
+        uncertain=sorted(set(match["missing"])-set(required))
+        for key,text,items in [("missing","Нет на плате",uncertain),("extra","Только на плате",match["extra"])]:
+            if items:
+                names=", ".join(items[:12])
+                yield "review","board_"+key,where,f"{text} · {len(items)} шт. · {names}"
         for key,text in [("split","Разделена цепь схемы"),("merged","Объединены цепи на плате")]:
             for row in match[key]:
                 witness=", ".join(f"{p} ({net})" for net,p in list(row["contacts"].items())[:5])
