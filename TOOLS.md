@@ -119,6 +119,7 @@ python -B scripts/verifyissue.py Draft --deep --archive Draft.zip --html Review.
 | Проверить исходное исполнение | [projectaudit.py](references/projectaudit.md) сверяет иерархию KiCad, позиции, корпуса, выводы, ревизии, признаки DNP и строки BOM. |
 | Сделать схему управления по сценарию | [functional.py](references/functional.md) строит Э2 с компаратором, вентилем, таблицей истинности и временной диаграммой. |
 | Оформить несколько листов | [multisheet.py](references/multisheet.md) проверяет сквозные соединения, формирует переходы в PDF Э3 и общий перечень. |
+| Сверить адреса готовой Э3 | [sheetlinks.py](references/multisheet.md#сверка-готовой-э3-из-kicad) сопоставляет экземпляры листов KiCad, контакты XML, видимые номера и внутренние ссылки в отдельном PDF без зон. |
 | Подготовить комплект | [release.py](references/release.md) объединяет проверку цепей и номиналов, выпуск Э3, ПЭ3, [XLSX](references/pe3xlsx.md), обзор макета и контроль целостности. Для одних PDF достаточно `bundle.py`. |
 | Получить отдельную электрическую копию | [native_e3.py](references/native.md) работает с ограниченным набором примитивов Circuit SVG, запускает KiCad CLI, проверяет экспорт XML и ERC. |
 | Выпустить Э4 и ТЭ4 | [e4.py](references/e4.md) строит оба документа по одной таблице попарных монтажных соединений. |
