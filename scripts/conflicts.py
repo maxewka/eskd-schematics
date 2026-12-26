@@ -154,6 +154,8 @@ def card_checks(row):
             yield field, f"Проверь основание, ожидалось {standard}, {clause}"
         if row["kind"] != kind:
             yield "kind", f"Проверь модальность, ожидалось {kind}, указано {row['kind']}"
+    if key == "P-Inline" and not re.search(r"перв\w* лист\w* схем\w*", clean(row.get("scope", ""))):
+        yield "scope", "Пункт 5.7.3 относится к перечню на первом листе схемы. Сверь область применения 12 мм"
     if key == "S-Preferred" and re.search(r"(?<!не )\bобязат|(?<!не )\bтребует|запрещ", text):
         yield "rule", "Превращение рекомендации в требование"
     if key in {"E-Port", "P-Blank"} and re.search(r"(?<!не )\bобязательн|(?<!не )\bтребует|не допускает", text):
@@ -167,7 +169,7 @@ def card_checks(row):
 def cards_from(path):
     with path.open(encoding="utf-8-sig", newline="") as stream:
         reader = csv.DictReader(stream, strict=True)
-        if not {"id", "standard", "clause", "pages", "kind", "rule", "check"}.issubset(reader.fieldnames or ()):
+        if not {"id", "standard", "clause", "pages", "kind", "scope", "rule", "check"}.issubset(reader.fieldnames or ()):
             raise ValueError(f"{path.name}. Проверь заголовок карточек")
         try:
             for row in reader:
