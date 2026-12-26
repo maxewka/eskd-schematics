@@ -45,6 +45,8 @@ class DoctorTests(unittest.TestCase):
             return "ok", "10.0.4"
         if "--headless" in args:
             return "ok", "LibreOffice 24.9.4.1 test"
+        if names[0] == "fc-match" and args[-1].startswith("GOST"):
+            return "ok", f"GOST 2.304-81,ГОСТ 2.304-81\nItalic,Наклонный\n{self.font}"
         if names[0] == "fc-match":
             return "ok", f"osifont\nItalic\n{self.font}"
         return "ok", "Inkscape 1.4 (test)"
@@ -53,6 +55,8 @@ class DoctorTests(unittest.TestCase):
         with patch.object(doctor, "REQUIREMENTS", self.spec), patch.object(doctor, "_probe", self.fake_probe), \
                 patch.object(doctor, "_font_paths", return_value=[self.font]), \
                 patch.object(doctor, "_inspect_font", return_value=self.font_ok), \
+                patch.object(doctor.ensure_gost, "ensure", return_value=self.font), \
+                patch.object(doctor.ensure_gost, "verify", return_value=self.font), \
                 patch.object(metadata, "version", return_value="3.10.0+local"):
             return doctor.inspect_environment()
 
@@ -69,7 +73,7 @@ class DoctorTests(unittest.TestCase):
         self.assertEqual(self.probes[0][0], [str(config)])
         self.assertEqual(self.probes[2][1][0], "-env:UserInstallation=" + (self.probes[2][2] / "office").as_uri())
         self.assertFalse(any(cwd.exists() for _, _, cwd in self.probes))
-        self.assertEqual([x["version"] for x in report["tools"]], ["10.0.4", "1.4", "24.9.4.1", "0.1"])
+        self.assertEqual([x["version"] for x in report["tools"]], ["10.0.4", "1.4", "24.9.4.1", "0.7.6", "0.7.6", "0.1"])
         self.assertNotIn(str(self.work), str(report))
         self.assertNotIn("local", str(report))
         self.assertTrue(all(x["status"] == "ok" for x in report["tools"] + report["packages"]))
@@ -122,6 +126,41 @@ class DoctorTests(unittest.TestCase):
         with patch.object(doctor, "_probe", return_value=("ok", f"Other\nItalic\n{self.font}")), \
                 patch.object(doctor, "_font_paths", return_value=[]):
             self.assertEqual(doctor._font(self.work)["status"], "missing")
+
+    def test_gost_offline_and_sanitized(self):
+        for error, expected in ((FileNotFoundError, "missing"), (ValueError, "unsupported"),
+                                (RuntimeError, "error"), (OSError, "error")):
+            with patch.object(doctor.ensure_gost, "ensure", side_effect=error(str(self.font))) as call:
+                result = doctor._gost()
+                call.assert_called_once_with(offline=True)
+                self.assertEqual(result["status"], expected)
+                self.assertNotIn(str(self.font), str(result))
+        with patch.dict("os.environ", {"ESKD_GOST_FONT": str(self.font)}), \
+                patch.object(doctor.ensure_gost, "urlopen") as fetch:
+            self.assertEqual(doctor._gost()["status"], "unsupported")
+            fetch.assert_not_called()
+
+    def test_system_font_alias_is_not_proof(self):
+        for status, value, want in (("missing", "", "unverified"),
+                                    ("ok", "GOST", "unverified"),
+                                    ("ok", f"Other\nItalic\n{self.font}", "missing"),
+                                    ("ok", f"ГОСТ 2.304-81\nНаклонный\n{self.font}", "unsupported")):
+            with patch.object(doctor, "_probe", return_value=(status, value)):
+                result = doctor._system_gost(self.work)
+                self.assertEqual(result["status"], want)
+                self.assertNotIn(str(self.work), str(result))
+
+    def test_draft_and_fontconfig_independent_of_pdf(self):
+        report = self.report()
+        for row in report["tools"]:
+            if row["name"] in {doctor.FONT, doctor.SYSTEM}:
+                row["status"] = "missing"
+        self.assertEqual(self.cli(report, "--strict")[0], 0)
+        self.assertEqual(self.cli(report, "--require-system-font")[0], 1)
+        for row in report["tools"]:
+            if row["name"] == doctor.GOST:
+                row["status"] = "missing"
+        self.assertEqual(self.cli(report, "--strict")[0], 1)
 
     def test_font_outside_default_paths(self):
         with patch.object(doctor, "_probe", self.fake_probe), \

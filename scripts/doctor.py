@@ -11,12 +11,15 @@ import subprocess
 import sys
 import tempfile
 
+import ensure_gost
 from fontpaths import osifont_paths
 
 
 REQUIREMENTS = Path(__file__).resolve().parents[1] / "requirements.txt"
 MIN_PYTHON = (3, 10)
 FONT = "OSIFont Italic"
+GOST = "GOST 2.304-81 Type A Slanted"
+SYSTEM = "GOST в Fontconfig"
 LABELS = {
     "ok": "доступно", "missing": "не найдено", "outdated": "нужно обновить",
     "unverified": "не подтверждено", "unsupported": "не поддерживается",
@@ -154,6 +157,39 @@ def _font(work):
     return result
 
 
+def _gost():
+    """Only the verified project/default copy. Never fetch, install or print local paths."""
+    try:
+        ensure_gost.ensure(offline=True)
+    except FileNotFoundError:
+        return _tool(GOST, "missing", "Подготовь штатный TTF командой python -B scripts/ensure_gost.py.")
+    except ValueError:
+        return _tool(GOST, "unsupported",
+                     "Проверь путь и SHA-256. Для другого согласованного шрифта проекта проверь PDF отдельно.")
+    except (OSError, RuntimeError):
+        return _tool(GOST, "error", "Проверь доступ к файлу шрифта.")
+    return _tool(GOST, "ok", "Размер и SHA-256 файла для печати совпадают с релизом.", "0.7.6")
+
+
+def _system_gost(work):
+    """Report substitution separately from direct TTF embedding by the PDF writer."""
+    status, text = _probe(["fc-match"], ["--format=%{family}\\n%{style}\\n%{file}",
+                                        "GOST 2.304-81:style=Italic"], work)
+    if status != "ok":
+        return _tool(SYSTEM, "unverified", "Проверь гарнитуру в редакторе и на пробной печати XLSX и SVG.")
+    lines = text.splitlines()
+    if len(lines) != 3 or not Path(lines[2]).is_absolute():
+        return _tool(SYSTEM, "unverified", "Не удалось определить системную гарнитуру.")
+    families, styles = ({item.strip().casefold() for item in part.split(",")} for part in lines[:2])
+    if not (families & {"gost 2.304-81", "гост 2.304-81"} and styles & {"italic", "наклонный"}):
+        return _tool(SYSTEM, "missing", "При открытии XLSX и SVG возможна подмена. Установи проверенный TTF.")
+    try:
+        ensure_gost.verify(Path(lines[2]))
+    except (ValueError, OSError):
+        return _tool(SYSTEM, "unsupported", "Семейство совпало, но штатный файл не подтверждён по SHA-256.")
+    return _tool(SYSTEM, "ok", "Fontconfig выбрал точный файл. Сверь печать в целевом редакторе.", "0.7.6")
+
+
 def inspect_environment():
     """Return sanitized versions and evidence for the current interpreter and local tools."""
     packages = _packages()
@@ -167,11 +203,14 @@ def inspect_environment():
             _command("LibreOffice", ["soffice", "libreoffice"],
                      ["-env:UserInstallation=" + (work / "office").as_uri(), "--headless", "--version"],
                      r"^LibreOffice(?:Dev)?\s+(\d+(?:\.\d+)+)\b", work),
-            _font(work),
+            _gost(),
+            dict(_system_gost(work), optional=True),
+            dict(_font(work), optional=True),
         ]
     limits = [
         "Проверяются версии пакетов по метаданным. Работу команд с проектом и встраивание шрифта проверь через selfcheck.py.",
         "Для базовых команд достаточно Python 3.10+. Полный набор нужен только для всех режимов вместе.",
+        "Для PDF проверяется локальный TTF. Fontconfig относится к внешним редакторам, OSIFont только к черновикам.",
     ]
     if sys.version_info[:2] < MIN_PYTHON:
         limits.append("Текущая версия Python ниже требуемой 3.10.")
@@ -182,6 +221,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="Локальная диагностика инструментов ЕСКД")
     parser.add_argument("--json", nargs="?", const="-", metavar="FILE", help="JSON на экран или в новый файл")
     parser.add_argument("--strict", action="store_true", help="Код 1 при неполном наборе зависимостей")
+    parser.add_argument("--require-system-font", action="store_true",
+                        help="Код 1, если Fontconfig не подтвердил точный GOST для просмотра и печати SVG и XLSX")
     args = parser.parse_args(argv)
     try:
         report = inspect_environment()
@@ -196,11 +237,16 @@ def main(argv=None):
             print("Python", report["python"])
             for row in report["packages"] + report["tools"]:
                 info = row.get("detail") or ("Нужно " + row["minimum"] + " и выше.")
-                print(row["name"], row["version"] or "—", "·", LABELS[row["status"]], "·", info)
+                label = row["name"] + (" (доп.)" if row.get("optional") else "")
+                print(label, row["version"] or "—", "·", LABELS[row["status"]], "·", info)
             for message in report["limitations"]:
                 print(message)
         if args.strict and (_version_numbers(report["python"])[:2] < MIN_PYTHON or
-                            any(row["status"] != "ok" for row in report["packages"] + report["tools"])):
+                            any(row["status"] != "ok" for row in report["packages"] + report["tools"]
+                                if not row.get("optional"))):
+            return 1
+        if args.require_system_font and not any(row["name"] == SYSTEM and row["status"] == "ok"
+                                               for row in report["tools"]):
             return 1
         return 0
     except (OSError, ValueError) as exc:
