@@ -39,14 +39,41 @@ class Lines(unittest.TestCase):
         self.assertIn('diagonal', g.caution)
         self.assertEqual(g.trace((0, 0), (5, 2))['status'], 'break')
 
-    def test_quarter_turns_and_skipped_orientations(self):
-        pin = ['pin', ['at', -2, 1, 0]]
-        for angle, expected in [(0, (8, 9)), (90, (9, 12)), (180, (12, 11)),
-                                (270, (11, 8)), (45, None)]:
-            sym = ['symbol', ['at', 10, 10, angle]]
-            self.assertEqual(rp.placement(sym, pin), expected)
-            self.assertIsNone(rp.placement(sym + [['mirror', 'x']], pin))
-            self.assertIsNone(rp.placement(sym, pin + [['hide', 'yes']]))
+    def test_asymmetric_pin_rotated_then_mirrored_on_sheet(self):
+        pin = ['pin', ['at', -5.08, 2.54, 0]]
+        for angle, plain, mx, my in [
+                (0, (14.92, 27.46), (14.92, 32.54), (25.08, 27.46)),
+                (90, (17.46, 35.08), (17.46, 24.92), (22.54, 35.08)),
+                (180, (25.08, 32.54), (25.08, 27.46), (14.92, 32.54)),
+                (270, (22.54, 24.92), (22.54, 35.08), (17.46, 24.92))]:
+            for axis, expected in [(None, plain), ('x', mx), ('y', my)]:
+                with self.subTest(angle=angle, axis=axis):
+                    sym = ['symbol', ['at', 20, 30, angle]]
+                    if axis:
+                        sym.append(['mirror', axis])
+                    self.assertEqual(rp.placement(sym, pin), expected)
+                    self.assertEqual(rp.placement(sym, pin + [['hide', 'no']]), expected)
+                    for hide in ['hide', ['hide', 'yes'], ['hide']]:
+                        self.assertIsNone(rp.placement(sym, pin + [hide]))
+
+    def test_unsupported_or_conflicting_geometry(self):
+        pin = ['pin', ['at', -5.08, 2.54, 0]]
+        for angle in [45, 135, 'nan', 'inf']:
+            self.assertIsNone(rp.placement(['symbol', ['at', 20, 30, angle]], pin))
+        sym = ['symbol', ['at', 20, 30, 90]]
+        for extra in [[['mirror', 'z']], [['mirror']], [['mirror', 'x', 'y']],
+                      [['mirror', 'x'], ['mirror', 'y']], [['mirror', 'x']] * 2,
+                      [['at', 0, 0, 0]]]:
+            self.assertIsNone(rp.placement(sym + extra, pin))
+        self.assertIsNone(rp.placement(sym, pin + [['at', 2, 3]]))
+        for extra in [[['number', '2']], []]:
+            body = pin + [['number', '1']] + extra
+            section = ['symbol', 'D_1_1', body]
+            if not extra:
+                section.append(body)
+            doc = ['kicad_sch', ['lib_symbols', ['symbol', 'L:D', section]],
+                   sym + [['mirror', 'x'], ['uuid', 'id'], ['lib_id', 'L:D']]]
+            self.assertEqual(rp.pin_points(doc, {'id': ('X1', '1')}), {})
 
     def test_trial_leaf_matching_series_pair(self):
         # Page 2 has a pair of components on a private middle node.

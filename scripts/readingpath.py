@@ -27,15 +27,34 @@ def point(row):
 
 
 def placement(symbol, pin):
-    (origin,) = children(symbol, 'at')
-    (at,) = children(pin, 'at')
-    x, y = point(origin)
-    u, v = point(at)
-    # KiCad symbol coordinates point up, page coordinates down.
-    angle = float(origin[3]) % 360 if len(origin) > 3 else 0
-    if angle % 90 or children(symbol, 'mirror') or 'hide' in pin or field(pin, 'hide') == 'yes':
+    """Project a library pin onto its sheet. An unknown transform is not an identity."""
+    for node in (symbol, pin):
+        if 'hide' in node or children(node, 'hide') not in ([], [['hide', 'no']]):
+            return None
+    mirrors = children(symbol, 'mirror')
+    if ('mirror' in symbol or mirrors not in ([], [['mirror', 'x']], [['mirror', 'y']])
+            or children(pin, 'mirror')):
         return None
+    try:
+        (origin,) = children(symbol, 'at')
+        (at,) = children(pin, 'at')
+        if len(origin) not in (3, 4) or len(at) not in (3, 4):
+            return None
+        x, y = point(origin)
+        u, v = point(at)
+        angle = float(origin[3]) % 360 if len(origin) == 4 else 0
+    except (ValueError, TypeError, OverflowError):
+        return None
+    if angle % 90:
+        return None
+    # Library Y points up. Rotate first, then reflect the displacement
+    # about the requested SHEET axis through the component's anchor.
     dx, dy = [(u, -v), (-v, -u), (-u, v), (v, u)][int(angle // 90)]
+    if mirrors:
+        if mirrors[0][1] == 'x':
+            dy = -dy
+        else:
+            dx = -dx
     return round(x + dx, 6), round(y + dy, 6)
 
 
@@ -54,13 +73,19 @@ def pin_points(doc, instances):
         lib = index.get(field(sym, 'lib_id'))
         if not lib or children(lib, 'extends'):
             continue
-        style = field(sym, 'body_style', field(sym, 'convert', '1'))
+        styles = children(sym, 'body_style') + children(sym, 'convert')
+        if len(styles) > 1 or (styles and len(styles[0]) != 2):
+            continue
+        style = styles[0][1] if styles else '1'
         for section in children(lib, 'symbol'):
             m = re.search(r'_(\d+)_(\d+)$', section[1])
             if not m or m[1] not in ('0', unit) or m[2] not in ('0', style):
                 continue
             for pin in children(section, 'pin'):
-                found[ref, field(pin, 'number')].append(placement(sym, pin))
+                numbers = children(pin, 'number')
+                for number in numbers:
+                    if len(number) > 1 and isinstance(number[1], str):
+                        found[ref, number[1]].append(placement(sym, pin) if len(numbers) == 1 else None)
     return {key: v[0] for key, v in found.items() if len(v) == 1 and v[0] is not None}
 
 

@@ -7,7 +7,7 @@ Exit 0 = covered routes agree, 1 = review, 2 = invalid / unsupported input.
 
 import argparse
 from collections import Counter, defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import json
 import math
 from pathlib import Path
@@ -17,7 +17,7 @@ import xml.etree.ElementTree as ET
 
 import compare_xml
 import projectaudit
-from inventory import parse, children
+from inventory import parse, children, field
 
 
 def _unit_pages(ref, component, units, numbers):
@@ -54,32 +54,91 @@ class Mark:
     align: str
     angle: float
     local: bool
+    face: str = ''
+    width: float = 0
+    height: float = 0
+    vertical: str = 'center'
+    kind: str = 'text'
+    paper: tuple = ()
+    scale: float = 1
+    unsupported: bool = False
 
 
-def _placement(node):
+def _placement(node, paper=()):
     (at,) = children(node, 'at')
     x, y = map(float, at[1:3])
     angle = float(at[3]) if len(at) > 3 else 0
     if not all(map(math.isfinite, (x, y, angle))):
         raise ValueError('Некорректные координаты межлистовой надписи')
     sides = {j for e in children(node, 'effects') for a in children(e, 'justify') for j in a[1:]}
-    if {'left', 'right'} <= sides:
+    if {'left', 'right'} <= sides or {'top', 'bottom'} <= sides:
         raise ValueError('Неоднозначная привязка межлистовой надписи')
     align = next(iter(sides & {'left', 'right'}), 'center')
-    return Mark(' '.join(node[1].split()), x, y, align, angle, node[0] == 'label')
+    vertical = next(iter(sides & {'top', 'bottom'}), 'center')
+    fonts = [f for e in children(node, 'effects') for f in children(e, 'font')]
+    font = fonts[0] if len(fonts) == 1 else ['font']
+    sizes = children(font, 'size')
+    w, h = map(float, sizes[0][1:3]) if len(sizes) == 1 else (0., 0.)
+    if not all(map(math.isfinite, (w, h))):
+        raise ValueError('Некорректный размер надписи')
+    face = field(font, 'face')
+    unsupported = ('mirror' in sides or 'bold' in font or field(font, 'bold') == 'yes'
+                   or '\n' in node[1] or (node[0] == 'text' and angle != 0)
+                   or len(children(font, 'face')) > 1)
+    return Mark(' '.join(node[1].split()), x, y, align, angle, node[0] == 'label',
+                face, w, h, vertical, node[0], paper, unsupported=unsupported)
 
 
-def _annotations(base, sheets):
+def _paper(doc):
+    rows = children(doc, 'paper')
+    if len(rows) != 1:
+        return ()
+    row = rows[0]
+    sizes = {'A0': (1189, 841), 'A1': (841, 594), 'A2': (594, 420),
+             'A3': (420, 297), 'A4': (297, 210), 'A5': (210, 148)}
+    if row[1] == 'User' and len(row) >= 4:
+        w, h = map(float, row[2:4])
+        if 0 < min(w, h) <= max(w, h) < 10000:
+            return w, h
+    pair = sizes.get(row[1], ())
+    return pair[::-1] if 'portrait' in row else pair
+
+
+def _on_page(mark, page):
+    """Translate the CAD anchor and scale to the *visible* PDF page in mm."""
+    scale = 1.
+    if mark.paper:
+        sx, sy = [side * MM / size for side, size in
+                  zip((page.mediabox.width, page.mediabox.height), mark.paper)]
+        if not (0 < sx and math.isclose(sx, sy, rel_tol=.002)):
+            return replace(mark, unsupported=True)
+        scale = (sx + sy) / 2
+    shift = page.cropbox_position
+    unit = page.rect.width / page.cropbox.width
+    return replace(mark, x=(mark.x*scale-shift.x*MM)*unit, y=(mark.y*scale-shift.y*MM)*unit,
+                   width=mark.width*scale*unit, height=mark.height*scale*unit, scale=scale*unit)
+
+
+def _annotations(base, sheets, names=()):
     """Keep authored addresses independent of the paint order and link layer."""
     data = {}
     for sheet in sheets:
         doc = parse(base / sheet['file'])
+        paper = _paper(doc)
         labels = [
-            _placement(t)
+            _placement(t, paper)
             for kind in ('global_label', 'label', 'hierarchical_label')
             for t in children(doc, kind)
         ]
-        marks = [_placement(t) for t in children(doc, 'text') if NUMBERS.fullmatch(t[1].strip())]
+        marks = []
+        for node in children(doc, 'text'):
+            value = ' '.join(node[1].split())
+            if value in names:
+                labels.append(_placement(node, paper))
+            elif NUMBERS.search(value):
+                mark = _placement(node, paper)
+                if _inline(mark, names) is not None:
+                    marks.append(mark)
         data[int(sheet['page'])] = marks, labels
     return data
 
@@ -132,13 +191,23 @@ def endpoints(root, xml):
         for pin in contacts:
             anchors.setdefault(locations[pin], pin)
         by_net[name] = anchors
-    return len(sheets), by_net, _annotations(root.resolve().parent, sheets)
+    return len(sheets), by_net, _annotations(root.resolve().parent, sheets, _names(by_net))
 
 
 # A single unzoned document with decimal sheet numbers. The geometric gates
 # below are an association heuristic, not drafting dimensions.
 NUMBERS = re.compile(r'\(\s*[0-9]+(?:\s*,\s*[0-9]+)*\s*\)')
 MM = 25.4 / 72
+
+
+def _names(nets):
+    """An XML token may identify several instances. Do not select one by page."""
+    names = defaultdict(list)
+    for net in sorted(nets):
+        for label in {net, net.rsplit('/', 1)[-1]}:
+            if label:
+                names[label].append(net)
+    return names
 
 
 def _inline(label, names):
@@ -196,13 +265,17 @@ def _nearby(box, candidates, segments):
     return peers
 
 
-def _link_status(label, text, page, links):
+def _link_status(label, text, page, links, signal=''):
     """Every digit of a multi-digit page number must hit the same annotation."""
     from linkview import destination
 
     normalized = ''.join(label.text.split())
     body = ''.join(text.split())
-    start = normalized.index(body)
+    # A legitimate net may itself end in "(1)". Associate the digits of
+    # "(1) SENSOR(1)" and "SENSOR(1) (1)" with the address, not the net.
+    name = ''.join(signal.split())
+    prefix = normalized == body + name if name else normalized.startswith(body)
+    start = 0 if prefix else len(normalized)-len(body)
     if len(normalized) != len(label.glyphs):
         return [(int(m[0]), 'glyphs', None) for m in re.finditer('[0-9]+', body)]
     data = []
@@ -228,12 +301,14 @@ def _link_status(label, text, page, links):
 
 
 def _cad_position(box, marks):
-    """Compare by position before reading the digits. Use mm at 1:1."""
+    """Compare by position before reading the digits. Work in printed mm."""
     x = {'left': box.x0, 'right': box.x1, 'center': (box.x0 + box.x1) / 2}
     return [
         k
         for k, m in enumerate(marks)
-        if m.angle == 0 and abs(m.x - x[m.align] * MM) < 1 and abs(m.y - (box.y0 + box.y1) * MM / 2) < 1.25
+        if m.angle == 0 and abs(m.x - x[m.align] * MM) < max(m.scale, .25*m.width)
+        and abs(m.y + {'bottom': -.8, 'top': .3, 'center': -.29}[m.vertical] * m.height
+                - (box.y0 + box.y1) * MM / 2) < max(1.25*m.scale, .5*m.height)
     ]
 
 
@@ -300,8 +375,9 @@ def _caption_box(label, signal, text, caption, connectors, segments, match):
     if signal:
         printed = ''.join(label.text.split())
         number = ''.join(text.split())
-        start = len(number) if printed.startswith(number) else 0
-        count = len(''.join(signal.split()))
+        caption_text = ''.join(signal.split())
+        start = len(number) if printed == number + caption_text else 0
+        count = len(caption_text)
         if len(printed) == len(label.glyphs) and count:
             glyphs = label.glyphs[start:start + count]
             box = fitz.Rect(glyphs[0])
@@ -315,8 +391,52 @@ def _caption_box(label, signal, text, caption, connectors, segments, match):
     return hits[0] if len(hits) == 1 else None
 
 
+def _read_contours(page, names, marks, cad_labels, printed, report):
+    """Supplement ordinary PDF text only at independently authored sites."""
+    from outlineproof import Reader
+
+    reader = None
+    has_hints = None
+    failures = set()
+    targets = list(enumerate(marks))
+    # A separate number needs its independently located signal too. Do
+    # not turn ordinary KiCad labels elsewhere into inter-sheet addresses.
+    numeric = [m for m in marks if NUMBERS.fullmatch(m.text)]
+    for lab in cad_labels:
+        if lab.text in names and lab.face and any(
+                abs(lab.y-m.y) <= max(6*m.scale, m.height*2.35)
+                and abs(lab.x-m.x) <= 8*m.scale+lab.width*(len(lab.text)+2) for m in numeric):
+            targets.append((None, lab))
+    for k, mark in targets:
+        address = k is not None
+        if any((bool(_inline(label, names)) if address else label.text in names)
+               and _cad_position(label.rect, [mark]) for label in printed if label.mode != -1):
+            continue
+        if not mark.face:
+            if has_hints is None:
+                has_hints = any(s['type'] == 3 for s in page.get_texttrace())
+            if not has_hints:
+                continue  # preserve source_unread for missing ordinary text
+        if reader is None:
+            reader = Reader(page)
+        label, issue = reader.read(mark)
+        if issue:
+            reason = issue['reason']
+            code = reason if reason.startswith('search_') else 'visibility_unconfirmed'
+            report['review'].append(dict(code=code, sheet=page.number+1,
+                                         mm=[round(mark.x, 3), round(mark.y, 3)],
+                                         text=mark.text, **issue))
+        if label:
+            printed.append(label)
+            report['outline_labels'] += int(address)
+        elif address:
+            failures.add(k)
+    return failures
+
+
 def _read_page(page, names, required, require_links, report, annotations, focus):
     from visualaudit import visible_labels, _paths
+    from outlineproof import search_issue
 
     index = page.number + 1
     if page.rotation:
@@ -327,14 +447,16 @@ def _read_page(page, names, required, require_links, report, annotations, focus)
         if sig not in seen:
             printed.append(label)
             seen.add(sig)
+    marks, cad_labels = ([_on_page(m, page) for m in group] for group in annotations)
+    report['source_labels'] += len(marks)
+    failures = _read_contours(page, names, marks, cad_labels, printed, report)
     connectors = [(label.text, label.rect) for label in printed if label.text in names]
     links = page.get_links()
     used = set()
-    marks, cad_labels = annotations
-    report['source_labels'] += len(marks)
     found = Counter()
     segments = None
     tags = None
+    trace = None
     for label in printed:
         inline = _inline(label, names)
         if inline is None:
@@ -357,8 +479,14 @@ def _read_page(page, names, required, require_links, report, annotations, focus)
         def review(code, **values):
             report['review'].append(dict(code=code, sheet=index, mm=xy, text=text, **values))
 
+        if label.mode in (0, 1):
+            if trace is None:
+                trace = [s for s in page.get_texttrace() if s['type'] == 3]
+            issue = search_issue(label, trace)
+            if issue:
+                review(issue['reason'], printed=label.text, **issue)
         report['labels'] += 1
-        data = _link_status(label, text, page, links)
+        data = _link_status(label, text, page, links, signal)
         targets = [target for target, _, _ in data]
         if len(set(targets)) != len(targets):
             review('duplicate_destination')
@@ -370,23 +498,31 @@ def _read_page(page, names, required, require_links, report, annotations, focus)
                 report['matched_links'] += 1
             elif require_links or status != 'none':
                 review('link_' + status, expected=dest)
+        # Match by CAD location and kind before comparing name or number.
+        matches = [k for k in _cad_position(label.rect, marks)
+                   if bool(signal) != bool(NUMBERS.fullmatch(marks[k].text))]
+        mark = None
+        if len(matches) == 1:
+            (k,) = matches
+            mark = marks[k]
+            found[k] += 1
+            authored = _inline(mark, names)
+            if found[k] > 1:
+                review('duplicate_print')
+            elif (not authored or authored[0] != signal or
+                  ''.join(mark.text.split()) != ''.join(label.text.split())):
+                review('source_changed', source=mark.text, printed=label.text)
+            else:
+                report['source_matched'] += 1
+        elif matches:
+            review('source_uncertain')
         if signal:
             near = [(signal, 'inline')]
         else:
             if segments is None:
                 segments, _ = _paths(page)
             near = _nearby(label.rect, connectors, segments)
-            matches = _cad_position(label.rect, marks)
-            if len(matches) == 1:
-                (k,) = matches
-                mark = marks[k]
-                found[k] += 1
-                if found[k] > 1:
-                    review('duplicate_print')
-                elif ''.join(mark.text.split()) != ''.join(text.split()):
-                    review('source_changed', source=mark.text)
-                else:
-                    report['source_matched'] += 1
+            if mark is not None:
                 if tags is None:
                     tags = list(_tag_frames(page))
                 confirmed = _cad_adjacent(label.rect, mark, cad_labels, connectors, tags)
@@ -396,8 +532,6 @@ def _read_page(page, names, required, require_links, report, annotations, focus)
                         review('caption_changed', source=authored, printed=painted)
                     elif len(near) > 1:
                         near = [(painted, 'cad_row')]
-            elif matches:
-                review('source_uncertain')
         if len(near) != 1 or len(names[near[0][0]]) != 1:
             review('label_uncertain', candidates=sorted({n for t, _ in near for n in names[t]}))
             continue
@@ -417,7 +551,7 @@ def _read_page(page, names, required, require_links, report, annotations, focus)
             focus.append((index, net, xy, box, dest, view))
     report['other_links'] += len(links) - len(used)
     for k, m in enumerate(marks):
-        if not found[k]:
+        if not found[k] and k not in failures:
             report['review'].append(dict(code='source_unread', sheet=index, mm=[m.x, m.y], text=m.text))
 
 
@@ -510,11 +644,7 @@ def inspect(pdf, pages, endpoints_by_name, annotations=None, *, common=(), requi
         del required[name]
     if not required:
         raise ValueError('Не осталось межлистовых цепей для проверки адресов')
-    names = defaultdict(list)
-    for net in sorted(endpoints_by_name):
-        for label in {net, net.rsplit('/', 1)[-1]}:
-            if label:
-                names[label].append(net)
+    names = _names(endpoints_by_name)
     result = dict(
         pages=pages,
         common=sorted(common),
@@ -523,6 +653,7 @@ def inspect(pdf, pages, endpoints_by_name, annotations=None, *, common=(), requi
         terminal_pages=sum(map(len, required.values())),
         source_labels=0,
         source_matched=0,
+        outline_labels=0,
         anchors={net: dict(sorted(data.items())) for net, data in sorted(required.items())},
         require_links=require_links,
         require_focus=require_focus,

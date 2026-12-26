@@ -290,6 +290,66 @@ def visible_labels(page):
             if area.contains(label.rect) and not _lost_glyphs(label, proof, masks)]
 
 
+def printed_outlines(display, area, paths, height):
+    """Compare final pixels, including annotations, with isolated verified paths.
+
+    Only the inter-sheet checker calls this, after shape and CAD checks.
+    No trace (including render mode 3) is promoted to a visible label.
+    The reference contains *only* the proposed glyph paths on blank paper.
+    """
+    boxes = [p['rect'] for p in paths]
+    rect = _union(boxes)
+    if not area.contains(rect):
+        return dict(reason='cropped')
+    scale = min(40, 100 / height)
+    margin = .045 * height
+    clip = (rect + (-margin, -margin, margin, margin)) & area
+    if (clip.width * scale > 10000 or clip.height * scale > 320
+            or min(box.height * scale for box in boxes) < 3):
+        return dict(reason='resolution')
+    matrix = fitz.Matrix(scale, scale)
+    # Render on the same pixel grid to distinguish extra ink (e.g. another
+    # digit, a line or an opaque fill) from antialiasing at a glyph edge.
+    with fitz.open() as ref:
+        page = ref.new_page(width=area.width, height=area.height)
+        shape = page.new_shape()
+        for path in paths:
+            for _, a, b in path['items']:
+                shape.draw_line(a, b)
+            shape.finish(color=None, fill=(0, 0, 0), closePath=False,
+                         even_odd=path.get('even_odd', False))
+        shape.commit()
+        ideal = page.get_pixmap(matrix=matrix, clip=clip, colorspace=fitz.csGRAY)
+    final = display.get_pixmap(matrix=matrix, clip=clip, colorspace=fitz.csGRAY, alpha=False)
+    if final.irect != ideal.irect:
+        return dict(reason='crop_grid')
+    black, paint = ideal.samples_mv, final.samples_mv
+    # Test each character, not the average for the whole line. A missing
+    # thin '1' must not disappear in a score for a long caption.
+    worst = (0., 0)
+    for k, box in enumerate(boxes):
+        roi = (box * scale).irect & ideal.irect
+        inside = lost = 0
+        for y in range(roi.y0, roi.y1):
+            pos = (y-ideal.y) * ideal.stride + roi.x0-ideal.x
+            for i in range(pos, pos + roi.width):
+                if black[i] < 30:
+                    inside += 1
+                    lost += paint[i] > 170
+        if inside < 6:
+            return dict(reason='resolution', glyph_index=k+1)
+        # Italic bounding boxes can overlap. Report the most affected
+        # sign rather than the first neighbouring box touched by a mask.
+        worst = max(worst, (lost/inside, k))
+    fraction, k = worst
+    if fraction > .01:
+        return dict(reason='missing_ink', glyph_index=k+1, lost_fraction=round(fraction, 3),
+                    glyph_mm=[round(v * MM, 3) for v in boxes[k].tl])
+    if any(b > 235 and p < 150 for b, p in zip(black, paint)):
+        return dict(reason='extra_ink')
+    return None
+
+
 def _outside_frame(label, page):
     """Approximate print area for ordinary one-sided forms. Allow service inscriptions."""
     r = label.rect * page.rotation_matrix * MM

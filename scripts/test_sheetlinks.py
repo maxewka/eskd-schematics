@@ -199,6 +199,63 @@ class Routes(unittest.TestCase):
         self.assertIn('source_changed', bad['reviews_by_code'])
         self.assertIn('off_route', bad['reviews_by_code'])
 
+    def test_authored_whole_address_and_literal_net(self):
+        src = self.folder / 'sample.kicad_sch'
+        src.write_text(
+            '(kicad_sch (paper "A4") (text "CLK (2, 10)" (at 30 25 0)'
+            ' (effects (font (face "OpenGOST type A") (size 2.5 2.5)) (justify left bottom)))'
+            ' (text "(1) CLK" (at 100 25 0)) (text "(7)" (at 60 40 0))'
+            ' (text "SENSOR(1)" (at 62 50 0)) (text "SENSOR(1) (2)" (at 20 85 0))'
+            ' (text "NOTE (1)" (at 60 60 0)))', encoding='utf-8')
+        names = sl._names(['CLK', 'SENSOR', 'SENSOR(1)'])
+        sheet = dict(page=1, file=src.name)
+        marks, labels = sl._annotations(self.folder, [sheet], names)[1]
+        self.assertEqual([sl._inline(m, names) for m in marks],
+                         [('CLK', '(2, 10)'), ('CLK', '(1)'), ('', '(7)'), ('SENSOR(1)', '(2)')])
+        self.assertEqual([l.text for l in labels], ['SENSOR(1)'])
+        self.assertIsNone(sl._inline(labels[0], names))
+        self.assertEqual((marks[0].face, marks[0].vertical, marks[0].height),
+                         ('OpenGOST type A', 'bottom', 2.5))
+
+    def test_combined_cad_match_before_reading_numbers(self):
+        mapping = {i: ([sl.Mark(t, 60*sl.MM, 61*sl.MM, 'left', 0, False)], [])
+                   for i, t in enumerate(('CLK (2)', '(1) CLK'), 1)}
+        ok = self.verify(links=True, annotations=mapping)
+        self.assertEqual((ok['source_labels'], ok['source_matched'], ok['review']), (2, 2, []))
+        bad = self.verify(('CLK (1)', '(1) CLK'), annotations=mapping)
+        self.assertIn('source_changed', bad['reviews_by_code'])
+        ambiguous = {'/A/CLK': CLOCK['CLK'], '/B/CLK': {2: ('X2', '1')}}
+        dupe = self.verify(chan=ambiguous, annotations=mapping)
+        self.assertEqual(dupe['reviews_by_code']['label_uncertain'], 2)
+
+    def test_literal_parentheses_do_not_consume_the_click(self):
+        names = {'SENSOR(1)': CLOCK['CLK']}
+        def clicks(doc):
+            for i, prefix in enumerate(('SENSOR(1) (', '(')):
+                x = 60 + fitz.get_text_length(prefix, fontsize=12)
+                doc[i].insert_link(dict(kind=fitz.LINK_GOTO, page=1-i, to=fitz.Point(0,0),
+                                        **{'from': fitz.Rect(x, 52, x+7, 69)}))
+        r = self.verify(('SENSOR(1) (2)', '(1) SENSOR(1)'), names, edit=clicks, require_links=True)
+        self.assertEqual((r['matched_links'], r['numbers'], r['review']), (2, 2, []))
+
+    def test_mirrored_or_rotated_cad_text_not_inferred_from_search(self):
+        from outlineproof import Reader
+        with fitz.open() as doc:
+            page = doc.new_page()
+            page.insert_text((60, 65), 'CLK (2)', render_mode=3)
+            reader = Reader(page)
+            for flag, angle in [(True, 0), (False, 90)]:
+                mark = sl.Mark('CLK (2)', 60*sl.MM, 61*sl.MM, 'left', angle, False,
+                               'OpenGOST type A', 2.5, 2.5, unsupported=flag)
+                self.assertEqual(reader.read(mark), (None, dict(reason='unsupported_outline_style')))
+
+    def test_selectable_address_disagrees_with_hidden_duplicate(self):
+        def extra(doc):
+            doc[0].insert_text((60,65), 'CLK (7)', fontsize=12, render_mode=3)
+        r = self.verify(links=True, edit=extra)
+        self.assertEqual(r['reviews_by_code'], {'search_mismatch': 1})
+        self.assertEqual((r['labels'], r['matched_links']), (2, 2))
+
     def test_loss_of_one_occurrence_surfaces_even_when_route_survives(self):
         marks = [sl.Mark('(2)', 30, 50, 'left', 0, False)]
         r = self.verify(annotations={1: (marks, []), 2: ([], [])})
