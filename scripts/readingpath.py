@@ -177,13 +177,13 @@ def contact(key):
     return '.'.join(key)
 
 
-def evaluate(root, xml, pairs=(), *, common=(), pdf=None, fit_mm=None):
+def _draught(root, xml, pairs, common, pdf, fit_mm, comparing):
     common = set(common)
     sheets, parts, locations, groups = source_pins(root, xml)
     names = {p: name for pins, name in groups.items() for p in pins}
     if set(common) - set(names.values()):
         raise ValueError(f'Нет цепей {sorted(set(common) - set(names.values()))}')
-    if not pairs and not any(len(pins) > 1 and n not in common for pins, n in groups.items()):
+    if not pairs and not comparing and not any(len(pins) > 1 and n not in common for pins, n in groups.items()):
         raise ValueError('Нет не исключённых цепей с двумя и более контактами')
     units = defaultdict(dict)
     for ref, part in parts.items():
@@ -245,11 +245,78 @@ def evaluate(root, xml, pairs=(), *, common=(), pdf=None, fit_mm=None):
     reduced = [i for i in pages if pages[i].get('fit', {}).get('scale', 1.) < .999]
     attention = bool(unknown or limits or faults or size_issues or reduced or
                      (any(r['status'] != 'line' for r in rows) if pairs else gaps))
-    return dict(pages=list(pages.values()), terminals=len(locations), localized=len(points),
+    report = dict(pages=list(pages.values()), terminals=len(locations), localized=len(points),
                 unplaced=list(map(contact, unknown)), collisions=faults, sizes_to_review=size_issues,
                 reduced_at_fit=reduced,
                 pairs=rows, counts=dict(Counter(r['status'] for r in rows)), common=sorted(set(common)),
                 separated=gaps, try_together=options, review=attention)
+    # A missing pin, two nets on one line, or ambiguous wires invalidate
+    # comparisons even on a net excluded from layout suggestions.
+    if unknown or limits or faults:
+        return report, None
+    joined, at = {}, defaultdict(set)
+    for pin, pt in points.items():
+        page = locations[pin]
+        joined[pin] = page, lines[page].region(pt)
+        at[page, pt].add(pin)
+    stacked = {frozenset(v) for v in at.values() if len(v) > 1}
+    return report, (names, joined, stacked)
+
+
+def _partitions(mapping):
+    groups = defaultdict(list)
+    for pin, key in mapping.items():
+        groups[key].append(pin)
+    return groups
+
+
+def _pairs(parts):
+    return sum(len(g) * (len(g) - 1) // 2 for g in parts)
+
+
+def _splits(names, together, apart):
+    # Count pairs using partitions, without enumerating every possible
+    # path through a large power net. Include sheet changes explicitly.
+    result = []
+    for (page, _), group in sorted(_partitions(together).items()):
+        split = _partitions({pin: apart[pin] for pin in group})
+        if len(split) > 1:
+            result.append(dict(net=names[group[0]], together_on=page,
+                               pairs=_pairs([group]) - _pairs(split.values()),
+                               apart=[dict(sheet=i, pins=sorted(map(contact, v)))
+                                      for (i, _), v in sorted(split.items())]))
+    return result
+
+
+def compare_routes(before, after):
+    """Compare visible wire groups including supplies, returns and moved pages."""
+    if before is None or after is None:
+        return dict(comparable=False, reason='incomplete_geometry')
+    old_names, old, stacked = before
+    names, new, stacks = after
+    if old_names != names:
+        return dict(comparable=False, reason='pin_or_net_change')
+    if stacked != stacks:
+        return dict(comparable=False, reason='stack_change')
+    lost = _splits(names, old, new)
+    gained = _splits(names, new, old)
+    shared = _pairs(stacks)
+    return dict(comparable=True, stacked_pairs=shared,
+                line_before=_pairs(_partitions(old).values()) - shared,
+                line_after=_pairs(_partitions(new).values()) - shared,
+                lost_pairs=sum(x['pairs'] for x in lost), gained_pairs=sum(x['pairs'] for x in gained),
+                lost=lost, gained=gained)
+
+
+def evaluate(root, xml, pairs=(), *, common=(), pdf=None, fit_mm=None, before=None):
+    report, now = _draught(root, xml, pairs, common, pdf, fit_mm, before is not None)
+    if before is not None:
+        _, previous = _draught(*before, (), (), None, None, True)
+        delta = compare_routes(previous, now)
+        report['comparison'] = delta
+        if not delta['comparable'] or delta['lost_pairs']:
+            report['review'] = True
+    return report
 
 
 def main():
@@ -259,12 +326,15 @@ def main():
     ap.add_argument('--pair', nargs=2, action='append', default=[], metavar=('X1.1', 'U1.2'),
                     help='Одна цепь, два физических вывода из XML. Можно повторять')
     ap.add_argument('--common', action='append', default=[], help='Исключить из подсказок, сохранив проверку пар')
+    ap.add_argument('--before', nargs=2, type=Path, metavar=('ROOT', 'XML'),
+                    help='Прежняя схема и её XML. Сверить все локальные связи, включая общие цепи')
     ap.add_argument('--pdf', type=Path, help='Э3 по порядку листов для сравнения номинальных форматов')
     ap.add_argument('--fit-mm', nargs=2, type=float, metavar=('W', 'H'),
                     help='Ширина и высота доступной области печати в мм, с поворотом листа')
     args = ap.parse_args()
     try:
-        report = evaluate(args.root, args.xml, args.pair, common=args.common, pdf=args.pdf, fit_mm=args.fit_mm)
+        report = evaluate(args.root, args.xml, args.pair, common=args.common, pdf=args.pdf,
+                          fit_mm=args.fit_mm, before=args.before)
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return 1 if report['review'] else 0
     except (OSError, ValueError, RuntimeError, IndexError, KeyError, TypeError, ET.ParseError, ImportError) as err:

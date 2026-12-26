@@ -124,6 +124,55 @@ class Reader(unittest.TestCase):
         self.assertEqual(self.run_reader('--common', 'typo').returncode, 2)
         self.assertEqual(before, {p: p.read_bytes() for p in self.folder.iterdir()})
 
+    def test_return_is_not_excluded_from_comparison(self):
+        old = self.folder / 'old.kicad_sch'
+        old.write_bytes(self.root.read_bytes())
+        src = old.read_text(encoding='utf-8')
+        self.root.write_text(src.replace('(xy 40 30)', '(xy 35 30)'), encoding='utf-8')
+        bad = self.run_reader('--common', 'A', '--before', old, self.xml)
+        self.assertEqual(bad.returncode, 1, bad.stderr)
+        report = json.loads(bad.stdout)
+        self.assertFalse(report['separated'])
+        delta = report['comparison']
+        self.assertTrue(delta['comparable'])
+        self.assertEqual((delta['line_before'], delta['lost_pairs'], delta['line_after']), (1, 1, 0))
+        self.assertEqual(delta['lost'][0]['net'], 'A')
+        rev = rp.evaluate(old, self.xml, before=(self.root, self.xml))
+        self.assertEqual(rev['comparison']['gained_pairs'], 1)
+        self.assertFalse(rev['review'])
+        self.root.write_text(src[:-1] + '(wire (pts (xy 40 30) (xy 50 30))))', encoding='utf-8')
+        failed = rp.evaluate(old, self.xml, before=(self.root, self.xml))
+        self.assertTrue(failed['review'])
+        self.assertEqual(failed['comparison'], {'comparable': False, 'reason': 'incomplete_geometry'})
+
+    def test_all_pairs_move_stack_and_simultaneous_loss(self):
+        a,b,c,d,e = pins = [('X', str(i)) for i in range(5)]
+        labels = {p: 'GND' for p in pins}
+        left, right, third = (1,(0,0)), (1,(2,0)), (2,(0,0))
+        together = {a:left, b:left, c:left, d:right, e:right}
+        apart = {a:left, b:left, c:third, d:third, e:third}
+        stack = {frozenset([a,b])}
+        base = (labels, together, stack)
+        delta = rp.compare_routes(base, (labels, apart, stack))
+        self.assertEqual(delta['lost_pairs'], 2)
+        self.assertEqual(delta['gained_pairs'], 2)
+        self.assertEqual((delta['line_before'], delta['line_after']), (3,3))
+        self.assertEqual(delta['stacked_pairs'], 1)
+        self.assertEqual(delta['lost'][0]['together_on'], 1)
+        self.assertEqual(delta['gained'][0]['together_on'], 2)
+        self.assertEqual(rp.compare_routes(base, (labels, apart, set()))['reason'], 'stack_change')
+        self.assertEqual(rp.compare_routes(base, ({**labels, a:'PE'}, apart, stack))['reason'],
+                         'pin_or_net_change')
+
+    def test_large_group_without_pair_expansion(self):
+        labels = {('X',str(i)): '0V' for i in range(4096)}
+        old = {k:(1,(0,0)) for k in labels}
+        new = {k:(1+int(k[1])%2,(0,0)) for k in labels}
+        delta = rp.compare_routes((labels,old,set()),(labels,new,set()))
+        self.assertEqual(len(delta['lost']), 1)
+        self.assertEqual(delta['lost_pairs'], 2048**2)
+        self.assertEqual(delta['line_before'] - delta['line_after'], delta['lost_pairs'])
+
     def test_unrelated_label_and_stale_short(self):
         src = self.root.read_text(encoding='utf-8')
         self.root.write_text(src.replace('(xy 40 30)', '(xy 35 30)'), encoding='utf-8')
