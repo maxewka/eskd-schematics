@@ -2,6 +2,8 @@
 import argparse
 from collections import defaultdict
 import csv
+from decimal import Decimal
+from fractions import Fraction
 import json
 from pathlib import Path
 import re
@@ -11,7 +13,7 @@ import xml.etree.ElementTree as ET
 import compare_xml
 from inventory import order
 from listdata import read_items
-from partproof import assess, ratings
+from partproof import assess, ratings, value_si
 import partfields
 
 
@@ -53,6 +55,38 @@ def numbering(parts, aliases):
     return names, {k: v for k, v in sorted(starts.items()) if v != 1}
 
 
+_TOTAL = re.compile(r"(Суммарно|Параллельно|Последовательно)\b\s*[:=]?\s*"
+                    r"((?:[0-9]|[.,R][0-9]).*)", re.I | re.S)
+
+
+def total_notes(refs, rows, mode, exact):
+    """Keep provenance even for identical notes on distinct banks on the same rail."""
+    marked = defaultdict(list)
+    for ref in refs:
+        if ref in rows and _TOTAL.fullmatch(rows[ref].note):
+            marked[rows[ref].note].append(ref)
+    for note, found in marked.items():
+        term, value = _TOTAL.fullmatch(note).groups()
+        declared = value_si(refs[0], value)
+        direction = {"параллельно": "parallel", "последовательно": "series"}.get(term.lower())
+        # A note carried by only some items cannot be checked against the total
+        # of the surrounding group. The same applies to the inferred direction.
+        if len(found) != len(refs):
+            result = "partial"
+        elif direction and direction != mode.split("_")[0]:
+            result = "direction"
+        elif exact is None or declared is None:
+            result = "unknown"
+        elif exact == declared:
+            result = "same"
+        elif declared and 2 * abs(exact - Fraction(declared)) <= Fraction(10) ** declared.as_tuple().exponent:
+            result = "rounding"
+        else:
+            result = "different"
+        yield dict(refs=found, note=note, result=result,
+                   declared_si=str(declared) if declared is not None else None)
+
+
 def candidates(parts, groups, rows):
     """Propose checks, never infer a design requirement from shared rails.
 
@@ -82,15 +116,19 @@ def candidates(parts, groups, rows):
         values = [ratings(r, parts[r]["value"]) for r in refs]
         total = None
         if all(len(x) == 1 for x in values):
-            numbers = [next(iter(v)) for v in values]
+            numbers = [Fraction(next(iter(v))) for v in values]
             if (k == "R") == (mode == "series"):
                 total = sum(numbers)
             elif all(numbers):
                 total = 1 / sum(1 / n for n in numbers)
+            elif k == "R":
+                total = Fraction(0)
         notes = sorted({rows[r].note for r in refs if r in rows and rows[r].note})
         noted = set().union(*(ratings(refs[0], note) for note in notes))
         return dict(mode=mode, refs=refs, nodes=nets, unit="Ф" if k == "C" else "Ом",
-                    equivalent_si=None if total is None else str(total.normalize()),
+                    equivalent_si=None if total is None else str(
+                        (Decimal(total.numerator) / total.denominator).normalize()),
+                    total_notes=list(total_notes(refs, rows, mode, total)),
                     notes=notes, noted_si=sorted(str(x.normalize()) for x in noted))
 
     for (kind, pair), refs in sorted(by_pair.items()):
@@ -227,6 +265,13 @@ def review(xml, *, aliases=None, table=None, root=None, position_field="Referenc
         report["quantity_column"] = sum(x.quantity for x in items)
         report["zero_quantity"] = [k for k, v in rows.items() if not v.quantity]
     report["candidates_to_review"] = list(candidates(parts, groups, rows))
+    # DNP, a tap or a broken connection may leave a declared total without
+    # even a proposed grouping. Do not lose that declaration on successful exit.
+    covered = {ref for group in report["candidates_to_review"] for ref in group["refs"]}
+    for ref, row in rows.items():
+        if row.prefix in ("R", "C") and ref not in covered and _TOTAL.fullmatch(row.note):
+            report["review"].append(dict(code="total_scope", ref=ref, note=row.note,
+                message="Для примечания нет простой группы. Проверь схему, ответвления и монтаж"))
     if svgs and (root is None or pdf is None):
         raise ValueError("--svg требует --root и --pdf")
     if contacts is not None and (root is None or pdf is None):
