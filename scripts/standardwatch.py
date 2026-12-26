@@ -592,44 +592,86 @@ def _search_plan(docs, refresh, state, today, mode, limit):
     return scheduled + [q for _,q in waiting[:max(0,limit-len(refresh))]]
 
 
+def _cited(text):
+    """Split a line at edition boundaries, preserving repeated citations."""
+    text = re.sub(r'\[([^][]+)\]\([^)]*\)', r'\1', text)
+    text = ' '.join(text.translate(str.maketrans('‐‑–—−', '-----')).split())
+    text = text.replace('**', '').replace('__', '').replace('`', '')
+    matches = list(EDITION.finditer(text))
+    for i, match in enumerate(matches):
+        end = matches[i+1].start() if i+1 < len(matches) else len(text)
+        phrase = text[match.end():end].strip().lstrip('|-:, ').lower().replace('ё','е')
+        # A partial restriction or early-use condition in another sentence
+        # must not be attributed to this standard. Do not split dates at dots.
+        sentence = re.split(r'[!;]|\.(?![0-9])(?=\s|$)', phrase, 1)[0]
+        yield match[0], '' if '?' in sentence else sentence
+
+
+def _claim(phrase, card):
+    status = card['status'].casefold().replace('ё','е')
+    label = re.match(r'(действует только в рф|действует|отменен|заменен|утратил силу в рф|'
+                     r'срок действия истек|принят|не действует)\b',phrase)
+    if label:
+        state = label[1]
+        if state == 'действует' and re.match(r'действует с \d', phrase):
+            pass  # May describe a future effective date, checked independently below.
+        elif state == 'не действует':
+            if status.startswith('действует'):
+                yield 'Сверь утверждение со статусом «'+card['status']+'»'
+        elif state != status and not (state == 'действует' and status == 'действует только в рф'):
+            yield 'Сверь утверждение со статусом «'+card['status']+'»'
+        elif state.startswith('действует') and re.search(r'без исключений|в полном объеме',phrase):
+            if card['partial'] != '-' or card['withdrawn'] != '-':
+                yield 'В карточке есть частичное ограничение'
+    d = re.match(r'(?:введен в действие|вступает в силу|вводится в действие|дата введения'
+                 r'(?: в действие)?|действует с)\s*[:|-]?\s*(?:с\s+)?'
+                 r'(\d{1,2}\.\d{1,2}\.\d{4}|\d{4}-\d{2}-\d{2})\b',phrase)
+    if d:
+        try:
+            actual = datetime.strptime(d[1],'%d.%m.%Y').date() if '.' in d[1] else date.fromisoformat(d[1])
+        except ValueError:
+            yield 'Неверная календарная дата введения '+d[1]
+        else:
+            if not card['effective']:
+                yield 'Дата введения не подтверждена карточкой'
+            elif actual.isoformat() != card['effective']:
+                yield 'Проверь дату введения, в карточке '+date.fromisoformat(card['effective']).strftime('%d.%m.%Y')
+    if 'с правом досрочного применения' in card.get('note','').lower() and re.fullmatch(
+            r'(?:принят )?(?:без права досрочного применения|досрочное применение (?:запрещено|'
+            r'не допускается|не разрешено)|нельзя применять досрочно)', phrase.strip(' |')):
+        yield 'Сверь условие досрочного применения с карточкой и решением по изделию'
+
+
 def claims(text, item):
     """Only explicit claims. A historical reference alone is not a contradiction."""
-    card=item['card']
-    if not card:
-        return
-    m=re.search(re.escape(item['name'])+r'(?:\]\([^)]*\))?\s*(?:[|—:-]\s*)?'
-                r'(действует|отмен[её]н|замен[её]н|утратил силу в РФ|принят|введ[её]н в действие|'
-                r'вступает в силу|вводится в действие)\b',text,re.I)
-    if not m:
-        return
-    label=m[1].casefold().replace('ё','е')
-    status=card['status'].casefold().replace('ё','е')
-    if label in ('введен в действие','вступает в силу','вводится в действие'):
-        d=re.match(r'\s*(?:с\s+)?(\d{2}\.\d{2}\.\d{4})',text[m.end(1):])
-        if d and card['effective']:
-            expected=date.fromisoformat(card['effective']).strftime('%d.%m.%Y')
-            if d[1]!=expected:
-                yield 'Проверь дату введения, в карточке '+expected
-    elif label!=status and not (label=='действует' and status=='действует только в рф'):
-        yield 'Сверь утверждение со статусом «'+card['status']+'»'
-    elif label=='действует' and ('без исключений' in text.lower() or 'в полном объёме' in text.lower()):
-        if card['partial']!='-' or card['withdrawn']!='-':
-            yield 'В карточке есть частичное ограничение'
+    if item['card']:
+        for name, phrase in _cited(text):
+            if key(name) == key(item['name']):
+                yield from _claim(phrase, item['card'])
 
 
 def impact(rows):
     # Index explicit edition references once, including places without clause cards.
-    issues=[]
-    index = {key(r['name']):r for r in rows}
-    for file in [ROOT/'SKILL.md',*sorted(REF.glob('*.md'))]:
+    issues = []
+    index = {key(r['name']): r for r in rows}
+    guides = [p for p in (ROOT/'README.md', ROOT/'TOOLS.md') if p.is_file()]
+    for file in [ROOT/'SKILL.md', *guides, *sorted(REF.glob('*.md'))]:
         for i,line in enumerate(file.read_text(encoding='utf8').splitlines(),1):
-            for name in sorted({m[0] for m in EDITION.finditer(line)}):
+            if not ('ГОСТ' in line or 'Р ' in line or 'Р\u00a0' in line):
+                continue
+            seen = set()
+            for name, phrase in _cited(line):
                 item = index.get(key(name))
-                if item is not None:
+                if item is None:
+                    continue
+                if key(name) not in seen:
                     item.setdefault('mentions',[]).append(f'{file.name}:{i}')
-                    for msg in claims(line,item):
-                        issues.append(dict(file=file.name,line=i,message=name+' · '+msg,
-                                           source=item['card']['url'],checked=item['card']['checked']))
+                    seen.add(key(name))
+                if not item['card']:
+                    continue
+                for msg in _claim(phrase, item['card']):
+                    issues.append(dict(file=file.name,line=i,message=name+' · '+msg,
+                                       source=item['card']['url'],checked=item['card']['checked']))
     return issues
 
 

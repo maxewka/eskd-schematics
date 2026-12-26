@@ -29,6 +29,51 @@ def listing(number, labels):
 
 
 class Monitor(TestCase):
+    def test_each_local_claim_is_checked(self):
+        limited = dict(name=DOC, card=sample(partial='п. 5'))
+        text = f'{DOC} действует. ГОСТ 2.701-2008 действует без исключений.'
+        self.assertFalse(list(w.claims(text,limited)))
+        repeated = f'{DOC} действует. **ГОСТ\u00a02.702‑2011** отменён.'
+        self.assertEqual(len(list(w.claims(repeated,limited))),1)
+        self.assertFalse(list(w.claims(f'{DOC} отменён?', limited)))
+        self.assertTrue(list(w.claims(f'[{DOC}](https://example.org) не действует',limited)))
+
+    def test_dates_are_checked_independently_of_status(self):
+        item = dict(name=DOC, card=sample(status='Принят',effective='2030-10-01'))
+        for phrase in ('действует с 1.10.2030','вступает в силу 2030-10-01',
+                       'дата введения в действие — 01.10.2030'):
+            self.assertFalse(list(w.claims(f'{DOC} {phrase}',item)))
+        for phrase in ('введён в действие с 30.02.2030', 'дата введения 01.10.2020',
+                       'действует с 2029-10-01'):
+            self.assertEqual(len(list(w.claims(f'{DOC} {phrase}',item))),1)
+        item['card']['effective']=''
+        self.assertTrue(list(w.claims(f'{DOC} дата введения 1.10.2030',item)))
+
+    def test_early_use_is_a_right_not_a_project_decision(self):
+        item = dict(name=DOC, card=sample(status='Принят',note='с правом досрочного применения'))
+        for phrase in ('принят без права досрочного применения','досрочное применение запрещено',
+                       'досрочное применение не допускается', 'нельзя применять досрочно'):
+            self.assertTrue(list(w.claims(f'{DOC} — {phrase}.', item)))
+        for phrase in ('принят с правом досрочного применения',
+                       'досрочное применение запрещено договором',
+                       'досрочное применение не допускается для этой сборки'):
+            self.assertFalse(list(w.claims(f'{DOC} {phrase}', item)))
+        item['card']['note']='-'
+        self.assertFalse(list(w.claims(f'{DOC} досрочное применение запрещено',item)))
+
+    def test_mentions_and_locator_for_guide_conflict(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root/'references').mkdir()
+            (root/'SKILL.md').write_text('См. '+DOC,encoding='utf8')
+            (root/'TOOLS.md').write_text(f'# Применение\n{DOC} действует. {DOC} отменён.',encoding='utf8')
+            (root/'README.md').write_text(f'{DOC} введён в действие 01.01.2012',encoding='utf8')
+            row = dict(name=DOC,card=sample())
+            with patch.object(w,'ROOT',root),patch.object(w,'REF',root/'references'):
+                hit, = w.impact([row])
+            self.assertEqual((hit['file'],hit['line'],hit['source']),('TOOLS.md',2,URL))
+            self.assertEqual(row['mentions'],['SKILL.md:1','README.md:1','TOOLS.md:2'])
+
     def test_strict_identity(self):
         for changed in [DATA+DATA, DATA.replace(DOC,'ГОСТ Р 2.702-2011'), DATA.replace('Действует','Не Принят'),
                         DATA.replace('Дата принятия в МГС',''), '<html>Авторизация</html>',
