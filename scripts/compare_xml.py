@@ -46,7 +46,9 @@ def mapping(path, old_col, new_col):
         return table
 
 
-def load(path):
+def load(path, *, component_fields=()):
+    """Read the electrical graph. Allow explicit extra fields for PE3 review."""
+    component_fields = tuple(dict.fromkeys(("MPN", "LCSC", *component_fields)))
     doc = ET.parse(path)
     if doc.getroot().tag != "export":
         raise ValueError(f"{path}. Нужен экспорт KiCad XML")
@@ -69,7 +71,9 @@ def load(path):
         meta = {key: c.findtext(key) or '' for key in ('value', 'footprint')}
         for flag in ('dnp', 'exclude_from_bom', 'exclude_from_board'):
             meta[flag] = flag in props and props[flag].lower() not in ('no', 'false', '0')
-        for key in ('MPN', 'LCSC'):
+        for key in component_fields:
+            if key in meta:
+                raise ValueError(f"{ref}. Поле {key} совпадает с основным свойством")
             if key in props and key in fields and props[key] != fields[key]:
                 raise ValueError(f'{path}: {ref}, несогласованное поле {key}')
             meta[key] = props.get(key, fields.get(key, ''))

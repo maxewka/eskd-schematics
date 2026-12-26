@@ -1,6 +1,7 @@
 """Проверка Э3 и ПЭ3 одной платы в общей области нумерации. Только чтение."""
 import argparse
 from collections import defaultdict
+from decimal import Decimal
 import csv
 import json
 from pathlib import Path
@@ -11,7 +12,41 @@ import xml.etree.ElementTree as ET
 import compare_xml
 from inventory import order
 from listdata import read_items
-from partproof import assess, ratings
+from partproof import assess, ratings, _ordering_code
+
+
+# An exact ordering code may already specify a characteristic. These questions
+# help a reviewer spot omissions without imposing a fixed set of fields on PE3.
+EXTRA = {"Voltage": r"(?:В|V)", "Power": r"(?:Вт|W)", "Tolerance": "%", "Dielectric": None}
+
+
+def separate_fields(ref, part, item):
+    if not re.fullmatch(r"[RCL][1-9][0-9]*", ref):
+        return
+    wording = " ".join((item.name + " " + item.note).split())
+    if part["MPN"].strip():
+        wording = _ordering_code(part["MPN"].strip()).sub(" ", wording)
+    for field, unit in EXTRA.items():
+        raw = part[field].strip()
+        if not raw or raw in {"-", "—", "~"}:
+            continue
+        exact = bool(_ordering_code(raw).search(wording))
+        seen = []
+        if unit:
+            pattern = rf"(?<![\w.,+−-])([0-9]+(?:[.,][0-9]+)?)\s*{unit}(?!\w)"
+            source = re.fullmatch(pattern, raw.removeprefix("±").strip())
+            matches = list(re.finditer(pattern, wording))
+            if source:
+                expected = Decimal(source[1].replace(",", "."))
+                if matches and all(Decimal(m[1].replace(",", ".")) == expected for m in matches):
+                    continue
+                seen = [m[0] for m in matches]
+            elif exact:
+                continue
+        elif exact:
+            continue
+        yield dict(ref=ref, code="component_field", field=field, source=raw, detected=seen,
+                   message="Сверь параметр из отдельного поля с ПЭ3 и полным исполнением по документу")
 
 
 def numbering(parts, aliases):
@@ -107,8 +142,63 @@ def candidates(parts, groups, rows):
             yield describe(chain, "series", sorted(ends))
 
 
-def review(xml, *, aliases=None, table=None, root=None, position_field="Reference", pdf=None):
-    raw, pins, nets = compare_xml.load(xml)
+def check_connectors(root, names, groups, ink, profile, report):
+    """Report uncovered pins as well as mismatches. Do not equate Net with Circuit."""
+    import papertrace
+    from projectaudit import hierarchy
+    pins = {(ref, n): net for group, net in groups.items() for ref, n in group
+            if ref.startswith("X")}
+    approved = papertrace.pin_profile(profile, pins)
+    if not pins:
+        return
+    expected = {(c["reference"], c["pin"]):c for c in approved}
+    tables = papertrace.collect(root, hierarchy(root)[0], names=names)
+    covered, numbers, circuits = set(), set(), set()
+    evidence = []
+    for page, symbols in tables.items():
+        labels = papertrace.LocalLabels(ink[page])
+        for obj in symbols:
+            ref = names[obj["ref"]]
+            if not ref.startswith("X") or not obj["table"]:
+                continue
+
+            def flag(code, message, level="review"):
+                report["conflicts" if level == "conflict" else "review"].append(
+                    dict(ref=ref, sheet=page, code=code, message=message))
+
+            rows = papertrace.check_table(obj["table"], ref, labels, pins, expected, flag)
+            for cell in rows:
+                key = ref, cell["pin"]
+                evidence.append(dict(ref=ref, sheet=page, **cell))
+                if key not in pins:
+                    continue
+                if key in covered:
+                    flag("pin_repeated", f"Повтор строки контакта {key[1]}. Сверь повторные изображения")
+                covered.add(key)
+                if cell["printed"] == [key[1]]:
+                    numbers.add(key)
+                source = expected.get(key)
+                if source:
+                    if cell["circuit"] == [source["circuit"]]:
+                        circuits.add(key)
+                elif not expected and cell["circuit"] != [pins[key]]:
+                    flag("circuit_name", f"Вывод {key[1]}. Цепь {cell['circuit']}, в XML «{pins[key]}». "
+                         "Сверь функцию, границы иерархии и надпись по документации")
+    for key in sorted(set(pins) - covered):
+        record = expected.get(key)
+        if record and record["net"] and record["net"] != pins[key]:
+            report["conflicts"].append(dict(ref=key[0], code="pin_net",
+                message=f"Вывод {key[1]}. В профиле «{record['net']}», в XML «{pins[key]}»"))
+        report["review"].append(dict(ref=key[0], code="pin_unchecked",
+            message=f"Вывод {key[1]}. Сверь УГО и цепь вручную, строка таблицы не найдена"))
+    report["connector_check"] = dict(expected_pins=len(pins), located_pins=len(covered),
+        number_matches=len(numbers), supplied_names=len(expected), approved_name_matches=len(circuits))
+    report["contact_rows"] = evidence
+
+
+def review(xml, *, aliases=None, table=None, root=None, position_field="Reference", pdf=None,
+           contacts=None):
+    raw, pins, nets = compare_xml.load(xml, component_fields=EXTRA if table is not None else ())
     names, starts = numbering(raw, aliases or {})
     parts = {names[r]: part for r, part in raw.items()}
     groups = {tuple((names[k], p) for k, p in group): n for group, n in nets.items()}
@@ -127,12 +217,20 @@ def review(xml, *, aliases=None, table=None, root=None, position_field="Referenc
             for issue in entry["issues"]:
                 key = "conflicts" if issue["level"] == "conflict" else "review"
                 report[key].append(dict(ref=entry["reference"], **issue))
+        for ref, row in rows.items():
+            report["review"].extend(separate_fields(ref, parts[ref], row))
         report["quantity_column"] = sum(x.quantity for x in items)
         report["zero_quantity"] = [k for k, v in rows.items() if not v.quantity]
     report["candidates_to_review"] = list(candidates(parts, groups, rows))
+    if contacts is not None and (root is None or pdf is None):
+        raise ValueError("--contacts требует --root и --pdf")
     if root is not None:
         import papertrace
-        checked, findings = papertrace.printed_aliases(root.resolve(), names, position_field, pdf)
+        ink = {}
+        checked, findings = papertrace.printed_aliases(root.resolve(), names, position_field, pdf,
+                                                       table_ink=ink)
+        if pdf is not None:
+            check_connectors(root.resolve(), names, groups, ink, contacts, report)
         report["sections"] = checked
         report["review"].extend(findings)
     elif pdf is not None or position_field != "Reference":
@@ -143,13 +241,27 @@ def review(xml, *, aliases=None, table=None, root=None, position_field="Referenc
 def brief(report):
     """Collapse repetitive wording without dropping affected references."""
     refs = defaultdict(list)
-    rest = []
+    rest, fields, moves = [], defaultdict(list), defaultdict(list)
     for finding in report["review"]:
         if finding.get("code") in ("value", "qualifier", "family", "unit", "in_bom"):
             refs[finding["code"]].append(finding["ref"])
+        elif finding.get("code") == "component_field":
+            key = finding["field"], finding["source"], tuple(finding["detected"])
+            fields[key].append(finding["ref"])
+        elif finding.get("code") == "print_anchor" and len(finding["other_pages"]) == 1:
+            moves[finding["sheet"], finding["other_pages"][0]].append(
+                f'{finding["ref"]}.{finding["unit"]}')
+            if finding["nearby"]:
+                rest.append(finding)
         else:
             rest.append(finding)
-    return dict(report, review=rest, review_by_code=dict(refs))
+    grouped = [dict(field=k, source=v, detected=list(found), refs=items)
+               for (k, v, found), items in fields.items()]
+    pages = [dict(sheet=sheet, pdf_page=page, sections=refs)
+             for (sheet, page), refs in moves.items()]
+    reduced = {key:v for key,v in report.items() if key != "contact_rows"}
+    return dict(reduced, review=rest, review_by_code=dict(refs), fields_to_review=grouped,
+                page_order_to_review=pages)
 
 
 def main():
@@ -162,6 +274,7 @@ def main():
     cli.add_argument("--brief", action="store_true", help="Сгруппировать однотипные замечания")
     cli.add_argument("--root", type=Path, help="Корень той же схемы для проверки печатного поля")
     cli.add_argument("--field", default="Reference", help="Поле позиции на Э3, например Позиция")
+    cli.add_argument("--contacts", type=Path, help="Ожидаемые надписи соединителей в обозначениях Э3")
     cli.add_argument("--pdf", type=Path, help="PDF Э3 в порядке отдельных листов 1…N, нужен PyMuPDF")
     args = cli.parse_args()
     try:
@@ -169,7 +282,7 @@ def main():
         if args.map and not aliases:
             raise ValueError("Задана пустая таблица соответствия")
         report = review(args.xml, aliases=aliases, table=args.table, root=args.root,
-                        position_field=args.field, pdf=args.pdf)
+                        position_field=args.field, pdf=args.pdf, contacts=args.contacts)
     except (ValueError, KeyError, OSError, csv.Error, ET.ParseError, ImportError) as err:
         cli.error(str(err))
     print(json.dumps(brief(report) if args.brief else report, ensure_ascii=False,

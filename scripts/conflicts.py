@@ -12,7 +12,7 @@ from conflicts_text import Source, clean, clauses, markdown, polarities, quantit
 ROOT = Path(__file__).resolve().parents[1]
 # Entries use ID:modality+clause. The same clause may support distinct claims.
 SOURCES = {
-    "ГОСТ 2.701-2008": """S-Scale:!5.3.1 S-Flow:!5.3.2 S-Gap:!5.3.4 S-Stroke:!5.4.3 S-Rotate:+5.4.4
+    "ГОСТ 2.701-2008": """S-Format:!5.2.1 S-Scale:!5.3.1 S-Flow:!5.3.2 S-Gap:!5.3.4 S-Stroke:!5.4.3 S-Rotate:+5.4.4
             S-Width:!5.5.1 S-Preferred:~5.5.1 S-Path:!5.5.2 S-Link:!5.5.3 P-Separate:!5.7.1
             P-Inline:!5.7.3 P-A4:!5.7.4 P-Zone:!5.7.5 P-Sort:!5.7.6 P-Blank:+5.7.6
             P-Line:+5.7.6 P-Heading:+5.7.6 P-Group:!5.7.7""",
@@ -44,7 +44,7 @@ EXPECTED = {
 # pages are specific to the reviewed PDF, even for the same standard edition.
 PAGE_SETS = {
     "57edc9f20b8f991709bfaaac4e038b1ee0d4d40cc4a35a11568d67ca2b0507ca":
-        {"S-Gap": "7 8", "S-Link": "9 10", "P-Separate": "10 11", "P-Group": "12 13"},
+        {"S-Format": "6", "S-Gap": "7 8", "S-Link": "9 10", "P-Separate": "10 11", "P-Group": "12 13"},
     "654ac2bd5d18047d25d08c59ed3260c6bf6fea2640617e2f232b35c870c9afa2":
         {"E-Port": "12 13", "E-Multi": "13 14"},
     "193d8fe5e5efd722696ee5c6d54fda24c67f91cb6314188608f5b3bcb23b9619": {"F-Paper": "3 4"},
@@ -52,6 +52,7 @@ PAGE_SETS = {
 }
 # Only anchors whose loss changes the applicability of the rule.
 QUALIFIERS = {
+    "S-Format": (r"основн\w* формат\w* предпочтительн", r"наглядност", r"удобств"),
     "S-Scale": (r"без масштаба",),
     "S-Path": (r"наклонн.{0,30}(?<!не )\bдопустим",),
     "S-Link": (r"без стрел|стрелк\w* (?:запрещ|не (?:ставят|применяют))",),

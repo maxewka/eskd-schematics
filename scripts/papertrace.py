@@ -31,38 +31,50 @@ def anchor(sym, key):
     return dict(x=x,y=y,angle=a,hidden=hidden)
 
 
-def _ink_positions(pdf, count):
+def _ink_positions(pdf, count, table_ink):
     """Visible text operators only. A matching label still needs visual review."""
     import fitz
+    from visualaudit import visible_labels
     data = {}
     with fitz.open(str(pdf)) as doc:
         if doc.needs_pass or not doc.is_pdf or len(doc) != count:
             raise ValueError(f"Для проверки подписей нужен доступный PDF из {count} листов Э3")
         for p in doc:
-            labels = []
+            labels, painted = [], set()
             if p.rotation:
                 raise ValueError(f"Лист {p.number + 1}. Проверь поворот страницы отдельно")
-            for span in p.get_texttrace():
-                if span["type"] not in (0, 1, 2) or span.get("opacity", 1) <= 0:
-                    continue
-                text = "".join(chr(c[0]) for c in span["chars"]).strip()
+            runs = visible_labels(p)
+            if table_ink is not None:
+                table_ink[str(p.number + 1)] = runs
+            for run in runs:
+                text = run.text
                 if not re.fullmatch(r"[A-Z]+[0-9]+(?:[A-Z]|[.][0-9]+)?[*]?", text):
                     continue
-                labels.append((text, *(v * MM for v in span["bbox"])))
+                # A repeated paint at the very same glyph coordinates is
+                # one location. Never merge by text or approximate distance.
+                signature = (text, run.mode, tuple(map(tuple, run.glyphs)))
+                if signature in painted:
+                    continue
+                painted.add(signature)
+                labels.append((text, *(v * MM for v in run.rect)))
             data[str(p.number + 1)] = labels
     return data
 
 
-def printed_aliases(root, names, key="Reference", pdf=None):
+def printed_aliases(root, names, key="Reference", pdf=None, *, table_ink=None):
     """Compare the independently supplied position map to every sheet occurrence."""
     from projectaudit import hierarchy
     sheets, parts = hierarchy(root)
     if set(parts) != set(names):
         raise ValueError("Разные множества позиций в корневой схеме и XML")
-    ink = _ink_positions(pdf, len(sheets)) if pdf is not None else None
+    ink = _ink_positions(pdf, len(sheets), table_ink) if pdf is not None else None
     if ink is not None and sorted(s["page"] for s in sheets) != sorted(ink):
         raise ValueError("Для проверки PDF нужна сквозная нумерация листов Э3 от 1 до N")
     issues, cache, used = [], {}, set()
+    by_label = defaultdict(list)
+    for page, data in (ink or {}).items():
+        for text, a, b, c, d in data:
+            by_label[text.removesuffix("*")].append((page, text, a, b, c, d))
     count = 0
     for sheet in sheets:
         file = root.parent / sheet["file"]
@@ -98,7 +110,11 @@ def printed_aliases(root, names, key="Reference", pdf=None):
             hits = [i for i, s in near if s.removesuffix("*") in suffix and
                     (key.casefold() == "reference" or s == raw)]
             if len(hits) != 1 or (page, hits[0]) in used:
-                issues.append(dict(loc, code="print_anchor", mm=[x,y], nearby=[s for _,s in near]))
+                other = {p for label in suffix for p, s, a, b, c, d in by_label[label]
+                         if p != page and (key.casefold() == "reference" or s == raw)
+                         and a - 2 <= x <= c + 2 and b - 2 <= y <= d + 2}
+                issues.append(dict(loc, code="print_anchor", mm=[x,y],
+                                   nearby=[s for _,s in near], other_pages=sorted(other, key=int)))
             else:
                 used.add((page, hits[0]))
     return count, issues
@@ -136,7 +152,7 @@ def table(sym,lib,unit):
     return dict(x=x+headers[0][0],y=y-headers[0][1],name_x=nx,pins=pins)
 
 
-def collect(root,sheets):
+def collect(root,sheets,*,names=None):
     """Reuse the resolved UUID path for each occurrence of a repeated child."""
     out={}
     files={}
@@ -155,8 +171,9 @@ def collect(root,sheets):
                 continue
             unit=field(branch,'unit',field(sym,'unit','1'))
             lib=libs.get(field(sym,'lib_id'))
+            printed = names[ref] if names is not None else ref
             rows.append(dict(ref=ref,unit=unit,reference=anchor(sym,'reference'),value=anchor(sym,'value'),
-                             table=table(sym,lib,unit) if ref.startswith("X") else None))
+                             table=table(sym,lib,unit) if printed.startswith(("X","J")) else None))
         out[sheet['page']]=rows
     return out
 
@@ -231,6 +248,43 @@ def uncovered(circuits, contacts, drawings):
         yield "review","circuit_missing",where,"В профиле задана «Цепь», строка таблицы не распознана"
 
 
+def check_table(tbl, ref, index, contacts, expected_names, flag):
+    """Match printed cells to their own pin anchors, independently of Reference."""
+    printed=[]
+    if tbl and tbl.get("error"):
+        flag("table_layout",tbl["error"])
+    elif tbl:
+        head=index.near(tbl["x"],tbl["y"],centered=True)
+        if len(head)!=1 or head[0] not in ("Конт.","Контакт","Конт"):
+            flag("table_header","Заголовок столбца контактов не подтверждён")
+        nx=tbl.get("name_x")
+        if nx is not None and index.near(nx,tbl["y"],centered=True)!=["Цепь"]:
+            flag("circuit_header","Заголовок столбца «Цепь» не подтверждён")
+        for pin in tbl["pins"]:
+            number=pin["number"]
+            got=index.near(tbl["x"],pin["y"],centered=True)
+            contact=contacts.get((ref,number))
+            names=index.near(nx,pin["y"],centered=True) if nx is not None else []
+            expect=expected_names.get((ref,number))
+            printed.append(dict(pin=number,printed=got,net=contact,x_mm=tbl["x"],y_mm=pin["y"],
+                                circuit=names,expected=expect))
+            if expect:
+                if expect["net"] and expect["net"]!=contact:
+                    flag("pin_net",f"Контакт {number} · ожидалась сеть «{expect['net']}», XML «{contact}»","conflict")
+                if names!=[expect["circuit"]]:
+                    seen=" / ".join(names) or "нет привязки"
+                    flag("circuit_ink",f"Вывод {number} · графа «Цепь», ожидалось «{expect['circuit']}», прочитано «{seen}»",
+                         "conflict" if len(names)==1 else "review")
+            elif expected_names:
+                flag("circuit_scope",f"Вывод {number} не охвачен перечнем ожидаемых надписей «Цепь»")
+            if not contact:
+                flag("pin_xml",f"Контакт {number} не найден в XML")
+            if got!=[number]:
+                flag("pin_ink",f"Вывод {number} · строка у Y={pin['y']:.2f} мм · прочитано «{' / '.join(got) or '—'}»",
+                     "conflict" if len(got)==1 else "review")
+    return printed
+
+
 def inspect(anchors, labels, trace, contacts, circuits=()):
     index=LocalLabels(labels)
     expected_names={(item["reference"],item["pin"]):item for item in circuits}
@@ -262,38 +316,6 @@ def inspect(anchors, labels, trace, contacts, circuits=()):
                 flag("rating_ambiguous","В месте Value несколько надписей. Сверь номинал")
         elif point and not point["hidden"] and expected and expected not in values:
             flag("value_ink",f"Ожидалось «{expected}». Сверь подпись Value и переменные схемы")
-        tbl=obj["table"]
-        printed=[]
-        if tbl and tbl.get("error"):
-            flag("table_layout",tbl["error"])
-        elif tbl:
-            head=index.near(tbl["x"],tbl["y"],centered=True)
-            if len(head)!=1 or head[0] not in ("Конт.","Контакт","Конт"):
-                flag("table_header","Заголовок столбца контактов не подтверждён")
-            nx=tbl.get("name_x")
-            if nx is not None and index.near(nx,tbl["y"],centered=True)!=["Цепь"]:
-                flag("circuit_header","Заголовок столбца «Цепь» не подтверждён")
-            for pin in tbl["pins"]:
-                number=pin["number"]
-                got=index.near(tbl["x"],pin["y"],centered=True)
-                contact=contacts.get((ref,number))
-                names=index.near(nx,pin["y"],centered=True) if nx is not None else []
-                expect=expected_names.get((ref,number))
-                printed.append(dict(pin=number,printed=got,net=contact,x_mm=tbl["x"],y_mm=pin["y"],
-                                    circuit=names,expected=expect))
-                if expect:
-                    if expect["net"] and expect["net"]!=contact:
-                        flag("pin_net",f"Контакт {number} · ожидалась сеть «{expect['net']}», XML «{contact}»","conflict")
-                    if names!=[expect["circuit"]]:
-                        seen=" / ".join(names) or "нет привязки"
-                        flag("circuit_ink",f"Вывод {number} · графа «Цепь», ожидалось «{expect['circuit']}», прочитано «{seen}»",
-                             "conflict" if len(names)==1 else "review")
-                elif circuits:
-                    flag("circuit_scope",f"Вывод {number} не охвачен перечнем ожидаемых надписей «Цепь»")
-                if not contact:
-                    flag("pin_xml",f"Контакт {number} не найден в XML")
-                if got!=[number]:
-                    flag("pin_ink",f"Вывод {number} · строка у Y={pin['y']:.2f} мм · прочитано «{' / '.join(got) or '—'}»",
-                         "conflict" if len(got)==1 else "review")
+        printed=check_table(obj["table"],ref,index,contacts,expected_names,flag)
         rows.append(dict(reference=ref,unit=obj["unit"],reference_ink=ids,value_ink=values,pins=printed,issues=notes))
     return rows

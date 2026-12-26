@@ -297,6 +297,14 @@ def documents(s, local, negative):
 
 
 def schematic(s, local, negative):
+    if (not local and not negative and re.search(r"\bэ3\b|принципиальн\w* схем", s)
+            and not re.search(r"\bпэ3\b|перечен|не обязател|не только|не всегда|"
+                              r"выбранн\w* формат|по заданию|по требованию", s)
+            and (NORM.search(s) or re.search(r"\bвсегда\b|\bвсе схемы\b", s))
+            and re.search(r"(?:только|строго|исключительно|всегда|обязательн\w*|требует)"
+                          r" (?:для э3 )?(?:на )?(?:лист\w* )?(?:формат\w* )?[аa][0-4]\b|"
+                          r"(?:формат )?[аa][0-4] (?:для э3 )?обязател", s)):
+        yield "S-Format", "Выбор формата Э3 зависит от изделия, обращения и удобства чтения"
     if re.search(r"межлистов|на другой лист|между листами|у обрыва", s) and not re.search(
             r"внутри (?:одного )?листа|в пределах (?:одного )?листа|не путай|поток\w* на э1", s):
         if re.search(r"стрелк\w* не запрещен", s) or not negative and re.search(

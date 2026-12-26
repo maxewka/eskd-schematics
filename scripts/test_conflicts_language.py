@@ -38,6 +38,19 @@ class LanguageTests(unittest.TestCase):
             with self.subTest(good=text):
                 self.assertNotIn(2*n+1, grouped)
 
+    def test_scheme_sheet_size_is_not_fixed(self):
+        self.check_examples({
+            "S-Format": "По ГОСТ 2.701-2008 Э3 выполняется только на А0.",
+            "S-Format/other": "ГОСТ требует для Э3 формат А3.",
+            "S-Format/absolute": "Принципиальная схема всегда на A1.",
+        }, [
+            "По ТЗ данного проекта Э3 только на А0.",
+            "Для новой Э3 по профилю сначала попробуй А3.",
+            "ГОСТ 2.701-2008 не требует для Э3 формат А3.",
+            "ГОСТ 2.701-2008 допускает Э3 на А0.",
+            "По ГОСТ самостоятельный перечень ПЭ3 выполняют на А4.",
+        ])
+
     def test_graphics(self):
         self.check_examples({
             "S-Width": "Для линий связи диапазон толщины от 0,1 до 1 мм.",

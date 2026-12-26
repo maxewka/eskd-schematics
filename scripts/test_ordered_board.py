@@ -111,6 +111,136 @@ class Review(Files):
             with self.subTest(table=table),self.assertRaises(ValueError):
                 numbering(["Q8","Q9"],table)
 
+    def test_identical_overprint_and_page_permutation(self):
+        try:
+            import fitz
+        except ImportError:
+            self.skipTest("requires PyMuPDF")
+        from pe3review import brief
+        main = self.root / "main.kicad_sch"
+        leaf = self.root / "leaf.kicad_sch"
+        main.write_text('''(kicad_sch (uuid root-id) (sheet_instances (path "/" (page "1")))
+          (sheet (property "Sheetfile" "leaf.kicad_sch") (uuid leaf-id)
+          (instances (project "main" (path "/root-id" (page "2")))))''' +
+          self.primary("Q8", 1) + ')', encoding="utf-8")
+        leaf.write_text('(kicad_sch (uuid leaf-id)' + self.primary("Q9", 2) + ')',
+                        encoding="utf-8")
+        labels = {"Q8":"VT1", "Q9":"VT2"}
+        def check(name, order, delta):
+            pdf = self.root / name
+            with fitz.open() as doc:
+                for n in order:
+                    page = doc.new_page()
+                    for dx in (0, delta):
+                        page.insert_text((n*12/papertrace.MM+dx, 12/papertrace.MM),
+                                         f"VT{n}", fontsize=9)
+                doc.save(pdf)
+            return papertrace.printed_aliases(main, labels, "Позиция", pdf)
+        self.assertEqual(check("clean.pdf",(1,2),0),(2,[]))
+        _, shifted = check("shifted.pdf",(1,2),1)
+        self.assertEqual([x["nearby"] for x in shifted],[["VT1","VT1"],["VT2","VT2"]])
+        _, moves = check("swapped.pdf",(2,1),0)
+        self.assertEqual(brief({"review":moves})["page_order_to_review"], [
+            dict(sheet="1",pdf_page="2",sections=["Q8.1"]),
+            dict(sheet="2",pdf_page="1",sections=["Q9.1"])])
+
+    def test_connector_under_board_reference(self):
+        try:
+            import fitz
+        except ImportError:
+            self.skipTest("requires PyMuPDF")
+        from pe3review import check_connectors
+        root = self.root / "example.kicad_sch"
+        root.write_text("""(kicad_sch (uuid root) (sheet_instances (path "/" (page "1")))
+        (lib_symbols (symbol "Example:CON" (symbol "CON_1_1" (text "Конт." (at 0 0 0))
+            (text "Цепь" (at 17 0 0))
+            (pin passive line (at -6 -8 0) (number "1"))
+            (pin passive line (at -6 -16 0) (number "2")))))
+        (symbol (lib_id "Example:CON") (at 30 30 0) (unit 1) (uuid example)
+            (in_bom yes) (on_board yes) (dnp no) (property "Reference" "J8" (hide yes))
+            (property "Value" "Demo") (property private "Sign" "XT1" (at 30 20 0))))""",
+            encoding="utf-8")
+        groups = {(("XT1","1"),):"/in",(("XT1","2"),):"return"}
+        profile = self.root / "contacts.csv"
+        profile.write_text("Reference,Pin,Circuit,Net\nXT1,1,IN,/in\nXT1,2,RET,return\n",
+                           encoding="utf-8")
+        from fontpaths import osifont_paths
+        family = next((str(path) for path in osifont_paths(italic=False) if path.is_file()), None)
+        if not family:
+            self.skipTest("fixture needs a Cyrillic font")
+        def run(name, pins=("1","2"), nets=("IN","RET"), hide=False):
+            pdf = self.root / name
+            with fitz.open() as doc:
+                page = doc.new_page()
+                page.insert_font(fontname="demo", fontfile=family)
+                font = fitz.Font(fontfile=family)
+                for x,y,label in [(30,20,"XT1"),(30,30,"Конт."),(47,30,"Цепь"),
+                                  (30,38,pins[0]),(30,46,pins[1]),
+                                  (47,38,nets[0]),(47,46,nets[1])]:
+                    page.insert_text((x/papertrace.MM-font.text_length(label,fontsize=9)/2,
+                                      y/papertrace.MM+3),label,fontsize=9,fontname="demo")
+                if hide:
+                    page.draw_rect(fitz.Rect(65,40,105,66),color=None,fill=(1,1,1))
+                doc.save(pdf)
+            ink, names = {}, {"J8":"XT1"}
+            _, notes = papertrace.printed_aliases(root,names,"Sign",pdf,table_ink=ink)
+            report = {"review":notes, "conflicts":[]}
+            check_connectors(root,names,groups,ink,profile,report)
+            return report
+        good = run("right.pdf")
+        self.assertEqual(good["connector_check"], dict(expected_pins=2, located_pins=2,
+                         number_matches=2, supplied_names=2, approved_name_matches=2))
+        self.assertFalse(good["review"] or good["conflicts"])
+        for arg, code in [({"pins":("2","1")},"pin_ink"),({"nets":("RET","IN")},"circuit_ink")]:
+            result=run("wrong.pdf",**arg)
+            self.assertEqual([x["code"] for x in result["conflicts"]],[code]*2)
+        self.assertEqual(run("masked.pdf",hide=True)["review"][0]["code"], "print_anchor")
+        groups[(("XT1","1"),)] = "other"
+        self.assertEqual(run("badnet.pdf")["conflicts"][0]["code"],"pin_net")
+
+    def test_combined_xml_table_and_fields(self):
+        import compare_xml
+        from listdata import HEADER
+        from pe3review import review, brief
+        # Both ends of the second capacitor share the rails but it is DNP.
+        xml = self.root / "example.xml"
+        table = self.root / "list.csv"
+        xml.write_text("""<export><components>
+        <comp ref="C7"><value>47n</value><fields>
+        <field name="Voltage">16 V</field><field name="Tolerance">5%</field>
+        <field name="MPN">DEMO-X7R-16V</field><field name="Dielectric">X7R</field>
+        </fields><property name="Voltage" value="16 V"/>
+        <units><unit><pins><pin num="1"/><pin num="2"/></pins></unit></units></comp>
+        <comp ref="C8"><value>47n</value><property name="dnp"/>
+        <units><unit><pins><pin num="1"/><pin num="2"/></pins></unit></units></comp>
+        </components><nets>
+        <net name="IN" code="1"><node ref="C7" pin="1"/><node ref="C8" pin="2"/></net>
+        <net name="RET" code="2"><node ref="C7" pin="2"/><node ref="C8" pin="1"/></net>
+        </nets></export>""", encoding="utf-8")
+        self.assertNotIn("Voltage", compare_xml.load(xml)[0]["C7"])
+        def run(note, rating="47", dnp=True):
+            with table.open("w",encoding="utf-8-sig",newline="") as out:
+                csv.writer(out).writerows([HEADER,
+                    ["C1",f"Конденсатор DEMO-X7R-16V, {rating} нФ, ±5,0%",1,note],
+                    ["C2","47 нФ",0 if dnp else 1,"Не устанавливать" if dnp else "Установить"]])
+            return review(xml,aliases={"C7":"C1","C8":"C2"},table=table)
+        ok = run("16,00 В, X7R")
+        self.assertEqual((ok["positions"],ok["pins"],ok["nets"],ok["quantity_column"]),(2,4,2,1))
+        self.assertEqual(ok["zero_quantity"], ["C2"])
+        self.assertEqual(ok["dnp"], ["C2"])
+        self.assertFalse(ok["candidates_to_review"] or ok["conflicts"] or ok["review"])
+        suspect = brief(run("6,3 В",rating="470",dnp=False))
+        self.assertEqual({f["code"] for f in suspect["conflicts"]}, {"rating","dnp"})
+        self.assertEqual(suspect["fields_to_review"], [
+            dict(field="Voltage",source="16 V",detected=["6,3 В"],refs=["C1"]),
+            dict(field="Dielectric",source="X7R",detected=[],refs=["C1"])])
+        self.assertEqual(brief(run("16 V, 25 В, X7R"))["fields_to_review"][0]["detected"],
+                         ["16 V","25 В"])
+        xml.write_text(xml.read_text(encoding="utf-8").replace('value="16 V"', 'value="6 V"'),
+                       encoding="utf-8")
+        with self.assertRaisesRegex(ValueError,"Voltage"):
+            run("")
+
     def test_series_parallel_and_different_returns(self):
         from pe3review import candidates
         def component(value):
