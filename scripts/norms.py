@@ -3,6 +3,7 @@ import argparse
 import csv
 import json
 import re
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -91,10 +92,56 @@ def by_reference(cards, query):
     return hits
 
 
+def clause_list(cards, query):
+    """Explicit lists within one edition. Missing clauses must stay visible."""
+    q = norm(query).rstrip(' .')
+    source = STANDARD.search(q)
+    if source and (source.start() == 0 or source.end() == len(q)):
+        q = (q[:source.start()] + q[source.end():]).strip(' ,:')
+    else:
+        source = None
+    prefix = re.match(r'^(?:п\.?\s*п\.?|пункты|пунктов)\s*(?=[0-9])', q)
+    if not prefix:
+        return None
+    requests = []
+    for expr in re.split(r'\s*[,;]\s*|\s+и\s+', q[prefix.end():]):
+        m = re.fullmatch(r'([0-9]+(?:\.[0-9]+)+)(?:\s*-\s*([0-9]+(?:\.[0-9]+)*))?', expr)
+        if not m:
+            raise ValueError(f'Проверь запись перечня пунктов около {expr!r}')
+        left, right = m.groups()
+        stem, first = left.rsplit('.',1)
+        last = first
+        if right:
+            if '.' in right:
+                parent, last = right.rsplit('.',1)
+                if parent != stem:
+                    raise ValueError('Границы диапазона должны относиться к одному подразделу')
+            else:
+                last = right
+        if max(len(first),len(last))>6 or first.startswith('0') or last.startswith('0'):
+            raise ValueError('Проверь номер пункта')
+        low, high = int(first),int(last)
+        if high < low or high-low+len(requests) >= 100:
+            raise ValueError('Нужны возрастающие границы и не более ста пунктов в запросе')
+        requests.extend(f'{stem}.{n}' for n in range(low,high+1))
+    out, missing = [], []
+    for number in dict.fromkeys(requests):
+        key = f'{source[0]}, п. {number}' if source else f'п. {number}'
+        group = by_reference(cards,key)
+        if group:
+            out.extend(group)
+        else:
+            missing.append(key)
+    return out, missing
+
+
 def find(cards, query):
     q = norm(query).rstrip(' .')
     if not q:
         return []
+    batch = clause_list(cards,q)
+    if batch is not None:
+        return batch[0]
     exact = by_reference(cards, q)
     if exact is not None:
         return exact
@@ -129,7 +176,7 @@ if __name__ == '__main__':
     cli.add_argument('query',nargs='*')
     cli.add_argument('--audit',action='store_true')
     cli.add_argument('--json',action='store_true')
-    cli.add_argument('--limit',type=int,default=5)
+    cli.add_argument('--limit',type=int,help='Для поиска по теме по умолчанию 5. Для пп. — вся выборка')
     args = cli.parse_args()
     docs,cards = database()
     if args.audit:
@@ -139,9 +186,20 @@ if __name__ == '__main__':
         for s in issues:
             print(s)
         raise SystemExit(int(bool(issues)))
-    if args.limit < 1 or not ' '.join(args.query).strip():
+    query = ' '.join(args.query).strip()
+    if (args.limit is not None and args.limit < 1) or not query:
         cli.error('Нужны тема и положительный лимит')
-    hits = find(cards,' '.join(args.query))[:args.limit]
+    try:
+        batch = clause_list(cards,query)
+        all_hits, missing = batch if batch is not None else (find(cards,query), [])
+    except ValueError as exc:
+        cli.error(str(exc))
+    limit = args.limit if args.limit else (len(all_hits) if batch is not None else 5)
+    hits = all_hits[:limit]
+    if missing:
+        print('Нет карточек для '+', '.join(missing)+'. Сверь первоисточник.',file=sys.stderr)
+    if len(all_hits)>limit:
+        print(f'Показано {limit} из {len(all_hits)}. Увеличь --limit для полной выдачи.',file=sys.stderr)
     official=snapshot()
     if args.json:
         print(json.dumps([dict(r, source=docs[r['standard']]['Копия PDF'],
@@ -153,4 +211,4 @@ if __name__ == '__main__':
             print(r['id'],r['standard'],r['clause'],'PDF '+r['pages'],KINDS[r['kind']],sep=' · ')
             print(snapshot_label(official.get(r['standard'])))
             print(r['rule'],r['check'])
-    raise SystemExit(0 if hits else 1)
+    raise SystemExit(1 if not hits or missing or (batch is not None and len(hits)<len(all_hits)) else 0)

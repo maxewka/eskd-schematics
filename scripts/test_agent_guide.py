@@ -1,6 +1,9 @@
 """Check the model-facing instructions without installing CAD or PDF tools."""
 from pathlib import Path
+import json
 import re
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -99,6 +102,41 @@ class AgentGuideTests(unittest.TestCase):
         self.assertEqual(ids('толщина связей')[0], 'S-Width')
         self.assertEqual(ids('E-Multi'), ['E-Multi'])
         self.assertEqual(ids('земля')[0], 'E-Ground')
+
+    def test_lists_preserve_request_order_and_multiple_rules(self):
+        _, cards = norms.database()
+        def ids(q):
+            return [r['id'] for r in norms.find(cards, q)]
+        expected = ['E-Adjust','E-Choice','E-Sum','E-Inset','E-Block','E-Inner','E-Reuse','E-Mount']
+        self.assertEqual(ids('ГОСТ 2.702-2011, пп. 5.3.27–5.3.30'),expected)
+        self.assertEqual(ids('п. п. 5.3.27–29 и 5.3.30 ГОСТ 2.702–2011.'),expected)
+        self.assertEqual(ids('пункты 5.3.30, 5.3.27, 5.3.30 ГОСТ 2.702-2011'),
+                         ['E-Mount','E-Adjust','E-Choice'])
+        self.assertEqual(ids('ГОСТ 2.701-2008, пп. 5.5.3, 5.5.4'),['S-Link','S-Break'])
+        self.assertEqual(ids('ГОСТ 2.701-2008, п. 5.3.3'), ['S-Sheets'])
+        self.assertEqual(ids('ГОСТ 2.702-2011, п. 5.3.3'), ['E-State'])
+        self.assertFalse(ids('ГОСТ Р 2.702-2011, пп. 5.3.27–30'))
+
+    def test_list_cli_never_silently_truncates(self):
+        def call(q,*args):
+            return subprocess.run([sys.executable,'-B',norms.__file__,q,'--json',*args],
+                                  text=True,capture_output=True)
+        q = 'ГОСТ 2.702-2011, пп. 5.3.27–5.3.30'
+        full = call(q)
+        self.assertEqual((full.returncode,len(json.loads(full.stdout)),full.stderr),(0,8,''))
+        limited = call(q,'--limit','3')
+        self.assertEqual((limited.returncode,len(json.loads(limited.stdout))),(1,3))
+        self.assertIn('3 из 8',limited.stderr)
+        partial = call(q+', 5.3.31')
+        self.assertEqual((partial.returncode,len(json.loads(partial.stdout))),(1,8))
+        self.assertIn('5.3.31',partial.stderr)
+
+    def test_list_rejects_bad_bounds_and_mixed_documents(self):
+        _,cards = norms.database()
+        for expr in ('5.3.30–27','5.3.28–5.4.3','5.3.26–5.3.999999','5.3.1–101',
+                     '5.3.28–','5.3.24, п. 5.3.28','5.3.28, ГОСТ 2.701-2008, п. 5.5.1'):
+            with self.subTest(expr=expr),self.assertRaises(ValueError):
+                norms.find(cards,'ГОСТ 2.702-2011, пп. '+expr)
 
     def test_tables_keep_columns(self):
         width = None
