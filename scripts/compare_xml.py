@@ -30,10 +30,11 @@ def mapping(path, old_col, new_col):
         first = stream.readline()
         stream.seek(0)
         if not first:
-            return {}
-        reader = csv.DictReader(stream, delimiter=max(',;\t', key=first.count))
+            raise ValueError(f'Задана пустая таблица соответствия {path}')
+        reader = csv.DictReader(stream, delimiter=max(',;\t', key=first.count), strict=True)
         fields = [k.strip() for k in reader.fieldnames or []]
-        if old_col == new_col or fields.count(old_col) != 1 or fields.count(new_col) != 1:
+        if (old_col == new_col or not old_col or not new_col or
+                fields.count(old_col) != 1 or fields.count(new_col) != 1):
             raise ValueError(f'Ожидаются столбцы {old_col} и {new_col} в {path}')
         reader.fieldnames = fields
         table = {}
@@ -43,6 +44,8 @@ def mapping(path, old_col, new_col):
             if not before or not after or before in table or None in row:
                 raise ValueError(f'Некорректная или повторная строка {reader.line_num} в {path}')
             table[before] = after
+        if not table:
+            raise ValueError(f'Нет строк соответствия в {path}')
         return table
 
 
@@ -53,8 +56,12 @@ def load(path, *, component_fields=()):
     if doc.getroot().tag != "export":
         raise ValueError(f"{path}. Нужен экспорт KiCad XML")
     parts, pins, groups, net_ids = {}, {}, {}, set()
-    lib = {(s.get('lib'), s.get('part')): {required(p, 'num') for p in s.findall('pins/pin')}
-           for s in doc.findall('libparts/libpart')}
+    lib = {}
+    for symbol in doc.findall('libparts/libpart'):
+        source = symbol.get('lib'), symbol.get('part')
+        if source in lib:
+            raise ValueError(f'{path}. Неоднозначное описание символа {source}')
+        lib[source] = {required(p, 'num') for p in symbol.findall('pins/pin')}
     for c in doc.findall('components/comp'):
         ref = required(c, 'ref')
         if ref in parts:
@@ -70,7 +77,7 @@ def load(path, *, component_fields=()):
         fields = {p.get('name'): p.text or '' for p in c.findall('fields/field')}
         meta = {key: c.findtext(key) or '' for key in ('value', 'footprint')}
         for flag in ('dnp', 'exclude_from_bom', 'exclude_from_board'):
-            meta[flag] = flag in props and props[flag].lower() not in ('no', 'false', '0')
+            meta[flag] = flag in props and props[flag].strip().lower() not in ('no', 'false', '0')
         for key in component_fields:
             if key in meta:
                 raise ValueError(f"{ref}. Поле {key} совпадает с основным свойством")
@@ -153,9 +160,79 @@ def signal_review(before, after):
                 counts=dict(sorted(tally.items())), inspect=inspect)
 
 
+def _examples(items, limit=4):
+    """Keep the brief report useful for a large power net."""
+    data = {"count": 0, "examples": []}
+    for item in items:
+        data["count"] += 1
+        if data["count"] <= limit:
+            data["examples"].append(item)
+    return data
+
+
+def _breaks(groups, opposite):
+    # One pin per distinct surviving destination is enough to prove a split.
+    # A missing contact alone does not establish a split among surviving pins.
+    for group in sorted(groups):
+        branches = {}
+        for pin in group:
+            if pin in opposite:
+                branches.setdefault(opposite[pin], pin)
+        if len(branches) > 1:
+            yield dict(net=groups[group], contacts=len(group), branches=len(branches),
+                       witnesses=[dict(pin=pin, net=name)
+                                  for name, pin in list(branches.items())[:4]])
+
+
+def topology_review(before, after):
+    """Explain changes to the partition, independently of signal names.
+
+    Keys are sorted tuples of physical pins already translated by the map.
+    KiCad net names are unique in each export (checked at load time).
+    """
+    old = {key: name for group, name in before.items() for key in group}
+    new = {key: name for group, name in after.items() for key in group}
+    return dict(equal=before.keys() == after.keys(),
+                splits=_examples(_breaks(before, new)), merges=_examples(_breaks(after, old)),
+                missing=_examples(dict(pin=k, net=old[k]) for k in sorted(old.keys()-new.keys())),
+                added=_examples(dict(pin=k, net=new[k]) for k in sorted(new.keys()-old.keys())))
+
+
+def pin_review(before, after):
+    """Split display-like differences out for triage only. Never waive them."""
+    findings = collections.defaultdict(list)
+    for key in sorted(before.keys() & after.keys()):
+        (a, ty), (b, new_ty) = before[key], after[key]
+        if ty != new_ty:
+            findings["type"].append(dict(pin=key, before=ty, after=new_ty))
+        if a != b:
+            category = "function"
+            if re.fullmatch(r"[0-9]+", key[1]) and {a, b} == {"", "~_" + key[1]}:
+                category = "blank_to_marker" if not a else "marker_to_blank"
+            findings[category].append(dict(pin=key, before=a, after=b))
+    return {k: _examples(findings[k]) for k in sorted(findings)}
+
+
+def part_review(before, after):
+    """A changed type, footprint or DNP must remain actionable in --brief."""
+    findings = collections.defaultdict(list)
+    for ref in sorted(before.keys() & after.keys()):
+        for key, value in before[ref].items():
+            if value != after[ref][key]:
+                findings[key].append(dict(ref=ref, before=value, after=after[ref][key]))
+    return dict(missing=sorted(before.keys() - after.keys()), added=sorted(after.keys() - before.keys()),
+                fields={k:_examples(findings[k]) for k in sorted(findings)})
+
+
 def compare(args):
-    p1, pins1, g1 = load(args.original)
-    p2, pins2, g2 = load(args.updated)
+    fields = tuple(dict.fromkeys(getattr(args, 'fields', ())))
+    if any(not key.strip() or key != key.strip() for key in fields):
+        raise ValueError("Укажи точное имя поля без пробелов по краям")
+    p1, pins1, g1 = load(args.original, component_fields=fields)
+    p2, pins2, g2 = load(args.updated, component_fields=fields)
+    for key in fields:
+        if not any(item[key].strip() for source in (p1,p2) for item in source.values()):
+            raise ValueError(f'В обоих файлах нет значений поля «{key}». Проверь имя и экспорт')
     names = mapping(args.csv, args.old, args.new)
     extra = sorted(names.keys() - p1.keys())
     if extra:
@@ -181,20 +258,36 @@ def compare(args):
                 else:
                     errors.append(f'{label} {k} {a[k]!r} -> {b[k]!r}')
 
-    diff({translate[k]: v for k, v in p1.items()}, p2, 'Позиция')
+    old_parts = {translate[k]: v for k, v in p1.items()}
+    diff(old_parts, p2, 'Позиция')
     pins = {(translate[ref], pin): value for (ref, pin), value in pins1.items()}
     diff(pins, pins2, 'Вывод')
     # The key is the entire set of linked terminals, not XML net numbers or strings.
     # This catches splits, joins and exchanged pins, including singleton NC terminals.
     old_groups = {tuple(sorted((translate[r], pin) for r, pin in group)): name
                   for group, name in g1.items()}
-    norm = lambda groups: {group: kind(name, args.ignore_sheet_path) for group, name in groups.items()}
+    # Local labels on repeated sheets can have identical tails. Ignoring
+    # the path would conceal a swap of /left/EN and /right/EN.
+    repeated = set()
+    if args.ignore_sheet_path:
+        for groups in (old_groups, g2):
+            tails = collections.Counter(kind(name, True) for name in groups.values())
+            repeated.update(k for k, count in tails.items() if k[0] == "named" and count > 1)
+
+    def norm(groups):
+        return {group:kind(name, args.ignore_sheet_path and kind(name, True) not in repeated)
+                for group, name in groups.items()}
+
     diff(norm(old_groups), norm(g2), 'Цепь')
     common = pins.keys() & pins2.keys()
     pin_changes = dict(missing=len(pins) - len(common), added=len(pins2) - len(common),
                        function=sum(pins[k][0] != pins2[k][0] for k in common),
                        type=sum(pins[k][1] != pins2[k][1] for k in common))
     return dict(ok=not errors, components=len(p1),
+                checked_fields=list(next(iter(p1.values()))),
+                retained_paths=sorted(name for _, name in repeated),
+                topology=topology_review(old_groups, g2),
+                pin_review=pin_review(pins, pins2), part_review=part_review(old_parts, p2),
                 signal_review=signal_review(old_groups, g2), pin_changes=pin_changes,
                 renamed=sum(r != translate[r] for r in p1),
                 dnp=sorted(r for r in p1 if p1[r]['dnp']),
@@ -212,10 +305,12 @@ def main():
     parser.add_argument('csv', nargs='?', type=Path)
     parser.add_argument('--old', default='old')
     parser.add_argument('--new', default='new')
+    parser.add_argument('--field', dest='fields', action='append', default=[],
+                        help='Дополнительное свойство XML. Повтори для нескольких полей')
     parser.add_argument('--brief', action='store_true',
                         help='Сводка расхождений и имён. Код возврата сохраняется')
     parser.add_argument('--ignore-sheet-path', action='store_true',
-                        help='Допустить переименование листов с сохранением имён сигналов')
+                        help='Игнорировать путь только у однозначных имён сигналов')
     args = parser.parse_args()
     try:
         result = compare(args)
