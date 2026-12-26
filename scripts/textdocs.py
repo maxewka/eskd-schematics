@@ -1,20 +1,20 @@
 """Черновики ТУ, ПМ, РЭ и ПС из единого описания изделия."""
 import argparse
 import json
+from hashlib import sha256
 from pathlib import Path
 import tempfile
 
 import fitz
-from docx import Document
-from docx.shared import Mm, Pt, RGBColor
 from fontTools.ttLib import TTFont, TTLibError
-from reportlab.lib.units import mm
 from reportlab.pdfbase.ttfonts import TTFError
-from reportlab.pdfgen.canvas import Canvas
 
-from fontpaths import drawing_font
-from pe3pdf import Lettering, Sheet
-from printfont import check_face
+from drawing_print import check_print, print_arguments, print_settings
+from pe3pdf import Lettering
+from textdocs_register import register
+from textdocs_layout import paginate, render_pdf, word
+from textdocs_trace import (CHECK_FIELDS, METHOD_FIELDS, MISSING, TEST, conflicts, fields, gap,
+                            limits_gaps, limits_text, links, prefixes, read_requirements, trace_rows)
 
 
 # Состав рабочих разделов уточняют по ТЗ. Поля с точкой берутся из общей части.
@@ -84,13 +84,7 @@ IDENTITY = {
     "revision": "Ревизия изделия", "organization": "Разработчик",
     "source": "Основание и редакция исходных данных",
 }
-TEST = {
-    "requirement": "Требование", "mode": "Режим", "method": "Метод",
-    "accuracy": "Точность измерения", "criterion": "Критерий",
-    "record": "Запись в протоколе",
-}
 SPECIAL = {"checks", "methods", "requirements"}
-MISSING = "[Уточнить]"
 
 
 def _unique(pairs):
@@ -102,66 +96,61 @@ def _unique(pairs):
     return result
 
 
-def _fields(obj, keys, path):
-    if not isinstance(obj, dict):
-        raise ValueError(f"{path}. Ожидается объект JSON")
-    unknown = obj.keys() - keys
-    if unknown:
-        raise ValueError(f"{path}. Неизвестные поля {sorted(unknown)}")
-    result = {}
-    for key, value in obj.items():
-        if value is None:
-            continue
-        if not isinstance(value, str) or any(not c.isprintable() and c not in "\r\n\t\xa0\u202f" for c in value):
-            raise ValueError(f"{path}.{key}. Нужна строка или null")
-        text = value.strip()
-        if text and text != MISSING:
-            result[key] = text
-    return result
-
-
 def load(source):
-    raw = json.loads(source.read_text(encoding="utf-8-sig"), object_pairs_hook=_unique)
-    if not isinstance(raw, dict) or raw.keys() - {"product", "requirements", *TITLES}:
-        raise ValueError("Ожидаются product, requirements и документы ТУ, ПМ, РЭ, ПС")
+    return _load(source.read_bytes())
+
+
+def _load(data):
+    raw = json.loads(data.decode("utf-8-sig"), object_pairs_hook=_unique)
+    if not isinstance(raw, dict) or raw.keys() - {"product", "requirements", "tests", *TITLES}:
+        raise ValueError("Ожидаются product, requirements, tests и документы ТУ, ПМ, РЭ, ПС")
     common = {key.split(".")[1] for sections in SECTIONS.values()
               for _, key in sections if key.startswith("product.")}
-    product = _fields(raw.get("product"), common | {"name", *IDENTITY}, "product")
-    if not product.get("name") or MISSING in product["name"]:
+    product = fields(raw.get("product"), common | {"name", "stamp_name", "stamp_organization", *IDENTITY}, "product")
+    if gap(product.get("name")):
         raise ValueError("Нужно наименование изделия product.name")
+    for key in ("stamp_name", "stamp_organization"):
+        if key in product and gap(product[key]):
+            raise ValueError(f"product.{key}. Для штампа требуется согласованное краткое наименование")
     docs, codes = {}, set()
     for kind, sections in SECTIONS.items():
-        fields = {key for _, key in sections if "." not in key} - SPECIAL
-        doc = _fields(raw.get(kind, {}), fields | {"code", "version"}, kind)
-        if doc.get("code"):
-            if doc["code"] in codes:
+        keys = {key for _, key in sections if "." not in key} - SPECIAL
+        if kind == "ПМ":
+            keys |= {"tu_code", "tu_version"}
+        record = raw.get(kind, {})
+        doc = fields(record, keys | {"code", "version"}, kind)
+        if kind == "ПМ" and ("tu_code" in record or "tu_version" in record):
+            for key in ("tu_code", "tu_version"):
+                doc.setdefault(key, MISSING)
+        for key in ("code", "version"):
+            if "\n" in doc.get(key, "") or "\t" in doc.get(key, ""):
+                raise ValueError(f"{kind}.{key}. Укажи реквизит одной строкой")
+        if not gap(doc.get("code")):
+            code = " ".join(doc["code"].split())
+            if code in codes:
                 raise ValueError(f"{kind}. Повтор обозначения документа")
-            codes.add(doc["code"])
+            codes.add(code)
         docs[kind] = doc
-    records = raw.get("requirements", [])
-    if not isinstance(records, list):
-        raise ValueError("requirements должен быть списком")
-    tests = {}
-    for i, record in enumerate(records):
-        row = _fields(record, {"id", *TEST}, f"requirements[{i}]")
-        ident = row.get("id")
-        if not ident or len(ident.split()) != 1 or ident in tests:
-            raise ValueError(f"requirements[{i}]. Нужен уникальный id без пробелов")
-        tests[ident] = row
-    return product, docs, tests
+    return product, docs, read_requirements(raw)
 
 
-def compose(kind, product, doc, tests):
+def compose(kind, product, doc, tests, *, anchors=None, alerts=(), tu=None):
     """Единая последовательность заголовков и абзацев для обоих носителей."""
     gaps = []
+    anchors = {} if anchors is None else anchors
 
     def value(obj, key, prefix):
-        if key in obj and MISSING not in obj[key]:
-            return obj[key]
-        path = f"{prefix}.{key}"
-        if path not in gaps:
-            gaps.append(path)
+        if gap(obj.get(key)):
+            gaps.append(f"{prefix}.{key}")
         return obj.get(key, MISSING)
+
+    def interval(obj, field, prefix, label):
+        limits = obj.get(field, {})
+        path = f"{prefix}.{field}"
+        gaps.extend(limits_gaps(limits, path))
+        blocks.append(("text", f"{label} — {limits_text(limits)}"))
+        if path in warnings:
+            blocks.append(("text", "Требуется сверка. "+warnings[path]))
 
     code = value(doc, "code", kind)
     version = value(doc, "version", kind)
@@ -169,6 +158,19 @@ def compose(kind, product, doc, tests):
               ("text", f"Обозначение документа — {code}. Версия — {version}")]
     for key, title in IDENTITY.items():
         blocks.append(("text", f"{title} — {value(product, key, 'product')}"))
+    if kind == "ПМ" and "tu_code" in doc:
+        ref = value(doc, "tu_code", kind)
+        rev = value(doc, "tu_version", kind)
+        blocks.append(("text", f"Ссылка на ТУ — {ref}. Версия — {rev}"))
+        for key, label in (("code", "обозначение"), ("version", "версию")):
+            if tu is not None and gap(tu.get(key)):
+                gaps.append(f"ТУ.{key}")
+                blocks.append(("text", f"Сверить {label} ТУ — {MISSING}"))
+    warnings = {alert["path"]: alert["message"] for alert in alerts}
+    for path, message in warnings.items():
+        if path.startswith(kind+"."):
+            blocks.append(("text", f"Требуется сверка. {message}"))
+
     for number, (title, key) in enumerate(SECTIONS[kind], 1):
         blocks.append(("heading", f"{number}  {title}"))
         if key not in SPECIAL:
@@ -177,152 +179,140 @@ def compose(kind, product, doc, tests):
             blocks.append(("text", text))
             continue
         if not tests:
-            if "requirements" not in gaps:
-                gaps.append("requirements")
+            gaps.append("requirements")
             blocks.append(("text", MISSING))
-        for ident, test in tests.items():
-            fields = {"requirements": ["requirement"], "methods": ["mode", "method"],
-                      "checks": list(TEST)}[key]
-            for field in fields:
-                text = value(test, field, f"requirements[{ident}]")
-                blocks.append(("text", f"{ident}  {TEST[field]} — {text}"))
-    return blocks, gaps
+            continue
+        rows = ((req, None) for req in tests.values()) if key == "requirements" else links(tests)
+        for index, (req, test) in enumerate(rows, 1):
+            clause = f"{number}.{index}"
+            req_prefix, test_prefix = prefixes(req, test)
+            label = req["id"]
+            if test and "tests" in req:
+                label += f" / {test['id']}"
+            anchors[clause] = dict(start=len(blocks), section=key, requirement=req["id"],
+                                   test=test["id"] if test else None, pages=[])
+            blocks.append(("entry", f"{clause}  {label}"))
+            if key != "methods":
+                text = value(req, "requirement", req_prefix)
+                blocks.append(("text", f"Требование — {text}"))
+                if "source" in req:
+                    blocks.append(("text", f"Источник — {value(req, 'source', req_prefix)}"))
+                if "limits" in req or (key == "checks" and test and "criterion_limits" in test):
+                    interval(req, "limits", req_prefix, "Пределы ТУ")
+            if key != "requirements":
+                if test is None:
+                    gaps.append(test_prefix)
+                    blocks.append(("text", f"Проверка — {MISSING}"))
+                else:
+                    for field in (METHOD_FIELDS if key == "methods" else CHECK_FIELDS):
+                        text = value(test, field, test_prefix)
+                        blocks.append(("text", f"{TEST[field]} — {text}"))
+                        if field == "criterion" and ("limits" in req or "criterion_limits" in test):
+                            interval(test, "criterion_limits", test_prefix, "Пределы ПМ")
+            anchors[clause]["stop"] = len(blocks)
+    return blocks, list(dict.fromkeys(gaps))
 
 
-def word(destination, blocks, family, italic, ratio):
-    doc = Document()
-    section = doc.sections[0]
-    section.page_width, section.page_height = Mm(210), Mm(297)
-    section.left_margin, section.right_margin = Mm(25), Mm(10)
-    section.top_margin, section.bottom_margin = Mm(20), Mm(15)
-    section.header_distance = Mm(9)
-    section.header.paragraphs[0].text = "ЧЕРНОВИК"
-    doc.core_properties.title = blocks[0][1]
-    doc.core_properties.author = ""
-    for style, height in [("Normal", 3.5), ("Title", 5), ("Heading 1", 5), ("Header", 2.5)]:
-        font = doc.styles[style].font
-        font.name, font.size, font.italic = family, Pt(height * mm * ratio), italic
-        font.bold, font.color.rgb = False, RGBColor(0, 0, 0)
-    for role, text in blocks:
-        para = doc.add_paragraph(style={"title": "Title", "heading": "Heading 1", "text": "Normal"}[role])
-        run = para.add_run(text)
-        run.font.name = family
-        para.paragraph_format.keep_with_next = role != "text"
-        para.paragraph_format.space_after = Mm(2)
-    doc.save(destination)
-    saved = Document(destination)
-    expected = [text.replace("\r", "\n") for _, text in blocks]
-    if [p.text for p in saved.paragraphs] != expected:
-        raise ValueError(f"{destination.name}. Не удалось подтвердить текст DOCX")
+def pdf(destination, blocks, kind, product, doc, font, postscript, *, anchors=None):
+    return render_pdf(destination, blocks, kind, product, doc, font, postscript, anchors or {})
 
 
-def paginate(blocks, font):
-    pages = [[]]
-    y = 21
-    for role, text in blocks:
-        h = 3.5 if role == "text" else 5
-        try:
-            lines = font.wrap(text, 174, h)
-        except ValueError as exc:
-            raise ValueError(str(exc).replace("исходном CSV", "исходном JSON")) from exc
-        step = 7 if role == "text" else 9
-        if role == "heading":
-            y += 3
-        for line in lines:
-            # Не оставляем заголовок без первой строки раздела.
-            reserve = step + (3 if role == "title" else 1) if role != "text" else 0
-            if y + reserve > (243 if len(pages) == 1 else 268):
-                pages.append([])
-                y = 21
-            pages[-1].append((y, line, h))
-            y += step
-        y += 3 if role == "title" else 1
-    return pages
-
-
-def pdf(destination, blocks, kind, product, doc, font, postscript):
-    pages = paginate(blocks, font)
-    canvas = Canvas(str(destination), pagesize=(210*mm, 297*mm), initialFontName=font.key, invariant=1)
-    canvas.setTitle(f"Черновик. {blocks[0][1]}. {product['name']}")
-    canvas.setAuthor(product.get("organization", ""))
-    sheet = Sheet(canvas, font)
-    for i, page in enumerate(pages, 1):
-        canvas.scale(mm, mm)
-        canvas.setLineWidth(.6)
-        canvas.rect(20, 5, 185, 287)
-        sheet.label(25, 11, 175, f"ЧЕРНОВИК   /   {kind}", (2.5,), left=True)
-        for y, line, h in page:
-            sheet.label(25, y, 175, line, (h,), left=True, room=9 if h == 5 else 6.5)
-        top = 252 if i == 1 else 277
-        sheet.line(20, top, 205, top)
-        sheet.stamp(i, len(pages), product["name"], doc.get("code", ""),
-                    product.get("organization", ""), doc.get("version", ""), TITLES[kind][1])
-        canvas.showPage()
-    canvas.save()
-    with fitz.open(destination) as saved:
-        check_face(saved, postscript)
-        if len(saved) != len(pages):
-            raise ValueError(f"{kind}. Изменилось число страниц")
-        for page, lines in zip(saved, pages):
-            # Сверяем только текстовую область внутри рамки, без штампа.
-            clip = fitz.Rect(22*mm, 14*mm, 204*mm, (251 if page.number == 0 else 276)*mm)
-            actual = page.get_text(clip=clip)
-            expected = "".join(line for _, line, _ in lines)
-            if "".join(actual.split()) != "".join(expected.split()):
-                raise ValueError(f"{kind}. Не удалось подтвердить текст PDF на листе {page.number+1}")
-    return len(pages)
-
-
-def generate(source, destination, *, only=None, strict=False, font_path=None):
-    if destination.exists() or destination.is_symlink():
-        raise FileExistsError(f"Нужен новый каталог {destination}")
+def _plan(source, only):
     if only is not None and only not in TITLES:
         raise ValueError(f"Неизвестный вид документа {only}")
-    product, docs, tests = load(source)
+    data = source.read_bytes()
+    product, docs, requirements = _load(data)
     chosen = [only] if only else TITLES
-    drafts = {k: compose(k, product, docs[k], tests) for k in chosen}
-    missing = {k: gaps for k, (_, gaps) in drafts.items() if gaps}
-    if strict and missing:
-        raise ValueError(f"Не заполнены поля {missing}")
-    path = drawing_font(font_path)
+    report = {"draft": True, "source_sha256": sha256(data).hexdigest(),
+              "product": product["name"], "designation": product.get("designation"),
+              "revision": product.get("revision"), "variant": product.get("variant"), "documents": {}}
+    drafts, anchors = {}, {}
+    for kind in chosen:
+        alerts = conflicts(kind, docs, requirements)
+        anchors[kind] = {}
+        blocks, gaps = compose(kind, product, docs[kind], requirements, alerts=alerts,
+                               anchors=anchors[kind], tu=docs["ТУ"])
+        drafts[kind] = blocks
+        report["documents"][kind] = dict(gaps=gaps, conflicts=alerts,
+                                         code=docs[kind].get("code"), version=docs[kind].get("version"),
+                                         requirements=list(requirements))
+    report["complete"] = not any(d["gaps"] or d["conflicts"] for d in report["documents"].values())
+    return report, drafts, anchors, product, docs, requirements
+
+
+def check(source, *, only=None):
+    """Проверка исходных данных без рендера и загрузки шрифта."""
+    report, _, anchors, _, _, requirements = _plan(source, only)
+    report["trace"] = trace_rows(requirements, report["documents"], anchors)
+    return report
+
+
+def generate(source, destination, *, only=None, strict=False, font_path=None, draft_osifont=False):
+    if destination.exists() or destination.is_symlink():
+        raise FileExistsError(f"Нужен новый каталог {destination}")
+    report, drafts, anchors, product, docs, requirements = _plan(source, only)
+    if strict and not report["complete"]:
+        messages = []
+        for kind, doc in report["documents"].items():
+            if doc["gaps"]:
+                messages.append(f"{kind}. Не заполнены поля {doc['gaps']}")
+            for item in doc["conflicts"]:
+                messages.append(f"{kind}. {item['path']}. {item['message']}")
+        raise ValueError("\n".join(messages))
+    path, settings = print_settings(font_path, draft_osifont)
     with TTFont(path) as face:
-        if "fvar" in face or "glyf" not in face or ("OS/2" in face and face["OS/2"].fsType & 0x302):
-            raise ValueError("Требуется статический TTF с разрешённым встраиванием")
         family = face["name"].getDebugName(1)
-        postscript = face["name"].getDebugName(6)
         italic = bool(face["head"].macStyle & 2)
+    if not family:
+        raise ValueError("Укажи шрифт с именем семейства для DOCX и XLSX")
     font = Lettering(path)
-    report = {"draft": True, "product": product["name"], "font": postscript,
-              "designation": product.get("designation"), "revision": product.get("revision"),
-              "variant": product.get("variant"), "documents": {}}
+    postscript = settings["print_font"]["postscript"]
+    report.update(settings, font=postscript, office_family=family)
     with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
-        folder = Path(tmp)
-        for kind, (blocks, gaps) in drafts.items():
+        folder = Path(tmp)/"draft"
+        folder.mkdir()
+        for kind, blocks in drafts.items():
             stem = TITLES[kind][0]
-            count = pdf(folder/f"{stem}.pdf", blocks, kind, product, docs[kind], font, postscript)
+            count = pdf(folder/f"{stem}.pdf", blocks, kind, product, docs[kind], font, postscript,
+                        anchors=anchors[kind])
             word(folder/f"{stem}.docx", blocks, family, italic, font.em/font.cap)
-            report["documents"][kind] = dict(pages=count, gaps=gaps, file=stem,
-                                             code=docs[kind].get("code"), version=docs[kind].get("version"),
-                                             requirements=list(tests))
+            report["documents"][kind].update(pages=count, file=stem)
+        report["trace"] = trace_rows(requirements, report["documents"], anchors)
+        report["trace"]["file"] = "trace.xlsx"
+        register(folder/"trace.xlsx", report, requirements, family, italic)
+        for doc in report["documents"].values():
+            with fitz.open(folder/(doc["file"]+".pdf")) as saved:
+                check_print(saved, path, settings)
+        if sha256(source.read_bytes()).hexdigest() != report["source_sha256"]:
+            raise ValueError("Исходные данные изменились во время сборки")
+        report["sha256"] = {p.name: sha256(p.read_bytes()).hexdigest() for p in sorted(folder.iterdir())}
         (folder/"checks.json").write_text(json.dumps(report, ensure_ascii=False, indent=2)+"\n",
                                           encoding="utf-8")
-        destination.mkdir()
-        for file in folder.iterdir():
-            file.rename(destination/file.name)
+        folder.rename(destination)
     return report
 
 
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("source", type=Path)
-    cli.add_argument("destination", type=Path)
+    cli.add_argument("destination", type=Path, nargs="?", help="Новый каталог черновиков")
     cli.add_argument("--only", choices=TITLES, help="Сформировать только выбранный документ")
-    cli.add_argument("--strict", action="store_true", help="Остановиться при незаполненных полях")
-    cli.add_argument("--font", type=Path, help="Чертёжный TTF с кириллицей")
+    cli.add_argument("--strict", action="store_true", help="Остановиться при пробелах и расхождениях")
+    cli.add_argument("--check", action="store_true", help="Только проверка данных без записи файлов")
+    print_arguments(cli, svg=False)
     args = cli.parse_args()
+    if args.check and args.destination is not None:
+        cli.error("Для --check каталог вывода не нужен")
+    if not args.check and args.destination is None:
+        cli.error("Укажи новый каталог или --check")
     try:
-        report = generate(args.source, args.destination, only=args.only, strict=args.strict,
-                          font_path=args.font)
+        if args.check:
+            report = check(args.source, only=args.only)
+        else:
+            report = generate(args.source, args.destination, only=args.only, strict=args.strict,
+                              font_path=args.font_path, draft_osifont=args.draft_osifont)
     except (ValueError, OSError, TTLibError, TTFError) as exc:
         cli.error(str(exc))
     print(json.dumps(report, ensure_ascii=False, indent=2))
+    if args.check and not report["complete"]:
+        raise SystemExit(1)

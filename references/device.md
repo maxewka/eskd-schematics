@@ -31,11 +31,14 @@
 
 [Генератор](../scripts/device.py) рассчитан на прямоугольный панельный индикатор. В примере модуль со шпильками и корпус с разъёмом XP1 являются готовыми узлами. Внутренний электромонтаж и изготовление платы находятся вне границ этих двух листов. Размеры, крепёж, допуски, компоновка и требования — условные проектные данные этого примера. ГОСТ не предписывает выбранные М3, М4, размер окна или шаг отверстий.
 
-Выполни команды из каталога навыка. Нужны зависимости из requirements.txt, OSIFont и Inkscape для экспорта в PDF. Ключ `--check-only` проверяет расчётную модель без вывода файлов и без Inkscape.
+Выполни команды из каталога навыка. Для печати установи зависимости из `requirements.txt`, Inkscape и [подготовь GOST Type A Slanted](printfont.md). Ключ `--check-only` проверяет расчётную модель без вывода файлов, проверки компоновки, шрифтов и Inkscape.
+
+Ключ `--print-svg` добавляет к исходным SVG копии `MC-print.svg` и `SB-print.svg`. Оба листа используют один [печатный шрифт](drawing-set.md). Для проектного TTF задай `--font`, для черновика с установленным OSIFont Italic — `--draft-osifont`.
 
 ```bash
 OUT="$(mktemp -d)"
-python -B scripts/device.py examples/device/controller.json "$OUT/device"
+python -B scripts/device.py examples/device/controller.json "$OUT/device" --print-svg
+python -B scripts/gostcheck.py --heights "$OUT/device/MC.pdf" "$OUT/device/SB.pdf"
 python -B scripts/device.py examples/device/controller.json --panel "$OUT/device/panel.csv" --check-only
 python -B scripts/test_device.py
 ```

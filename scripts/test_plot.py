@@ -3,11 +3,13 @@ import contextlib
 import importlib.util
 import io
 import math
+import os
 import random
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from unittest.mock import patch
 
 from plot import (Trace, axis_title, check_axis, dead_times, error_intervals, font_path,
                   free_segments, graph_points, manual_scale,
@@ -131,11 +133,49 @@ class PlotTests(unittest.TestCase):
             for f, y in zip(xs, ys):
                 self.assertAlmostEqual(y, -10 * math.log10(1 + (2 * math.pi * f * 1000 * c) ** 2), places=6)
 
-    def build(self, *args):
+    def build(self, *args, draft=True):
         with contextlib.redirect_stdout(io.StringIO()):
-            plot(parser().parse_args([str(EXAMPLE), str(self.root / "test"), "--x", "f_Hz",
+            plot(parser().parse_args([*(["--draft"] if draft else []), str(EXAMPLE), str(self.root / "test"), "--x", "f_Hz",
                                       "--xlabel", "Частота, Гц", "--y", "C100_dB", "R < C & C",
-                                      "--ylabel", "Коэффициент передачи, дБ", *args]))
+                                      "--ylabel", "K, дБ" if draft else "Коэффициент передачи, дБ", *args]))
+
+    def test_release_rejects_substitution(self):
+        self.source.write_bytes(b"not GOST")
+        with patch.dict(os.environ, ESKD_GOST_FONT="relative.ttf"):
+            with self.assertRaisesRegex(ValueError, "ГОСТ"):
+                self.build("--log-x", draft=False)
+        if all(importlib.util.find_spec(m) for m in ("reportlab", "fontTools", "fitz")):
+            with self.assertRaisesRegex(ValueError, "TTF"):
+                self.build("--log-x", "--font", str(self.source), draft=False)
+        self.assertEqual(list(self.root.iterdir()), [self.source])
+
+    def test_project_font(self):
+        font = Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")
+        if not font.is_file() or not all(importlib.util.find_spec(m) for m in ("reportlab", "fontTools", "fitz")):
+            self.skipTest("Требуются DejaVu Sans и библиотеки для PDF")
+        with patch.dict(os.environ, ESKD_GOST_FONT=str(font)), self.assertWarnsRegex(UserWarning, "Проектный"):
+            self.build("--log-x", "--height", "100", draft=False)
+        labels = ET.parse(self.root / "test.svg").findall(".//{*}text")
+        self.assertEqual({e.get("font-family") for e in labels}, {"DejaVu Sans"})
+
+    def test_release_pdf_and_svg(self):
+        from ensure_gost import ensure
+        try:
+            font = ensure(offline=True)
+        except (OSError, ValueError) as error:
+            self.skipTest(str(error))
+        if not all(importlib.util.find_spec(m) for m in ("reportlab", "fontTools", "fitz")):
+            self.skipTest("Для проверки PDF нужны ReportLab, fontTools и PyMuPDF")
+        from gostcheck import audit, describe, height_audit
+        with patch.dict(os.environ, ESKD_GOST_FONT=""), patch("ensure_gost.ensure", return_value=font) as lookup:
+            self.build("--log-x", "--y", "C220_dB", "C = 220 нФ", draft=False)
+        lookup.assert_called_once()
+        pdf = self.root / "test.pdf"
+        self.assertEqual(list(audit(pdf, describe(font))), [])
+        self.assertEqual(list(height_audit(pdf, font)), [])
+        labels = ET.parse(self.root / "test.svg").findall(".//{*}text")
+        self.assertEqual({(e.get("font-family"), e.get("font-style")) for e in labels},
+                         {("GOST 2.304-81", "italic")})
 
     def test_invalid_options(self):
         for args in (["--a4", "--width", "300"], ["--height", "nan"], ["--log-y"],
@@ -149,7 +189,7 @@ class PlotTests(unittest.TestCase):
         if not importlib.util.find_spec("reportlab"):
             self.skipTest("ReportLab не установлен")
         try:
-            font_path(None)
+            font_path(None, draft=True)
         except ValueError:
             self.skipTest("нет подходящего шрифта")
 
@@ -158,7 +198,7 @@ class PlotTests(unittest.TestCase):
         pair = "(-2dB,-45°)"
         self.source.write_text(f"f;u;v\n1;{pair};{pair}\n2;{pair};{pair}", encoding="utf-8")
         with contextlib.redirect_stdout(io.StringIO()):
-            plot(parser().parse_args([str(self.source), str(self.root / "phase"), "--x", "f",
+            plot(parser().parse_args(["--draft", str(self.source), str(self.root / "phase"), "--x", "f",
                                      "--xlabel", "Частота, Гц", "--y", "u", "A", "--y", "v", "B",
                                      "--ylabel", "φ, °", "--component", "phase"]))
         tree = ET.parse(self.root / "phase.svg")
@@ -208,7 +248,7 @@ class PlotTests(unittest.TestCase):
         # For this strictly negative gain, upper left is not the common origin.
         self.assertEqual([e.text for e in svg.findall(".//{*}text")].count("0"), 2)
         with contextlib.redirect_stdout(io.StringIO()):
-            plot(parser().parse_args([str(EXAMPLE), str(self.root / "positive"), "--x", "f_Hz",
+            plot(parser().parse_args(["--draft", str(EXAMPLE), str(self.root / "positive"), "--x", "f_Hz",
                                       "--xlabel", "Частота, Гц", "--y", "f_Hz", "Частота",
                                       "--ylabel", "Частота, Гц", "--x-ticks", "0", "100000", "20000",
                                       "--y-ticks", "0", "100000", "20000"]))
@@ -262,7 +302,7 @@ class PlotTests(unittest.TestCase):
         self.check_backend()
         self.source.write_text(text, encoding="utf-8")
         with contextlib.redirect_stdout(io.StringIO()) as summary:
-            plot(parser().parse_args([str(self.source), str(self.root/"sample"),
+            plot(parser().parse_args(["--draft", str(self.source), str(self.root/"sample"),
                                      "--x", "time_s", "--xlabel", "Время, мс", "--xfactor", "1000", *args]))
         return ET.parse(self.root/"sample.svg"), summary.getvalue()
 

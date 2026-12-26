@@ -8,8 +8,13 @@ import re
 import subprocess
 from tempfile import TemporaryDirectory
 
-from circuit import Circuit
+from pe3pdf import Lettering
+from fontpaths import drawing_font
+from drawing_print import (PrintCircuit, check_print,
+                           print_arguments, print_settings, render_sheet)
+import printfont
 from pdfcheck import MM, check_frame, inspect, read_version
+from visualaudit import visible_labels
 import fitz
 
 HEADER = ["Проводник", "Поз.", "Откуда идет", "Куда поступает", "Длина", "Примечание"]
@@ -135,8 +140,8 @@ def origin(data):
     return 217.5-w/2, 104-h/2
 
 
-def draw(data, rows, routes):
-    s = Circuit("A3")
+def draw(data, rows, routes, font=None):
+    s = PrintCircuit("A3", font or Lettering(drawing_font()))
     s.frame(data["code"], data["name"], 1, 1, "1", kind=TYPE, scale="1:1",
             organization="Учебный пример")
     ox, oy = origin(data)
@@ -191,7 +196,7 @@ def draw(data, rows, routes):
     return s
 
 
-def check_pdf(path, data, rows, routes):
+def check_pdf(path, data, rows, routes, *, postscript=None):
     with fitz.open(path) as doc:
         require(len(doc) == 1, "Ожидается один лист")
         page = doc[0]
@@ -199,10 +204,12 @@ def check_pdf(path, data, rows, routes):
         issues.extend(check_frame(page, "E3", electronic=True))
         require(not issues, str(issues))
         require(read_version(page, "E3") == "1", "Проверь версию ДЭ")
-        require(all("osifont" in f[3].lower() for f in page.get_fonts()), "Проверь наличие шрифта osifont")
-        text = page.get_text()
+        expected = postscript or print_settings()[1]["print_font"]["postscript"]
+        printfont.check_face(doc, expected)
+        labels = visible_labels(page)
+        text = {item.text for item in labels}
         require(all(t in text for t in (TYPE, "1:1", data["code"], data["name"])), "Проверь основную надпись")
-        words = [((a+c)*MM/2, (b+d)*MM/2, t) for a,b,c,d,t,*_ in page.get_text("words")]
+        words = [((s.rect.x0+s.rect.x1)*MM/2, (s.rect.y0+s.rect.y1)*MM/2, s.text) for s in labels]
 
         def expect(x, y, value):
             require(any(t == value and abs(x-u) < 2 and abs(y-v) < 2 for u,v,t in words),
@@ -233,6 +240,8 @@ def check_pdf(path, data, rows, routes):
                 target = (ox+x, oy+y, ox+u, oy+v)
                 require(any(max(abs(a*MM-b) for a,b in zip(seg,target)) < .05 for seg in segments),
                         f"Потерян отрезок или нарушен масштаб проводника {mark}")
+        for i, title in enumerate(HEADER):
+            expect(TABLE_X+sum(WIDTHS[:i])+WIDTHS[i]/2, TABLE_Y+4, title)
         for j, row in enumerate(rows):
             for i, value in enumerate(row):
                 expect(TABLE_X+sum(WIDTHS[:i])+WIDTHS[i]/2, TABLE_Y+13+j*8, value)
@@ -243,13 +252,14 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def generate(source, destination, reference=None):
+def generate(source, destination, reference=None, *, font_path=None, draft_osifont=False, print_svg=False):
     require(not destination.exists() and not destination.is_symlink(), f"Каталог {destination} уже существует")
     reference = reference or source.with_name("links.csv")
     inputs = [digest(source), digest(reference)]
     data = json.loads(source.read_text(encoding="utf-8-sig"))
     rows, routes = plan(data, reference)
-    sheet = draw(data, rows, routes)
+    font_path, settings = print_settings(font_path, draft_osifont)
+    sheet = draw(data, rows, routes, Lettering(font_path))
     destination.parent.mkdir(exist_ok=True, parents=True)
     with TemporaryDirectory(dir=destination.parent) as tmp:
         base = Path(tmp)/"drawing"
@@ -257,16 +267,17 @@ def generate(source, destination, reference=None):
         svg, pdf = base/"ME.svg", base/"ME.pdf"
         sheet.write(svg)
         raw = Path(tmp)/"raw.pdf"
-        subprocess.run(["inkscape", str(svg.resolve()), "--export-area-page", "-o", str(raw.resolve())],
-                       check=True, timeout=60)
+        render_sheet(svg, raw, font_path, print_svg)
         with fitz.open(raw) as document:
             document.set_metadata({"title": f"{TYPE} · {data['code']} · Учебный пример"})
             document.save(pdf, deflate=True, garbage=4)
-        size = check_pdf(pdf, data, rows, routes)
+        size = check_pdf(pdf, data, rows, routes, postscript=settings["print_font"]["postscript"])
         with (base/"wires.csv").open("x", encoding="utf-8-sig", newline="") as stream:
             csv.writer(stream).writerows([HEADER]+[r+["",""] for r in rows])
         require(inputs == [digest(source), digest(reference)], "Исходные файлы изменились при сборке")
-        report = {"document": data["code"], "format": size, "scale": "1:1", "wire_count": len(rows),
+        with fitz.open(pdf) as doc:
+            check_print(doc, font_path, settings)
+        report = {**settings, "document": data["code"], "format": size, "scale": "1:1", "wire_count": len(rows),
                   "source_sha256": inputs[0], "reference_sha256": inputs[1],
                   "sha256": {f.name:digest(f) for f in sorted(base.iterdir())},
                   "pdf_solder_points": 2*len(rows),
@@ -283,8 +294,9 @@ if __name__ == "__main__":
     cli.add_argument("source", type=Path)
     cli.add_argument("destination", type=Path)
     cli.add_argument("--reference", type=Path, help="Сверочная ведомость, по умолчанию links.csv у JSON")
+    print_arguments(cli)
     args = cli.parse_args()
     try:
-        print(json.dumps(generate(args.source, args.destination, args.reference), ensure_ascii=False))
+        print(json.dumps(generate(**vars(args)), ensure_ascii=False))
     except (ValueError, TypeError, OSError, subprocess.SubprocessError, csv.Error) as err:
         cli.error(str(err))

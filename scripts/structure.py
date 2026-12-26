@@ -4,25 +4,25 @@ import json
 from pathlib import Path
 import sys
 import subprocess
-from tempfile import TemporaryDirectory
-from circuit import Circuit
+from diagram_sheet import DiagramOutput
+from drawing_print import PrintCircuit, centred_span, print_arguments
 from pe3pdf import Lettering
 
 
 def title_size(font, text, width):
     for h in (5,3.5,2.5):
-        a,b,c,d = font.bounds(text,h)
-        if c-a <= width and d-b <= h*1.6:
+        _,b,_,d = font.bounds(text,h)
+        if centred_span(font, text, h) <= width and d-b <= h*1.6:
             return h
     raise ValueError(f"Слишком длинная надпись {text!r}. Сократи или перенеси вручную")
 
 
-def diagram(cfg):
+def diagram(cfg, font=None):
     name, code = cfg["name"].strip(), cfg["code"].strip()
     if not name or not code.endswith("Э1") or not code[:-2].strip() or code.endswith(("ПЭ1","ТЭ1")):
         raise ValueError("Нужны имя изделия и обозначение с кодом Э1")
-    sheet = Circuit(cfg.get("format","A3"))
-    font = Lettering()
+    font = font or Lettering()
+    sheet = PrintCircuit(cfg.get("format","A3"), font)
     sheet.frame(code,name,1,1,cfg.get("version"),"структурная")
     org = cfg.get("organization","")
     if org:
@@ -95,32 +95,11 @@ def diagram(cfg):
     return sheet
 
 
-def build(source, dest, pdf=None, *, font=None):
-    if dest.exists() or (pdf and (pdf.exists() or pdf.resolve()==dest.resolve())):
-        raise FileExistsError("Укажи разные свободные пути для новых файлов")
-    sheet = diagram(json.loads(source.read_text(encoding="utf-8-sig")))
-    with TemporaryDirectory() as td:
-        svg = Path(td)/"sheet.svg"
-        sheet.write(svg)
-        if pdf:
-            import fitz
-            from pdfcheck import inspect, check_frame
-            temp = Path(td)/"sheet.pdf"
-            if font:
-                from printfont import render
-                render(svg, temp, font)
-            else:
-                subprocess.run(["inkscape", str(svg), "--export-area-page", "-o", str(temp)],
-                               check=True, timeout=180)
-            with fitz.open(temp) as doc:
-                page = doc[0]
-                issues = inspect(page,sheet.fmt)[2]+check_frame(page,"E3")
-                if issues:
-                    raise ValueError("Проверь PDF. "+" / ".join(issues))
-            with pdf.open("xb") as f:
-                f.write(temp.read_bytes())
-        with dest.open("xb") as f:
-            f.write(svg.read_bytes())
+def build(source, dest, pdf=None, *, font=None, draft_osifont=False, print_svg=False):
+    cfg = json.loads(source.read_text(encoding="utf-8-sig"))
+    output = DiagramOutput(dest, pdf, font, draft_osifont, print_svg)
+    sheet = diagram(cfg, output.font)
+    output.publish(sheet, cfg.get("version"), ("структурная",))
 
 
 if __name__=="__main__":
@@ -128,10 +107,10 @@ if __name__=="__main__":
     cli.add_argument("source",type=Path)
     cli.add_argument("out",type=Path)
     cli.add_argument("--pdf",type=Path)
-    cli.add_argument("--font", type=Path, help="TTF для печати PDF")
+    print_arguments(cli)
     args = cli.parse_args()
-    from fontpaths import drawing_font
     try:
-        build(args.source,args.out,args.pdf, font=drawing_font(args.font) if args.pdf else None)
+        build(args.source, args.out, args.pdf, font=args.font_path,
+              draft_osifont=args.draft_osifont, print_svg=args.print_svg)
     except (OSError,ValueError,TypeError,KeyError,AttributeError,subprocess.SubprocessError) as err:
         sys.exit(f"Проверь Э1. {err}")

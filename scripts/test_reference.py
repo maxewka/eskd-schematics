@@ -137,7 +137,7 @@ class ReferenceTests(unittest.TestCase):
             self.skipTest("Требуются две системные гарнитуры")
         names=[]
         for path in paths:
-            fig=plot.Figure(100,50,path)
+            fig=plot.Figure(100,50,path,draft=True)
             fig.label(50,25,"Напряжение, В")
             with fitz.open(stream=fig.finish()[0],filetype="pdf") as doc:
                 names.append(doc[0].get_fonts()[0][3])

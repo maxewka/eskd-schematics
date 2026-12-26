@@ -117,6 +117,11 @@ class DeviceTests(unittest.TestCase):
                 self.assertTrue(any("не входит" in text for text in labels))
                 self.assertIn("4 отв. ⌀5",labels)
 
+    def test_check_only_without_renderer(self):
+        with patch("device.print_settings", side_effect=AssertionError):
+            data = device.build(INPUT,None,check_only=True)
+        self.assertNotIn("print_font",data)
+
     def test_write_guard(self):
         with patch("device.subprocess.run", side_effect=subprocess.TimeoutExpired("inkscape",1)):
             with self.assertRaises(subprocess.TimeoutExpired):
@@ -132,7 +137,15 @@ class DeviceTests(unittest.TestCase):
         import fitz
         panel = self.dest.with_suffix(".csv")
         panel.write_text(PANEL,encoding="utf-8")
-        report = device.build(INPUT,self.dest,panel=panel)
+        from printfont import check_face
+        with patch("pe3pdf.FONTS", ()), patch("drawing_print.osifont_paths",return_value=()):
+            report = device.build(INPUT,self.dest,panel=panel,print_svg=True)
+        self.assertFalse(report["draft_osifont"])
+        self.assertEqual(report["print_font_sha256"],sha256(device.drawing_font().read_bytes()).hexdigest())
+        for stem in ("MC","SB"):
+            self.assertIn(stem+"-print.svg", report["sha256"])
+            with fitz.open(self.dest/(stem+".pdf")) as doc:
+                check_face(doc,report["print_font"]["postscript"])
         self.assertEqual(report["panel_check"]["checked"],4)
         for name,value in report["sha256"].items():
             self.assertEqual(value,sha256((self.dest/name).read_bytes()).hexdigest())

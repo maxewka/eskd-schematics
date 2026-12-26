@@ -1,0 +1,208 @@
+"""Tie visible KiCad fields and a supported connector table to actual sheet instances."""
+from collections import defaultdict
+import csv
+import math
+import re
+
+from inventory import parse, children, field, props
+from projectaudit import instance
+
+MM=25.4/72
+
+
+def at(node):
+    points=children(node,'at')
+    if len(points)!=1 or len(points[0])<3:
+        return None
+    xyz=list(map(float,points[0][1:4]))
+    if not all(map(math.isfinite,xyz)):
+        raise ValueError("Недопустимая координата объекта")
+    return (xyz+[0.0])[:3]
+
+
+def anchor(sym, key):
+    values=[v for v in children(sym,"property") if v[1].casefold()==key]
+    if len(values)!=1 or not at(values[0]):
+        return None
+    prop=values[0]
+    effects=children(prop,'effects')
+    hidden=any(field(raw,'hide')=='yes' or 'hide' in raw for raw in [prop,*effects])
+    x,y,a=at(prop)
+    return dict(x=x,y=y,angle=a,hidden=hidden)
+
+
+def table(sym,lib,unit):
+    if not lib:
+        return None
+    sections=[]
+    for group in children(lib,'symbol'):
+        m=re.search(r'_([0-9]+)_([0-9]+)$',group[1])
+        if m and m[1] in ('0',unit) and m[2] in ('0',field(sym,'convert','1')):
+            sections.append(group)
+    headers=[at(t) for g in sections for t in children(g,'text') if t[1].strip() in ('Конт.','Контакт','Конт')]
+    if not headers:
+        return None
+    def unsupported():
+        return dict(error='Проверь вручную ориентацию и нумерацию таблицы контактов')
+    pos=at(sym)
+    if not pos or pos[2]%360 or children(sym,"mirror") or len(headers)!=1 or not headers[0] or headers[0][2]%360:
+        return unsupported()
+    x,y=pos[:2]
+    pins=[]
+    for group in sections:
+        for pin in children(group,"pin"):
+            number=field(pin,"number")
+            location=at(pin)
+            if not number or not location or location[2]%180:
+                return unsupported()
+            pins.append(dict(number=number,y=y-location[1],x=x+location[0]))
+    if not pins or len({v["y"] for v in pins})!=len(pins):
+        return unsupported()
+    names=[at(t) for g in sections for t in children(g,'text') if t[1].strip()=="Цепь"]
+    nx=x+names[0][0] if len(names)==1 and names[0] and names[0][1:]==headers[0][1:] else None
+    return dict(x=x+headers[0][0],y=y-headers[0][1],name_x=nx,pins=pins)
+
+
+def collect(root,sheets):
+    """Reuse the resolved UUID path for each occurrence of a repeated child."""
+    out={}
+    files={}
+    for sheet in sheets:
+        file=root.parent/sheet["file"]
+        if file not in files:
+            doc=parse(file)
+            libs={s[1]:s for block in children(doc,'lib_symbols') for s in children(block,'symbol')}
+            files[file]=(doc,libs)
+        doc,libs=files[file]
+        rows=[]
+        for sym in children(doc,'symbol'):
+            branch=instance(sym,root.stem,sheet['path'])
+            ref=field(branch,'reference',props(sym).get("reference",""))
+            if ref.startswith('#'):
+                continue
+            unit=field(branch,'unit',field(sym,'unit','1'))
+            lib=libs.get(field(sym,'lib_id'))
+            rows.append(dict(ref=ref,unit=unit,reference=anchor(sym,'reference'),value=anchor(sym,'value'),
+                             table=table(sym,lib,unit) if ref.startswith("X") else None))
+        out[sheet['page']]=rows
+    return out
+
+
+class LocalLabels:
+    """Small spatial index, in mm. Tolerances only locate candidates for review."""
+    def __init__(self,labels):
+        self.by_cell=defaultdict(list)
+        for label in labels:
+            a,b,c,d=[v*MM for v in label.rect]
+            text=" ".join(label.text.split())
+            for ix in range(int(a//10),int(c//10)+1):
+                for iy in range(int(b//10),int(d//10)+1):
+                    self.by_cell[ix,iy].append((a,b,c,d,text))
+
+    def near(self,x,y,tolerance=1.5,*,centered=False):
+        result=set()
+        for i in range(int((x-tolerance)//10),int((x+tolerance)//10)+1):
+            for j in range(int((y-tolerance)//10),int((y+tolerance)//10)+1):
+                for a,b,c,d,text in self.by_cell[i,j]:
+                    if centered:
+                        ok=abs(x-(a+c)/2)<=tolerance and abs(y-(b+d)/2)<=tolerance
+                    else:
+                        ok=a-tolerance<=x<=c+tolerance and b-tolerance<=y<=d+tolerance
+                    if ok:
+                        result.add((a,b,c,d,text))
+        return [r[-1] for r in sorted(result)]
+
+
+def pin_profile(path, contacts):
+    """Match only explicitly approved printed circuit names, never guess from a net label."""
+    if not path:
+        return []
+    data=[]
+    seen=set()
+    with path.open(encoding="utf-8-sig",newline="") as src:
+        reader=csv.reader(src,strict=True)
+        headers=next(reader,[])
+        if headers not in (["Reference","Pin","Circuit"],["Reference","Pin","Circuit","Net"]):
+            raise ValueError("Для --contacts нужны графы Reference,Pin,Circuit и при необходимости Net")
+        for values in reader:
+            if not values:
+                continue
+            if len(values)!=len(headers) or any(not v.strip() or not v.isprintable() for v in values):
+                raise ValueError(f"--contacts, строка {reader.line_num}. Нужны непустые значения всех граф")
+            r,n,label,*net=map(str.strip,values)
+            key=r,n
+            if key in seen or key not in contacts or not r.startswith('X'):
+                raise ValueError(f"--contacts. Дубль или неизвестный вывод соединителя {r}.{n}")
+            seen.add(key)
+            data.append(dict(reference=r,pin=n,circuit=" ".join(label.split()),net=net[0] if net else ""))
+    if not data:
+        raise ValueError("--contacts. Нет записей для контроля")
+    return data
+
+
+def inspect(anchors, labels, trace, contacts, circuits=()):
+    index=LocalLabels(labels)
+    expected_names={(item["reference"],item["pin"]):item for item in circuits}
+    rows=[]
+    for obj in anchors:
+        ref=obj["ref"]
+        item=trace[ref]
+        notes=[]
+        def flag(key,text,level="review"):
+            notes.append(dict(code=key,message=text,level=level))
+        pos=obj["reference"]
+        known=index.near(pos["x"],pos["y"]) if pos else []
+        ids=[t for t in known if re.fullmatch(re.escape(ref)+r"(?:[A-Z]|[.][0-9]+)?[*]?",t)]
+        if len(ids)!=1 or pos and pos["hidden"]:
+            flag("reference_anchor","Сверь видимость позиции в месте привязки поля Reference")
+        if item['adjustable']!=any(v.endswith('*') for v in ids):
+            flag("adjustable","Сверь звёздочку подбора у позиции, пределы в перечне и пояснение на схеме")
+        point=obj["value"]
+        values=index.near(point["x"],point["y"]) if point else []
+        expected=" ".join(item["value"].split())
+        if re.fullmatch(r"[RCL][0-9]+",ref):
+            if not point or point["hidden"]:
+                flag("rating_hidden","Поле Value скрыто или нет привязки. Сверь способ указания номинала")
+            if expected not in values:
+                got=" / ".join(values) or "не прочитано"
+                flag("rating_ink",f"На схеме ожидалось «{expected}», в месте Value «{got}»",
+                     "conflict" if values else "review")
+            elif len(values)!=1:
+                flag("rating_ambiguous","В месте Value несколько надписей. Сверь номинал")
+        elif point and not point["hidden"] and expected and expected not in values:
+            flag("value_ink",f"Ожидалось «{expected}». Сверь подпись Value и переменные схемы")
+        tbl=obj["table"]
+        printed=[]
+        if tbl and tbl.get("error"):
+            flag("table_layout",tbl["error"])
+        elif tbl:
+            head=index.near(tbl["x"],tbl["y"],centered=True)
+            if len(head)!=1 or head[0] not in ("Конт.","Контакт","Конт"):
+                flag("table_header","Заголовок столбца контактов не подтверждён")
+            nx=tbl.get("name_x")
+            if nx is not None and index.near(nx,tbl["y"],centered=True)!=["Цепь"]:
+                flag("circuit_header","Заголовок столбца «Цепь» не подтверждён")
+            for pin in tbl["pins"]:
+                number=pin["number"]
+                got=index.near(tbl["x"],pin["y"],centered=True)
+                contact=contacts.get((ref,number))
+                names=index.near(nx,pin["y"],centered=True) if nx is not None else []
+                expect=expected_names.get((ref,number))
+                printed.append(dict(pin=number,printed=got,net=contact,x_mm=tbl["x"],y_mm=pin["y"],
+                                    circuit=names,expected=expect))
+                if expect:
+                    if expect["net"] and expect["net"]!=contact:
+                        flag("pin_net",f"Контакт {number} · ожидалась сеть «{expect['net']}», XML «{contact}»","conflict")
+                    if names!=[expect["circuit"]]:
+                        seen=" / ".join(names) or "нет привязки"
+                        flag("circuit_ink",f"Вывод {number} · графа «Цепь», ожидалось «{expect['circuit']}», прочитано «{seen}»",
+                             "conflict" if len(names)==1 else "review")
+                elif circuits:
+                    flag("circuit_scope",f"Вывод {number} не охвачен перечнем ожидаемых надписей «Цепь»")
+                if not contact:
+                    flag("pin_xml",f"Контакт {number} не найден в XML")
+                if got!=[number]:
+                    flag("pin_ink",f"Вывод {number} · строка у Y={pin['y']:.2f} мм · прочитано «{' / '.join(got) or '—'}»",
+                         "conflict" if len(got)==1 else "review")
+        rows.append(dict(reference=ref,unit=obj["unit"],reference_ink=ids,value_ink=values,pins=printed,issues=notes))
+    return rows

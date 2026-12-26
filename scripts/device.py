@@ -11,7 +11,10 @@ import subprocess
 import sys
 import tempfile
 
-from circuit import Circuit
+from drawing_print import (PrintCircuit, check_print,
+                           print_arguments, print_settings, render_sheet)
+from fontpaths import drawing_font
+
 from pe3pdf import Lettering
 
 KINDS = {"MC": ("МЧ", "Монтажный чертеж"), "SB": ("СБ", "Сборочный чертеж")}
@@ -139,9 +142,9 @@ def validate(d):
                 stud_radial_margin_mm=round(radial,4),washer_to_opening_margin_mm=round(bearing,4))
 
 
-class Sheet(Circuit):
-    def __init__(self, data, kind):
-        super().__init__("A3")
+class Sheet(PrintCircuit):
+    def __init__(self, data, kind, font=None):
+        super().__init__("A3", font or Lettering(drawing_font()))
         self.d = data
         code, title = KINDS[kind]
         self.code = data["designation"]+code
@@ -195,11 +198,10 @@ class Sheet(Circuit):
 
     def notes(self, lines):
         self.start("requirements")
-        font = Lettering()
         y = 224 - 7.5*(len(lines)-1)
         for i,line in enumerate(lines,1):
             t = f"{i}. {line}"
-            require(font.bounds(t,3.5)[2] < 174, f"Укороти требование {t}")
+            require(self.font.bounds(t,3.5)[2] < 174, f"Укороти требование {t}")
             self.label(236, y, t,3.5,0,"start")
             y += 7.5
         self.end()
@@ -350,8 +352,8 @@ class Sheet(Circuit):
         self.end()
 
 
-def mounting(d, check):
-    s = Sheet(d, "MC")
+def mounting(d, check, font=None):
+    s = Sheet(d, "MC", font)
     x,y,u = 121,78,286
     w,h,t = d["panel_mm"]
     depth = d["case_mm"][2]
@@ -381,8 +383,8 @@ def mounting(d, check):
     return s
 
 
-def assembly(d,check):
-    s = Sheet(d,"SB")
+def assembly(d, check, font=None):
+    s = Sheet(d, "SB", font)
     x,y,u,v = 130,91,314,189
     fw,fh,ft = d["flange_mm"]
     bw,bh,depth = d["case_mm"]
@@ -500,7 +502,7 @@ def check_panel(raw, data, report):
                 min_nominal_radial_margin_mm=round(min_margin,4))
 
 
-def build(source, destination, check_only=False, panel=None):
+def build(source, destination, check_only=False, panel=None, *, font_path=None, draft_osifont=False, print_svg=False):
     if not check_only and (destination.exists() or destination.is_symlink()):
         raise FileExistsError(f"Используй новый каталог. Уже есть {destination}")
     raw = source.read_bytes()
@@ -513,9 +515,13 @@ def build(source, destination, check_only=False, panel=None):
         "Проверена только геометрия шаблона и отклонения разметки панели.",
         "Перед выпуском требуются сверка допусков, прочности и комплектности крепежа, "
         "проверка доступа к XP1, спецификация и нормоконтроль."]
-    drawings = {"MC":mounting(data,report),"SB":assembly(data,report)}
     if check_only:
         return report
+    import fitz
+    font_path, settings = print_settings(font_path, draft_osifont)
+    font = Lettering(font_path)
+    report.update(settings)
+    drawings = {"MC":mounting(data,report,font),"SB":assembly(data,report,font)}
     destination.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
         folder = Path(tmp)/"drawings"
@@ -524,9 +530,10 @@ def build(source, destination, check_only=False, panel=None):
         for name,sheet in drawings.items():
             svg,pdf = folder/(name+".svg"),folder/(name+".pdf")
             sheet.write(svg)
-            subprocess.run(["inkscape",str(svg),"--export-area-page","-o",str(pdf)],
-                           check=True,timeout=120)
+            render_sheet(svg, pdf, font_path, print_svg)
             verify_pdf(pdf,sheet.code,data,name)
+            with fitz.open(pdf) as doc:
+                check_print(doc, font_path, settings)
         with (folder/"parts.csv").open("x",encoding="utf-8-sig",newline="") as stream:
             writer = csv.writer(stream)
             writer.writerow(["Чертёж","Поз.","Составная часть","Кол."])
@@ -557,11 +564,13 @@ if __name__=="__main__":
     cli.add_argument("out",nargs="?",type=Path,help="Новый каталог результатов")
     cli.add_argument("--check-only", action="store_true",help="Проверить модель без экспорта")
     cli.add_argument("--panel",type=Path,help="Сверить координаты четырёх отверстий с CSV")
+    print_arguments(cli)
     args = cli.parse_args()
     if args.check_only==bool(args.out):
         cli.error("Укажи новый каталог или --check-only")
     try:
-        result = build(args.source,args.out,args.check_only,args.panel)
+        result = build(args.source,args.out,args.check_only,args.panel, font_path=args.font_path,
+                       draft_osifont=args.draft_osifont, print_svg=args.print_svg)
     except (OSError,ValueError,TypeError,OverflowError,csv.Error,subprocess.SubprocessError) as err:
         cli.error(str(err))
     print("Координаты центров от левого нижнего угла панели, мм",result["hole_centres_mm"])

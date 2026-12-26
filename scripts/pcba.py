@@ -10,6 +10,10 @@ import re
 import subprocess
 import tempfile
 
+from drawing_print import (PrintCircuit, centred_span, check_print,
+                           print_arguments, print_settings, render_sheet)
+from fontpaths import drawing_font
+
 from inventory import parse, children, field, props
 
 SCALE = 2.5
@@ -436,9 +440,9 @@ def profile(s,d):
     s.data.append('</g>')
 
 
-def notes(s,d,config):
+def notes(s,d,config,font_path=None):
     from pe3pdf import Lettering
-    font = Lettering()
+    font = getattr(s, "font", None) or Lettering(font_path or drawing_font())
     installed = sorted((p for p in d["parts"].values() if not p["dnp"]),key=lambda p:p["item"])
     columns = [36,51,80,109,138,178,211]
     header = ["Поз.","Элемент","Сторона","Монтаж","Ориентир","Цепь"]
@@ -459,8 +463,7 @@ def notes(s,d,config):
         if i:
             s.line(columns[0],y+i*8+1,columns[-1],y+i*8+1)
         for x,a,word in zip(columns,columns[1:],words):
-            l,_,r,_ = font.bounds(word,3.5)
-            require(r-l<a-x-1.5, f"Длинная подпись в таблице {word}")
+            require(centred_span(font,word,3.5)<a-x-1.5, f"Длинная подпись в таблице {word}")
             s.label((x+a)/2, y+i*8+4+(1 if i else 0),word)
     s.data.append('</g>')
     instructions = [
@@ -485,15 +488,15 @@ def notes(s,d,config):
         y += 6
 
 
-def render(data,config):
-    from circuit import Circuit
-    s = Circuit("A3")
+def render(data,config,font_path=None):
+    from pe3pdf import Lettering
+    s = PrintCircuit("A3", Lettering(font_path or drawing_font()))
     s.frame(config["code"],config["name"],1,1,config["version"],kind="Сборочный чертеж",
             scale="2,5:1",organization=config["organization"])
     projection(s,data,"F",config)
     profile(s,data)
     projection(s,data,"B",config)
-    notes(s,data,config)
+    notes(s,data,config,font_path)
     return s
 
 
@@ -616,7 +619,7 @@ def verify_kicad_csv(path, data):
     return len(seen)
 
 
-def build(board,plan,dest,positions=None):
+def build(board,plan,dest,positions=None, *, font_path=None, draft_osifont=False, print_svg=False):
     if dest.exists() or dest.is_symlink():
         raise FileExistsError(f"Нужен новый каталог вместо {dest}")
     def checksum(p):
@@ -626,16 +629,20 @@ def build(board,plan,dest,positions=None):
     data = validate(board,config)
     if positions:
         data["kicad_csv"] = dict(sha256=checksum(positions),checked=verify_kicad_csv(positions,data))
-    drawing = render(data,config)
+    font_path, settings = print_settings(font_path, draft_osifont)
+    drawing = render(data,config,font_path)
     dest.parent.mkdir(exist_ok=True,parents=True)
     with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
         stage = Path(tmp)/"drawing"
         stage.mkdir()
         svg,pdf = stage/"SB.svg",stage/"SB.pdf"
         drawing.write(svg)
-        subprocess.run(["inkscape",str(svg.resolve()),"--export-area-page","-o",str(pdf.resolve())],
-                       check=True,timeout=120)
+        render_sheet(svg, pdf, font_path, print_svg)
         data["verification"] = check_pdf(pdf,data,config)
+        import fitz
+        with fitz.open(pdf) as doc:
+            check_print(doc, font_path, settings)
+        data.update(settings)
         write_positions(stage/"positions.csv",data,config)
         require(sources=={"pcb":checksum(board),"plan":checksum(plan)},"Источники изменены во время сборки")
         if positions:
@@ -655,6 +662,7 @@ if __name__=="__main__":
     cli.add_argument("destination",type=Path,nargs="?",help="Новый каталог для СБ")
     cli.add_argument("--check-only",action="store_true",help="Только сверить исходники без построения листа")
     cli.add_argument("--positions",type=Path,help="Сверить экспорт позиций KiCad 9 CSV в мм без DNP, обе стороны")
+    print_arguments(cli)
     args = cli.parse_args()
     try:
         if args.check_only == bool(args.destination):
@@ -664,7 +672,8 @@ if __name__=="__main__":
             if args.positions:
                 verify_kicad_csv(args.positions,result)
         else:
-            result = build(args.board,args.plan,args.destination,args.positions)
+            result = build(args.board,args.plan,args.destination,args.positions, font_path=args.font_path,
+                           draft_osifont=args.draft_osifont, print_svg=args.print_svg)
     except (ValueError,TypeError,KeyError,IndexError,OSError,RuntimeError,ImportError,subprocess.SubprocessError) as err:
         cli.error(f"Сборка остановлена. {err}")
     if args.positions:

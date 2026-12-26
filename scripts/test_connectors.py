@@ -38,6 +38,42 @@ class CompactTests(unittest.TestCase):
         for s in ("+3,3 В", "TXD_RAW", narrow, wide, "Резерв", "GND"):
             self.assertGreaterEqual(column_width("Цепь",[s])/2-max(map(abs,ink(s))),1.5)
 
+    def test_optional_print_width(self):
+        from ensure_gost import ensure
+        from pe3pdf import Lettering
+        from drawing_print import centred_span
+        font=Lettering(ensure())
+        # The editable face has narrow decimal digits. The print face needs more room.
+        self.assertEqual(column_width("Провод",["1000000000"]),18)
+        self.assertEqual(column_width("Провод",["1000000000"],print_font=font),20)
+        for word in ("I"*8, "Ш"*8, "1000000000", "GND", "TXD_RAW", "1"*18):
+            printed=column_width("Цепь",[word],print_font=font)
+            self.assertGreaterEqual(printed,column_width("Цепь",[word]))
+            self.assertGreaterEqual((printed-centred_span(font,word,2.5))/2,1.5)
+
+    @unittest.skipUnless(shutil.which("inkscape"),"Inkscape")
+    def test_legacy_print_copy(self):
+        from ensure_gost import ensure
+        from printfont import render
+        font=ensure()
+        sheet=Circuit("A4")
+        sheet.terminal("J1",SHORT,70,80,shown="XT1")
+        sheet.write(self.p)
+        out=self.p.with_suffix(".pdf")
+        printed=render(self.p,out,font)
+        original=inspect(self.p)
+        self.assertEqual(original,inspect(printed,font_path=font))
+        with fitz.open(out) as pdf:
+            source=inspect(self.p,pdf[0],check_text=True)
+            self.assertEqual(source,inspect(printed,pdf[0],check_text=True,font_path=font))
+        # Neither the source metric nor the print copy can be silently restyled.
+        doc=ET.parse(printed)
+        cell=next(item for item in doc.findall(".//{*}text") if item.text=="GND")
+        cell.set("font-family","Other")
+        doc.write(printed,encoding="utf-8")
+        with self.assertRaisesRegex(ValueError,"начертание"):
+            inspect(printed,font_path=font)
+
     def test_values(self):
         for pair in [[],[("1","")],[("1","на\nдвух")],[("1"," ")],[("1","💥")],[(1,"A")],
                      [("1","A"),("1","B")],[("1,2","B")],[("1","A","B")],[("1"," A")]]:

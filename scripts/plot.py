@@ -188,11 +188,15 @@ def minor_ticks(axis, span):
     return []
 
 
-def font_path(request):
+def font_path(request, *, draft=False):
+    """The audit index also calls this helper with an explicit, non-drawing face."""
     if request:
         if not request.is_file():
             raise ValueError(f"не найден файл шрифта {request}")
         return request
+    if not draft:
+        from fontpaths import drawing_font
+        return drawing_font()
     candidates = [
         *osifont_paths(italic=False),
         Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
@@ -208,16 +212,26 @@ def font_path(request):
 class Figure:
     """One millimetre geometry model for both vector backends, origin at top left."""
 
-    def __init__(self, width, height, font):
+    def __init__(self, width, height, font, *, draft=False):
         from reportlab.pdfbase import pdfmetrics
         from reportlab.pdfbase.ttfonts import TTFont, TTFError
         from reportlab.pdfgen.canvas import Canvas
         from reportlab.lib.units import mm
         from fontTools.ttLib import TTFont as Metrics, TTLibError
-        self.key = "ESKDPlot-" + sha256(font.read_bytes()).hexdigest()[:16]
+        if not draft:
+            from drawing_print import print_settings
+            self.font_file, self.settings = print_settings(font)
+        data = font.read_bytes()
+        digest = sha256(data).hexdigest()
+        if not draft and self.settings["print_font_sha256"] != digest:
+            raise ValueError("Шрифт изменился во время сборки")
+        self.key = "ESKDPlot-" + digest[:16]
         try:
-            self.font = TTFont(self.key, str(font))
-            with Metrics(font) as face:
+            self.font = TTFont(self.key, BytesIO(data))
+            with Metrics(BytesIO(data)) as face:
+                self.family = escape(face["name"].getDebugName(16) or face["name"].getDebugName(1), quote=True)
+                self.style = "italic" if face["head"].macStyle & 2 else "normal"
+                self.weight = "bold" if face["head"].macStyle & 1 else "normal"
                 cmap = face.getBestCmap()
                 if "glyf" not in face or not cmap or ord("Н") not in cmap:
                     raise ValueError("Укажи шрифт TTF с кириллицей")
@@ -228,7 +242,7 @@ class Figure:
         except (TTFError, TTLibError) as exc:
             raise ValueError(f"не удалось прочесть TTF {font}") from exc
         pdfmetrics.registerFont(self.font)
-        self.family = escape(self.font.face.familyName.decode("utf-8"), quote=True)
+        self.draft = draft
         self.height = height
         self.stream = BytesIO()
         self.pdf = Canvas(self.stream, pagesize=(width * mm, height * mm),
@@ -256,14 +270,14 @@ class Figure:
         self.pdf.restoreState()
         rotate = ' rotate(-90)' if vertical else ''
         self.svg.append(f'<text transform="translate({x:.5f} {y:.5f}){rotate}" '
-                        f'x="{-width/2:.5f}" y="{h*.48:.5f}" font-family="{self.family}, sans-serif" '
+                        f'x="{-width/2:.5f}" y="{h*.48:.5f}" font-family="{self.family}" font-style="{self.style}" font-weight="{self.weight}" '
                         f'font-size="{size:.5f}" textLength="{width:.5f}" lengthAdjust="spacingAndGlyphs" xml:space="preserve" '
                         f'stroke="none" fill="black">{escape(text)}</text>')
 
     def tick(self, value, x=None, y=None, suffix=""):
         """Measure or place a tick. Some Cyrillic fonts lack the raised minus and zero."""
         text = tick_label(value) + suffix
-        if "·10" in text and any(ord(c) not in self.font.face.charWidths for c in text):
+        if self.draft and "·10" in text and any(ord(c) not in self.font.face.charWidths for c in text):
             base, exp = text.split("·10")
             base, exp = base + "·10", exp.translate(BASELINE)
             normal, raised = self.length(base, 2.5), self.length(exp, 1.8)
@@ -320,7 +334,13 @@ class Figure:
 
     def finish(self):
         self.pdf.save()
-        return self.stream.getvalue(), ("\n".join(self.svg) + "\n</svg>\n").encode("utf-8")
+        data = self.stream.getvalue()
+        if not self.draft:
+            import fitz
+            from drawing_print import check_print
+            with fitz.open(stream=data, filetype="pdf") as doc:
+                check_print(doc, self.font_file, self.settings)
+        return data, ("\n".join(self.svg) + "\n</svg>\n").encode("utf-8")
 
 
 @dataclass
@@ -537,7 +557,7 @@ def legend(fig, panel, x, y, available):
             raise ValueError(f"совпадающие значения с разными интервалами — {trace.column!r}. Разнеси по панелям")
         names.setdefault(index, []).append(trace.label)
     labels = [", ".join(group) for group in names.values()]
-    widths = [fig.length(label, 3) for label in labels]
+    widths = [fig.length(label, 3.5) for label in labels]
     total = sum(widths) + 18 * len(widths) + 7 * (len(widths) - 1)
     if total > available:
         raise ValueError(f"сократи легенду «{panel.label}» или увеличь ширину рисунка")
@@ -549,7 +569,7 @@ def legend(fig, panel, x, y, available):
             fig.marker(x + 7, y, i)
         else:
             fig.path([(x, y), (x + 15, y)], panel.stroke, DASHES[i])
-        fig.label(x + 18 + width / 2, y, label, 3)
+        fig.label(x + 18 + width / 2, y, label, 3.5)
         x += 25 + width
     return names.keys()
 
@@ -652,12 +672,14 @@ def readability(panel, series, xx, height):
     return warnings
 
 
-def render(xs, panels, args):
+def render(xs, panels, args, font=None):
     total_h = (args.height + 27) * len(panels) + 11 + (11 if args.caption else 0)
     if args.a4 and (total_h > 267 or args.width > 185):
         raise ValueError("рисунок не помещается на А4 с полями. Уменьши --width или --height")
     ox, oy = ((20 + (185 - args.width) / 2, (297 - total_h) / 2) if args.a4 else (0, 0))
-    fig = Figure(210 if args.a4 else args.width, 297 if args.a4 else total_h, font_path(args.font))
+    draft = getattr(args, "draft", False)
+    fig = Figure(210 if args.a4 else args.width, 297 if args.a4 else total_h,
+                 font or font_path(args.font, draft=draft), draft=draft)
     if args.caption:
         fig.pdf.setTitle(args.caption)
         fig.svg.append(f"<title>{escape(args.caption)}</title>")
@@ -799,11 +821,12 @@ def plot(args):
             if min(b - a for a, b in zip(positions, positions[1:])) >= 5.1:
                 break
         panel.axis = axis
-    files = render(xs, panels, args)
+    font = font_path(args.font, draft=getattr(args, "draft", False))
+    files = render(xs, panels, args, font)
     for target, content in zip(targets, files):
         with target.open("xb") as f:
             f.write(content)
-    print(f"Отсчётов {len(xs)}. Шрифт {font_path(args.font).name}. Панелей {len(panels)}.")
+    print(f"Отсчётов {len(xs)}. Шрифт {font.name}. Панелей {len(panels)}.")
     for trace, values in zip(all_traces, [xs] + [v for panel in panels for v in panel.values]):
         print(f"{trace.column} ({trace.component}) × {trace.factor:g} — {min(values):.9g} … {max(values):.9g}")
     for (_, _, trace), errors in zip(uncertainty, all_ys):
@@ -848,7 +871,8 @@ def parser():
         g.add_argument("--component"+i, choices=["value", "db", "phase"], default="value",
                        help="число либо часть пары LTspice (модуль dB, фаза°)")
     p.add_argument("--caption", help="подпись под рисунком, включая его номер при необходимости")
-    p.add_argument("--font", type=Path, help="прямой TTF с кириллицей")
+    p.add_argument("--font", type=Path, help="проектный чертёжный TTF вместо GOST")
+    p.add_argument("--draft", action="store_true", help="черновик с доступным системным или заданным шрифтом")
     p.add_argument("--width", type=float, default=170., help="ширина рисунка в мм, по умолчанию 170")
     p.add_argument("--height", type=float, default=70., help="высота поля каждой панели в мм, по умолчанию 70")
     p.add_argument("--stroke", type=float, help="толщина кривых в мм для плотных графиков")
@@ -862,6 +886,6 @@ if __name__ == "__main__":
     try:
         plot(cli.parse_args())
     except ImportError:
-        cli.error("для отрисовки нужны reportlab и fontTools")
+        cli.error("для отрисовки нужны reportlab, fontTools и для выпуска PyMuPDF")
     except (ValueError, LookupError, OSError, csv.Error, ArithmeticError) as error:
         cli.error(str(error))

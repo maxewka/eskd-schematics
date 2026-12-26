@@ -13,12 +13,15 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 import fitz
-from circuit import Circuit
+from fontTools.ttLib import TTLibError
+from reportlab.pdfbase.ttfonts import TTFError
+from drawing_print import (PrintCircuit, centred_span, text_size, check_print,
+                           print_arguments, print_settings, render_sheet)
 from connectivity import read_pins
 from connectors import ROW, HEIGHT, MARGIN, column_width, header_lines
 from pdfcheck import MM, check_frame, inspect, read_version
 from pe3pdf import Lettering
-from wiring import endpoint, generate as table_pdf, read_schedule
+from wiring import check_table, endpoint, generate as table_pdf, paginate as table_pages, read_schedule
 
 
 # Millimetres in A3 landscape, coordinates measured from the top left.
@@ -81,36 +84,19 @@ def plan(rows):
     return pages
 
 
-def text_size(font, text, width, heights=(3.5, 2.5)):
-    if not text.strip() or any(ord(c) < 32 for c in text) or '  ' in text:
-        raise ValueError(f"Проверь пробелы, управляющие символы или пустое поле {text!r}")
-    for h in heights:
-        x, _, right, _ = font.bounds(text, h)
-        if right - x <= width:
-            return h
-    raise ValueError(f"Не помещается в {width} мм поле {text!r}")
-
-
-class Sheet(Circuit):
+class Sheet(PrintCircuit):
     """Keep independent print probes for marks, pin numbers, leaders and strokes."""
 
     def __init__(self, font, double_head=False):
         self.double_head = double_head
-        super().__init__("A3")
-        self.font = font
+        super().__init__("A3", font)
         self.labels, self.segments, self.circles = [], [], []
         self.table_lines, self.table_cells = [], []
-
-    def fit(self, text, available, normal):
-        # Frame fields must use the same OSIFont metrics as the drawing.
-        heights = (5, 3.5, 2.5) if normal >= 5 else (3.5, 2.5)
-        return text_size(self.font, text, available, heights)
 
     def field(self, x, y, text, width, heights=(3.5, 2.5)):
         size = text_size(self.font, text, width, heights)
         self.label(x, y, text, size)
-        a, _, b, _ = self.font.bounds(text, size)
-        self.labels.append((x, y, min(width, b-a+1), text))
+        self.labels.append((x, y, min(width, centred_span(self.font, text, size)+1), text))
 
     def stroke(self, a, b, weight=.5):
         if a != b:
@@ -133,7 +119,7 @@ class Sheet(Circuit):
         notes = [w.values[4].strip() for w in block]
         if any(notes):
             columns.append(("Примечание", notes))
-        fields = [(title, column_width(title, values), values) for title, values in columns]
+        fields = [(title, column_width(title, values, print_font=self.font), values) for title, values in columns]
         width = sum(col[1] for col in fields)
         outer = edge + direction * width
         if not 25 <= outer <= 410:
@@ -181,10 +167,10 @@ class Sheet(Circuit):
             limit = 2*(MID-last)-5
             extra = 12 if occupied else 0
             h = text_size(self.font, common, limit-extra)
-            a, _, b, _ = self.font.bounds(common, h)
-            total = b-a + extra
+            span = centred_span(self.font, common, h)
+            total = span + extra
             level = y - (5.5 if total <= 2*(MID-centre)-14 else 11)
-            self.field(MID-extra/2, level, common, b-a, (h,))
+            self.field(MID-extra/2, level, common, span, (h,))
             if occupied:
                 right = MID+total/2
                 self.box(right-10, level-3.5, 10, 7, .5)
@@ -213,8 +199,7 @@ class Sheet(Circuit):
         # A second label below a wire would collide with the next row at 8 mm pitch.
         # Put different harness materials beside the wire IDs and reserve both widths.
         def span(column):
-            bounds = [self.font.bounds(w.values[column], HEIGHT) for w in block]
-            return math.ceil(max(b-a for a, _, b, _ in bounds))
+            return math.ceil(max(centred_span(self.font, w.values[column], HEIGHT) for w in block))
 
         mark_width = max(10, span(0))
         material_width = span(3) if first.group and not common else 0
@@ -256,11 +241,14 @@ class Sheet(Circuit):
         self.data.append('</g>')
 
     def check_print(self, page):
-        words = [(MM*(a+c)/2, MM*(b+d)/2, t)
-                 for a, b, c, d, t, *_ in page.get_text("words")]
+        from visualaudit import visible_labels
+        words = [(MM*(item.rect.x0+item.rect.x1)/2, MM*(item.rect.y0+item.rect.y1)/2,
+                  "".join(item.text.split())) for item in visible_labels(page)]
         for x, y, width, label in self.labels:
             local = sorted((a, t) for a, b, t in words
                            if abs(a-x) < width/2+1 and abs(b-y) < 3)
+            if not local:
+                raise ValueError(f"В PDF не видно текста {label!r} у ({x}, {y}) мм")
             if "".join(t for _, t in local) != "".join(label.split()):
                 raise ValueError(f"Проверь текст {label!r} в PDF у ({x}, {y}) мм")
         scale = 8
@@ -326,19 +314,18 @@ def check_page(page, form, first, version, code):
         issues.append("Не совпала версия в графе 35")
     if "".join(code.split()) not in "".join(page.get_text().split()):
         issues.append(f"Нет обозначения {code}")
-    if form == "E3" and any("osifont" not in f[3].lower() for f in page.get_fonts()):
-        issues.append("Проверь подстановку шрифта osifont")
     if issues:
         raise ValueError(f"Лист {page.number + 1}, {size}. " + ", ".join(issues))
 
 
 def generate(source, destination, name, code, *, reference=None, version="", organization="",
-             te4=False, instructions=(), double_head=False):
+             te4=False, instructions=(), double_head=False, font_path=None, draft_osifont=False, print_svg=False):
     if destination.exists() or destination.is_symlink():
         raise FileExistsError(f"Нужен новый каталог {destination}")
     if not code.endswith("Э4") or code.endswith("ТЭ4") or not code[:-2].strip():
         raise ValueError("Укажи обозначение с кириллическим кодом Э4")
-    font = Lettering()
+    font_path, settings = print_settings(font_path, draft_osifont)
+    font = Lettering(font_path)
     text_size(font, name, 66)
     text_size(font, code, 66)
     if version:
@@ -356,7 +343,7 @@ def generate(source, destination, name, code, *, reference=None, version="", org
     pages = plan(rows)
     occupied = cable_usage(rows)
     table = code[:-2] + "ТЭ4" if te4 else ""
-    report = dict(code=code, version=version, input_sha256=inputs, contacts=2*len(rows),
+    report = dict(**settings, code=code, version=version, input_sha256=inputs, contacts=2*len(rows),
                   connections=len(rows), sheets=len(pages), reference_checked=bool(pins),
                   occupied_in_partial_cables=occupied,
                   harnesses=len({r.group for r in rows if r.kind == "Жгут"}),
@@ -369,12 +356,13 @@ def generate(source, destination, name, code, *, reference=None, version="", org
                 sheet = draw(font, pins, blocks, i, len(pages), code, name, version,
                              organization, table, occupied, instructions, double_head)
                 svg = folder/f"E4-{i:02d}.svg"
+                if not draft_osifont:
+                    # Keep a portable, verifiable link to the metrics, never a workstation path.
+                    key = settings["print_font_sha256"]
+                    sheet.data[0] = sheet.data[0].replace("<svg ", f'<svg data-width-font-sha256="{key}" ', 1)
                 sheet.write(svg)
                 pdf = svg.with_suffix(".pdf")
-                job = subprocess.run(["inkscape", str(svg), "--export-area-page", "-o", str(pdf)],
-                                     capture_output=True, timeout=90)
-                if job.returncode:
-                    raise ValueError(job.stderr.decode(errors="replace")[-512:])
+                render_sheet(svg, pdf, font_path, print_svg)
                 with fitz.open(pdf) as part:
                     if len(part) != 1:
                         raise ValueError("Ожидается один лист на SVG")
@@ -386,13 +374,15 @@ def generate(source, destination, name, code, *, reference=None, version="", org
             try:
                 _, report["table_sheets"] = table_pdf(source, folder/"TE4.pdf", name, table,
                                                       reference=reference, organization=organization,
-                                                      version=version)
+                                                      version=version, font_path=None if draft_osifont else font_path,
+                                                      draft_osifont=draft_osifont)
             except ValueError as exc:
                 raise ValueError(f"Отдельная таблица ТЭ4. {exc}") from exc
         # E3 is pdfcheck's key for graphical forms 1 and 2a, also used for Э4.
         from connectorcheck import inspect as inspect_tables
         report["connectors"] = []
         with fitz.open(folder/"E4.pdf") as doc:
+            check_print(doc, font_path, settings)
             if len(doc) != len(pages):
                 raise ValueError("Проверь число листов Э4")
             for i, page in enumerate(doc):
@@ -400,16 +390,25 @@ def generate(source, destination, name, code, *, reference=None, version="", org
                 sheet = draw(font, pins, pages[i], i+1, len(pages), code, name, version,
                              organization, table, occupied, instructions, double_head)
                 sheet.check_print(page)
-                tables = inspect_tables(folder/f"E4-{i+1:02}.svg", page)
+                svg = folder/f"E4-{i+1:02}.svg"
+                tables = inspect_tables(svg, page, check_text=True, font_path=font_path)
+                if print_svg:
+                    copy = svg.with_name(svg.stem+"-print.svg")
+                    if inspect_tables(copy, page, check_text=True, font_path=font_path) != tables:
+                        raise ValueError(f"Э4. Изменились таблицы в печатной копии листа {i+1}")
                 if len(tables)!=2*len(pages[i]):
                     raise ValueError(f"Э4. Проверь число таблиц на листе {i+1}")
                 report["connectors"].extend(dict(page=i+1,**row) for row in tables)
         if table:
+            blocks = table_pages(rows, font)
             with fitz.open(folder/"TE4.pdf") as doc:
-                if len(doc) != report["table_sheets"]:
+                check_print(doc, font_path, settings)
+                if len(doc) != report["table_sheets"] or len(doc) != len(blocks):
                     raise ValueError("Проверь число листов ТЭ4")
                 for i, page in enumerate(doc):
                     check_page(page, "TE4", i == 0, version, table)
+                    check_table(page, blocks[i])
+                report["table_connections_checked"] = len(rows)
         if sources_hash() != inputs:
             raise ValueError("Исходные файлы изменились во время сборки")
         report["sha256"] = {p.name: sha256(p.read_bytes()).hexdigest() for p in sorted(folder.iterdir())}
@@ -432,10 +431,12 @@ if __name__ == "__main__":
     cli.add_argument("--double-head", action="store_true", help="Двойная черта под головкой таблиц контактов")
     cli.add_argument("--instruction", dest="instructions", action="append", default=[],
                      help="Строка общего технического указания, до двух строк на первом листе")
+    print_arguments(cli)
     args = cli.parse_args()
     try:
         result = generate(**vars(args))
-    except (ValueError, KeyError, OSError, ET.ParseError, subprocess.TimeoutExpired) as exc:
+    except (ValueError, KeyError, OSError, ET.ParseError, TTFError, TTLibError, subprocess.SubprocessError) as exc:
         sys.exit(f"Проверь данные и экспорт Э4. {exc}")
     print(f"Соединений {result['connections']}, листов Э4 {result['sheets']}.",
-          "Сверено с эталоном." if result["reference_checked"] else "Без независимой сверки цепей.")
+          "Сверено с эталоном." if result["reference_checked"] else "Без независимой сверки цепей.",
+          "Черновик OSIFont." if result["draft_osifont"] else result["print_font"]["postscript"])

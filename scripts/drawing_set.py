@@ -7,6 +7,8 @@ from pathlib import Path
 import subprocess
 import tempfile
 
+from drawing_print import check_print, print_arguments, print_settings
+
 import fitz
 import mountcheck
 import pcba
@@ -32,6 +34,8 @@ def compare(stage, board, assembly, mounting):
     require(board["input_sha256"]==assembly["sources"]["pcb"]==mounting["board"]["sha256"]
             and assembly["sources"]["plan"]==mounting["plan"]["sha256"],
             "В документах различаются исходные файлы")
+    require(all(board.get(key) == assembly.get(key) for key in ("print_font_sha256","print_font","draft_osifont")),
+            "Плата и СБ напечатаны разными шрифтами")
     require(assembly["revision"]==mounting["board"]["revision"]==mounting["plan"]["revision"],
             "Расхождение ревизий")
     for a,b in [(assembly[k],board["layout"][k]) for k in ("width","height")]+[
@@ -81,7 +85,7 @@ def compare(stage, board, assembly, mounting):
 
 
 def build(board, plan, dest, *, code, version=None, bom=None, fit=None, positions=None,
-          pth=None, npth=None, strict=False):
+          pth=None, npth=None, strict=False, font_path=None, draft_osifont=False, print_svg=False):
     if dest.exists() or dest.is_symlink():
         raise FileExistsError(f"Нужен новый каталог вместо {dest}")
     paths=dict(board=board,plan=plan,bom=bom,fit=fit,positions=positions,pth=pth,npth=npth)
@@ -94,15 +98,19 @@ def build(board, plan, dest, *, code, version=None, bom=None, fit=None, position
     problems=[", ".join(i["refs"])+" · "+i["message"] for i in audit["issues"]
               if strict or i["level"]=="conflict"]
     require(not problems,"Проверь монтаж. "+" ".join(problems))
+    font_path, settings = print_settings(font_path, draft_osifont)
+    options = dict(font_path=None if draft_osifont else font_path, draft_osifont=draft_osifont, print_svg=print_svg)
     dest.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
         stage=Path(tmp)/"drawings"
         stage.mkdir()
         mountcheck.save(audit,stage/"Mount")
         pcb=pcb_drawing.build(board,stage/"PCB",code=code,version=version,
-                              organization=config.get("organization"),pth=pth,npth=npth)
-        sb=pcba.build(board,plan,stage/"PCBA",positions)
+                              organization=config.get("organization"),pth=pth,npth=npth,**options)
+        sb=pcba.build(board,plan,stage/"PCBA",positions,**options)
         facts=compare(stage,pcb,sb,audit)
+        require(all(pcb.get(key)==value for key,value in settings.items()),
+                "Шрифт комплекта отличается от выбранного для сборки")
         with fitz.open() as pdf:
             toc=[]
             for name,path in [("Плата печатная",stage/"PCB/PCB.pdf"),
@@ -113,7 +121,9 @@ def build(board, plan, dest, *, code, version=None, bom=None, fit=None, position
             pdf.set_toc(toc)
             pdf.set_metadata(dict(title=config["name"]+" · Копия для проверки"))
             pdf.save(stage/"Review.pdf",garbage=4,deflate=True)
-        proof=dict(revision=sb["revision"],sources=sources,matched=facts,
+        with fitz.open(stage/"Review.pdf") as review:
+            check_print(review, font_path, settings)
+        proof=dict(**settings,revision=sb["revision"],sources=sources,matched=facts,
                    assembly=sb["installed"],dnp=sb["dnp"],holes=pcb["holes"],issues=audit["issues"],
                    checks=dict(excellon=bool(pth or npth),positions=bool(positions),bom=bool(bom),fit=bool(fit)))
         notes=[f'# {config["name"]} · ревизия {sb["revision"]}',"",
@@ -123,6 +133,8 @@ def build(board, plan, dest, *, code, version=None, bom=None, fit=None, position
                f'Проверено ориентиров по контактам — {facts["keys"]}.',
                f'Сверено отверстий посадочных мест — {facts["footprint_holes"]}. '
                f'Отдельно учтены переходные отверстия — {facts["vias"]}.',"",
+               ("Печатный шрифт " + settings["print_font"]["postscript"] + ". "
+                + settings.get("print_font_warning","")).strip(),"",
                "## Независимые входные данные",""]
         for k,name in [("excellon","Excellon"),("positions","CSV установки KiCad"),
                        ("bom","BOM"),("fit","Данные для проверки зазоров выводов")]:
@@ -149,6 +161,7 @@ if __name__=="__main__":
     for key in ("bom","fit","positions","pth","npth"):
         cli.add_argument("--"+key,type=Path)
     cli.add_argument("--strict",action="store_true",help="Остановить выпуск при замечаниях mountcheck")
+    print_arguments(cli)
     args=cli.parse_args()
     try:
         log=build(**vars(args))

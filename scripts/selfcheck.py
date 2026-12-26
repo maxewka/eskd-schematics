@@ -193,6 +193,17 @@ def run(out, native=False, clearance=False, office=False, font=None):
     script("release","--verify",out/"rlc")
     if font:
         font=font.resolve()
+        if native:
+            twin=out/"twin"
+            draft=out/"issue"
+            script("demo_issue",twin)
+            script("issue",twin/"twin.kicad_sch",draft,"--compact","--store",out/"norm-cache",
+                   "--title",twin/"title.json","--font",font)
+            script("verifyissue",draft,"--deep","--font",font,"--archive",out/"draft.zip","--html",out/"draft.html")
+            report=json.loads((draft/"checks.json").read_text(encoding="utf-8"))
+            if (len(report["drawings"])!=3 or len(report["trace"])!=8 or
+                    any(event["level"]=="conflict" for event in report["events"])):
+                raise ValueError("Проверь печать двух экземпляров одного узла")
         script("retitle",demo/"rlc",demo/"title.json",out/"reissued-src","--font",font)
         script("release",out/"reissued-src",out/"reissued","--font",font,"--visual","--strict",
                *(["--kicad"] if native else []))

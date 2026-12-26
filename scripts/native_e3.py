@@ -69,7 +69,7 @@ def text_info(obj):
         raise ValueError("Расхождение координат подписи и её якоря")
     # KiCad uses stroke-font cap height. Keep small values legible and fit
     # long technical notes above the title block in the supplied A3 example.
-    size=2.5 if len(obj.text)>55 else max(2.5,round(h*.79,2))
+    size=2.5 if len(obj.text)>55 else min((2.5,3.5,5,7,10,14,20),key=lambda v:abs(v-h*.79))
     return obj.text,(x,y),size,obj.get("text-anchor","middle")
 
 
@@ -296,7 +296,7 @@ def title_fields(cfg, root):
     for number,(key,y) in enumerate(zip(stamp.ROLE_KEYS,(32.5,27.5,22.5,12.5,7.5)),2):
         if key in fields:
             title.append(f'(comment {number} {quoted(fields[key])})')
-            place(key, f"%C{number-1}", 161.5, y, 2, 21)
+            place(key, f"%C{number-1}", 161.5, y, 2.5, 21)
     if org:
         title.append(f'(company {quoted(org)})')
         place("organization","%Y",30,16.25 if group else 12.5,2.5,46)
@@ -406,7 +406,7 @@ def generate(project, folder, reference=None):
         if any(snap(u)[0]==snap(v)[0]==x and snap(u)[1]<=y<=snap(v)[1] for u,v in edges):
             raise ValueError(f"Метка {name} на пересечении")
         objects.append(f'(label {quoted(name[1:])}(at {xy(x,y)} 0)'
-                       f'(effects(font(size 2.2 2.2)(thickness .22))(justify left bottom))(uuid "{uid(name)}"))')
+                       f'(effects(font(size 2.5 2.5)(thickness .25))(justify left bottom))(uuid "{uid(name)}"))')
     version=cfg.get("version","")
     form="eskd-e3-electronic.kicad_wks" if version else "eskd-e3.kicad_wks"
     project_cfg=dict(meta=dict(filename=SCHEME+".kicad_pro",version=3),

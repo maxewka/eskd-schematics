@@ -24,16 +24,23 @@
 
 ## Сборка
 
-Задай K по [практикуму](tools.md), укажи новый каталог результатов в проекте. Нужны Python, fontTools, ReportLab и OSIFont с кириллицей в прямом и наклонном начертаниях. OSIFont служит для метрик рабочего SVG. Для PDF через CLI нужны GOST, Inkscape и PyMuPDF.
+Задай K по [практикуму](tools.md), укажи новый каталог результатов в проекте. Нужны Python, fontTools, ReportLab и PyMuPDF. Для PDF дополнительно нужен Inkscape. По умолчанию поля и надписи рассчитываются по [GOST Type A Slanted 0.7.6](printfont.md). Для согласованного проектного TTF передай `--font` при сборке и проверке либо задай абсолютный путь в `ESKD_GOST_FONT`. Аргумент команды приоритетнее переменной. Для черновика с установленным osifont-italic.ttf можно выбрать `--draft-osifont` без `--font`.
 
 ```bash
 OUT=review/functional
 mkdir -p "$OUT"
-python -B "$K/scripts/functional.py" "$K/examples/functional/protection.json" "$OUT/E2.svg" --pdf "$OUT/E2.pdf"
+python -B "$K/scripts/functional.py" "$K/examples/functional/protection.json" "$OUT/E2.svg" --pdf "$OUT/E2.pdf" --print-svg
+python -B "$K/scripts/gostcheck.py" --heights "$OUT/E2.pdf"
+python -B "$K/scripts/visualaudit.py" --frame --layers "$OUT/E2.pdf" "$OUT/E2-review"
 python -B "$K/scripts/test_functional.py"
+python -B "$K/scripts/test_diagram_sheet.py"
 ```
 
-[Генератор](../scripts/functional.py) создаёт А4 с редактируемыми группами SVG для процесса, таблицы и диаграммы. Для своего проекта скопируй JSON, обнови параметры и пересобери в новые файлы. Без `--pdf` будет только SVG. Для сверки позиций с Э3 добавь `--e3 лист1.svg --e3 лист2.svg`. Принимаются листы [Circuit](../scripts/circuit.py) с группами `data-eskd="part"`. Каждая позиция из JSON должна встретиться ровно один раз в `data-position` или, если поле отсутствует, в `data-ref`. Секция DD1.2 и корпус DD1 различаются. Это проверка метаданных. Сопоставь печатные подписи, реальные функции элементов, сигналы и полярность отдельно.
+[Генератор](../scripts/functional.py) создаёт А4 с редактируемыми группами SVG для процесса, таблицы и диаграммы. Для своего проекта скопируй JSON, обнови параметры и пересобери в новые файлы. Исходный `E2.svg` сохраняет рабочую разметку Circuit с OSIFont. Ключ `--print-svg` добавляет `E2-print.svg` с шрифтом печати даже без `--pdf`. Для просмотра копии на другом компьютере установи ту же гарнитуру. В PDF встраивается поднабор шрифта. При сборке PDF проверяются высоты букв, встраивание, версия ДЭ, формат и рамка. Сверь просветы и ход сигналов по печатному листу.
+
+При вызове `build` из Python передай `font=путь` для проектного шрифта и `print_svg=True` для сохранения печатной копии. Для чернового режима предусмотрен `draft_osifont=True`. Эти параметры общие с [генератором Э1](electrical.md).
+
+Для сверки позиций с Э3 добавь `--e3 лист1.svg --e3 лист2.svg`. Принимаются листы [Circuit](../scripts/circuit.py) с группами `data-eskd="part"`. Каждая позиция из JSON должна встретиться ровно один раз в `data-position` или, если поле отсутствует, в `data-ref`. Секция DD1.2 и корпус DD1 различаются. Это проверка метаданных. Сопоставь печатные подписи, реальные функции элементов, сигналы и полярность отдельно.
 
 | Поле JSON | Назначение и ограничения шаблона |
 |---|---|

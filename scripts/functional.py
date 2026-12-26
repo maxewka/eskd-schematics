@@ -5,9 +5,9 @@ import re
 import subprocess
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from tempfile import TemporaryDirectory
 
-from circuit import Circuit
+from diagram_sheet import DiagramOutput
+from drawing_print import PrintCircuit, centred_span, print_arguments
 from pe3pdf import Lettering
 from symbols import NORMAL, Symbol, arrow, box, catalog, label, ring
 
@@ -89,8 +89,8 @@ def compare_symbol():
                   fixed=True, size=(38, 28))
 
 
-def validate_text(cfg):
-    font = Lettering()
+def validate_text(cfg, font=None):
+    font = font or Lettering()
     for key, h, limit in [("title", 5, 165), ("code", 3.5, 63), ("name", 3.5, 63),
                           ("x_role", 3.5, 72), ("y_role", 3.5, 72), ("version", 2.5, 8),
                           ("comparator", 3.5, 20), ("logic", 3.5, 20), ("organization", 3.5, 45)]:
@@ -99,8 +99,7 @@ def validate_text(cfg):
         value = cfg[key]
         if not isinstance(value, str) or not value.strip() or value != value.strip():
             raise ValueError(f"{key} должно быть непустой строкой без крайних пробелов")
-        left, _, right, _ = font.bounds(value, h)
-        if right-left > limit:
+        if centred_span(font, value, h) > limit:
             raise ValueError(f"{key} не помещается на листе")
     if (not cfg["code"].endswith("Э2") or not cfg["code"][:-2].strip()
             or cfg["code"].endswith(("ПЭ2", "ТЭ2"))):
@@ -214,11 +213,12 @@ def timing(sheet, cfg, rows):
     sheet.data.append('</g>')
 
 
-def draw(cfg):
+def draw(cfg, font=None):
     rows = simulate(cfg)
-    validate_text(cfg)
+    font = font or Lettering()
+    validate_text(cfg, font)
     gate = catalog()[cfg["gate"]]
-    sheet = Circuit("A4")
+    sheet = PrintCircuit("A4", font)
     sheet.frame(cfg["code"], cfg["name"], 1, 1, cfg.get("version"), "функциональная")
     sheet.label(180, 284.5, cfg.get("organization", "Учебный пример"))
     diagram(sheet, cfg, gate)
@@ -242,48 +242,13 @@ def check_positions(cfg, sources):
             raise ValueError(f"{name}. В переданных Э3 найдено совпадений {count}, требуется одно")
 
 
-def build(source, out, pdf=None, e3=(), *, font=None):
-    if out.suffix.lower() != ".svg" or (pdf and pdf.suffix.lower() != ".pdf"):
-        raise ValueError("Ожидаются расширения .svg и .pdf")
-    for destination in (out, pdf):
-        if destination and (destination.exists() or destination.is_symlink()):
-            raise FileExistsError(destination)
-        if destination and not destination.parent.is_dir():
-            raise FileNotFoundError(destination.parent)
+def build(source, out, pdf=None, e3=(), *, font=None, draft_osifont=False, print_svg=False):
     cfg = json.loads(source.read_text(encoding="utf-8-sig"), object_pairs_hook=unique)
-    with TemporaryDirectory() as tmp:
-        svg = Path(tmp)/"drawing.svg"
-        sheet = draw(cfg)
-        if e3:
-            check_positions(cfg, e3)
-        sheet.write(svg)
-        if pdf:
-            import fitz
-            from pdfcheck import inspect, check_frame, read_version
-            rendered = svg.with_suffix(".pdf")
-            if font:
-                from printfont import render
-                render(svg, rendered, font)
-            else:
-                subprocess.run(["inkscape", str(svg), "--export-area-page", "-o", str(rendered)],
-                               check=True, timeout=180)
-            with fitz.open(rendered) as doc:
-                page = doc[0]
-                issues = inspect(page, "A4")[2]
-                # The checker uses E3 for the common drawing title block.
-                issues += check_frame(page, "E3", electronic="version" in cfg)
-                if read_version(page, "E3") != cfg.get("version", ""):
-                    issues.append("версия ДЭ")
-                if len(doc) != 1 or any(tag not in page.get_text() for tag in
-                                        ("функциональная", cfg["comparator"], cfg["logic"])):
-                    issues.append("количество листов или подписи элементов")
-                if issues:
-                    raise ValueError(", ".join(issues))
-        with out.open("xb") as stream:
-            stream.write(svg.read_bytes())
-        if pdf:
-            with pdf.open("xb") as stream:
-                stream.write(rendered.read_bytes())
+    output = DiagramOutput(out, pdf, font, draft_osifont, print_svg)
+    sheet = draw(cfg, output.font)
+    if e3:
+        check_positions(cfg, e3)
+    output.publish(sheet, cfg.get("version"), ("функциональная", cfg["comparator"], cfg["logic"]))
 
 
 if __name__ == "__main__":
@@ -293,10 +258,10 @@ if __name__ == "__main__":
     cli.add_argument("--pdf", type=Path)
     cli.add_argument("--e3", type=Path, action="append", default=[],
                      help="Лист Э3 в SVG от Circuit для сверки позиций. Можно повторять")
-    cli.add_argument("--font", type=Path, help="TTF для печати PDF")
+    print_arguments(cli)
     args = cli.parse_args()
-    from fontpaths import drawing_font
     try:
-        build(args.source, args.out, args.pdf, args.e3, font=drawing_font(args.font) if args.pdf else None)
+        build(args.source, args.out, args.pdf, args.e3, font=args.font_path,
+              draft_osifont=args.draft_osifont, print_svg=args.print_svg)
     except (ValueError, OSError, ET.ParseError, subprocess.SubprocessError) as err:
         cli.exit(1, f"Проверь Э2. {err}\n")

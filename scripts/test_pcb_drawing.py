@@ -118,6 +118,8 @@ class BareBoardTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("inkscape"),"Inkscape")
     def test_render(self):
         meta=pcb.build(BOARD,self.out,code="ПРИМЕР.001",version="1",organization="Учебный пример")
+        self.assertFalse(meta["draft_osifont"])
+        self.assertFalse(list(self.out.glob("*-print.svg")))
         self.assertEqual(meta["pdf_centres_checked"],10)
         self.assertEqual(meta["pages"],1)
         self.assertEqual(meta,json.loads((self.out/"checks.json").read_text(encoding="utf-8")))
@@ -139,9 +141,14 @@ class BareBoardTests(unittest.TestCase):
         vias=''.join(f'(via (at {x} {y}) (size 0.8) (drill 0.4) (layers "F.Cu" "B.Cu"))'
                      for x in range(110,150,4) for y in range(84,98,2))
         src=self.modify('(via (at 125',vias+'(via (at 125')
-        meta=pcb.build(src,self.out,code="ПРИМЕР.003",version="2")
+        from printfont import check_face
+        with patch("pe3pdf.FONTS", ()):
+            meta=pcb.build(src,self.out,code="ПРИМЕР.003",version="2",print_svg=True)
+        self.assertEqual({name for name in meta["sha256"] if name.endswith("-print.svg")},
+                         {"PCB-print.svg","PCB-02-print.svg","PCB-03-print.svg"})
         self.assertEqual((meta["pages"],meta["holes"]),(3,80))
         with fitz.open(self.out/"PCB.pdf") as doc:
+            check_face(doc,meta["print_font"]["postscript"])
             self.assertIn("Координаты центров",doc[1].get_text())
             self.assertIn("Окончание таблицы 2",doc[2].get_text())
 

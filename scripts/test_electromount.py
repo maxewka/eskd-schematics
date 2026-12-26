@@ -8,7 +8,9 @@ import unittest
 from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
+import fitz
 import electromount as me
+from fontpaths import drawing_font, osifont_paths
 
 
 ROOT = Path(__file__).resolve().parents[1]/"examples/electromount"
@@ -109,6 +111,40 @@ class PanelTest(unittest.TestCase):
         self.routes[0]["bend_x"] = float("nan")
         with self.assertRaises(ValueError):
             self.plan()
+
+    @unittest.skipUnless(shutil.which("inkscape"), "Inkscape")
+    def test_selected_font_and_masked_contact(self):
+        font = drawing_font()
+        root = self.tmp/"gost"
+        with patch("drawing_print.osifont_paths", return_value=()):
+            report = me.generate(SOURCE, root, font_path=font, print_svg=True)
+        self.assertFalse(report["draft_osifont"])
+        self.assertEqual(report["print_font_sha256"], me.digest(font))
+        self.assertIn("ME-print.svg", report["sha256"])
+        original = ET.parse(root/"ME.svg")
+        printed = ET.parse(root/"ME-print.svg")
+        self.assertEqual([w.attrib for w in original.findall(".//{*}polyline")],
+                         [w.attrib for w in printed.findall(".//{*}polyline")])
+        face = report["print_font"]["postscript"]
+        rows, routes = self.plan()
+        with self.assertRaisesRegex(ValueError, "Подмена шрифта"):
+            me.check_pdf(root/"ME.pdf", self.data, rows, routes, postscript="WrongFace")
+        with fitz.open(root/"ME.pdf") as pdf:
+            me.printfont.check_face(pdf, face)
+            page = pdf[0]
+            page.draw_rect(page.search_for("XT1:2")[0], color=None, fill=(1, 1, 1))
+            self.assertIn("XT1:2", page.get_text())
+            pdf.save(self.tmp/"masked.pdf")
+        with self.assertRaisesRegex(ValueError, "пропущено XT1:2"):
+            me.check_pdf(self.tmp/"masked.pdf", self.data, rows, routes, postscript=face)
+
+    @unittest.skipUnless(shutil.which("inkscape") and any(p.is_file() for p in osifont_paths()), "OSIFont")
+    def test_explicit_osifont_draft(self):
+        root = self.tmp/"draft"
+        report = me.generate(SOURCE, root, draft_osifont=True)
+        self.assertTrue(report["draft_osifont"])
+        self.assertIn("osifont", report["print_font"]["postscript"].lower())
+        self.assertFalse((root/"ME-print.svg").exists())
 
     def test_publication_fails_closed(self):
         with self.assertRaisesRegex(ValueError, "существует"):

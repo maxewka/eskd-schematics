@@ -5,10 +5,14 @@ from hashlib import sha256
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
 import fitz
+from fontTools.ttLib import TTFont
 import e4
+import printfont
+from fontpaths import drawing_font, osifont_paths
 from wiring import HEADER, Wire, read_schedule
 
 
@@ -182,6 +186,148 @@ class WiringSheetTests(unittest.TestCase):
             e4.cable_usage(cable(3, 2))
         with self.assertRaisesRegex(ValueError, "номер группы"):
             e4.plan([replace(first, group="А")])
+
+    def test_gost_without_osifont_and_print_copy(self):
+        font = drawing_font()
+        with patch("pe3pdf.FONTS", ()), patch("drawing_print.osifont_paths", return_value=()):
+            report = e4.generate(SOURCE, self.folder, "Блок связи", "ПРИМЕР Э4", te4=True,
+                                 reference=REFERENCE, print_svg=True, version="1", font_path=font)
+        self.assertFalse(report["draft_osifont"])
+        self.assertEqual(report["print_font_sha256"], sha256(font.read_bytes()).hexdigest())
+        self.assertEqual(report["table_connections_checked"], 6)
+        self.assertIn("E4-01-print.svg", report["sha256"])
+        with TTFont(font) as face:
+            family = face["name"].getDebugName(16) or face["name"].getDebugName(1)
+            name = face["name"].getDebugName(6)
+            capital = face["glyf"][face.getBestCmap()[ord("Н")]]
+            ratio = (capital.yMax-capital.yMin)/face["head"].unitsPerEm
+        self.assertEqual(report["print_font"]["postscript"], name)
+        for stem in ("E4", "TE4"):
+            with fitz.open(self.folder/(stem+".pdf")) as pdf:
+                printfont.check_face(pdf, name)
+        source = ET.parse(self.folder/"E4-01.svg")
+        printed = ET.parse(self.folder/"E4-01-print.svg")
+        self.assertEqual([x.attrib for x in source.findall(".//{*}path")],
+                         [x.attrib for x in printed.findall(".//{*}path")])
+        self.assertEqual({x.get("font-family") for x in printed.findall(".//{*}text")}, {family})
+        pin = next(x for x in printed.findall(".//{*}text") if x.text == "Конт.")
+        self.assertAlmostEqual(float(pin.get("font-size"))*ratio, 2.5, places=4)
+
+    def test_missing_font_does_not_fall_back(self):
+        invalid = self.root/"invalid.ttf"
+        invalid.write_bytes(b"not a font")
+        with self.assertRaisesRegex(ValueError, "TTF"):
+            e4.generate(SOURCE, self.folder, "Блок", "ПРИМЕР Э4", font_path=invalid)
+        with self.assertRaisesRegex(ValueError, "либо"):
+            e4.generate(SOURCE, self.folder, "Блок", "ПРИМЕР Э4", font_path=invalid, draft_osifont=True)
+        with patch("drawing_print.osifont_paths", return_value=()), self.assertRaisesRegex(ValueError, "osifont"):
+            e4.generate(SOURCE, self.folder, "Блок", "ПРИМЕР Э4", draft_osifont=True)
+        self.assertFalse(self.folder.exists())
+
+    @unittest.skipUnless(any(p.is_file() for p in osifont_paths()), "OSIFont")
+    def test_explicit_draft_and_wrong_table_font(self):
+        report = e4.generate(SOURCE, self.folder, "Блок", "ПРИМЕР Э4", te4=True, draft_osifont=True)
+        self.assertTrue(report["draft_osifont"])
+        name = report["print_font"]["postscript"]
+        self.assertIn("osifont", name.lower())
+        for stem in ("E4", "TE4"):
+            with fitz.open(self.folder/(stem+".pdf")) as pdf:
+                printfont.check_face(pdf, name)
+        original = e4.table_pdf
+
+        def substitute(*args, **kwargs):
+            kwargs.update(font_path=None, draft_osifont=True)
+            return original(*args, **kwargs)
+
+        with patch.object(e4, "table_pdf", substitute), self.assertRaisesRegex(ValueError, "Подмена шрифта"):
+            e4.generate(SOURCE, self.root/"bad-table", "Блок", "ПРИМЕР Э4", te4=True)
+        self.assertFalse((self.root/"bad-table").exists())
+
+    def test_masked_wire_label_outside_tables(self):
+        e4.generate(SOURCE,self.folder,"Блок","ПРИМЕР Э4",reference=REFERENCE)
+        pins=e4.read_pins(REFERENCE)
+        sheet=e4.draw(e4.Lettering(drawing_font()),pins,e4.plan(read_schedule(SOURCE,pins))[0],
+                      1,1,"ПРИМЕР Э4","Блок","","","",{})
+        with fitz.open(self.folder/"E4.pdf") as doc:
+            page=doc[0]
+            x,y,width,_=next(item for item in sheet.labels if item[3]=="EN" and e4.LEFT < item[0] < e4.TRUNK)
+            page.draw_rect(fitz.Rect(x-width/2-.5,y-2.5,x+width/2+.5,y+2.5)*(1/e4.MM),
+                           color=None, fill=(1,1,1))
+            self.assertIn("EN",page.get_text())
+            with self.assertRaisesRegex(ValueError,"не видно текста 'EN'"):
+                sheet.check_print(page)
+
+    def test_long_numeric_labels_expand_both_sides(self):
+        from connectorcheck import inspect
+        from ensure_gost import ensure
+        font=ensure()
+        source=self.root/"numeric.csv"
+        with source.open("w",encoding="utf-8",newline="") as stream:
+            writer=csv.writer(stream)
+            writer.writerow(HEADER)
+            for i in [1,2]:
+                writer.writerow(["Провод","",i,"100000000"+str(i),f"XT1:{i}",f"XT2:{i}","МГТФ 0,2","0"*12])
+        report=e4.generate(source,self.folder,"Блок","ПРИМЕР Э4",print_svg=True,te4=True,
+                           double_head=True,font_path=font)
+        self.assertEqual(len(report["connectors"]),2)
+        original=self.folder/"E4-01.svg"
+        copy=self.folder/"E4-01-print.svg"
+        self.assertEqual(inspect(original),inspect(copy))
+        for table in report["connectors"]:
+            self.assertEqual(table["columns"],{"Конт.":10,"Провод":20,"Примечание":23})
+            self.assertEqual(table["cells_checked"],9)
+            self.assertEqual(table["header"],"double")
+        with fitz.open(self.folder/"E4.pdf") as pdf:
+            page=pdf[0]
+            self.assertEqual(inspect(original,page,check_text=True),inspect(copy,page,check_text=True))
+            # Conceal the first mark without removing the PDF text object.
+            page.draw_rect(page.search_for("1000000001")[0],color=None,fill=(1,1,1))
+            self.assertIn("1000000001",page.get_text())
+            with self.assertRaisesRegex(ValueError,"заполнение PDF|Текст PDF"):
+                inspect(copy,page,check_text=True)
+        doc=ET.parse(original)
+        doc.getroot().set("data-width-font-sha256","0"*64)
+        doc.write(original,encoding="utf-8")
+        with self.assertRaisesRegex(ValueError,"SHA-256"):
+            inspect(original,font_path=font)
+        del doc.getroot().attrib["data-width-font-sha256"]
+        doc.write(original,encoding="utf-8")
+        with self.assertRaisesRegex(ValueError,"профиль"):
+            inspect(original)
+
+    def test_first_table_entry_cannot_overrun_stamp(self):
+        font = e4.Lettering(drawing_font())
+        wire = cable(1,1)[0]
+        def long_note(n):
+            return replace(wire, values=(*wire.values[:-1], "\n".join(["Строка"]*n)))
+        # Harness/cable heading occupies one of 29 rows on the first page.
+        self.assertEqual(len(e4.table_pages([long_note(28)],font)),1)
+        with self.assertRaisesRegex(ValueError,"не помещается"):
+            e4.table_pages([long_note(29)],font)
+
+    def test_many_sheet_table_and_hidden_address(self):
+        source = self.root/"many.csv"
+        with source.open("w", encoding="utf-8", newline="") as stream:
+            writer = csv.writer(stream)
+            writer.writerow(HEADER)
+            for w in cable(31, 32):
+                writer.writerow([w.kind, w.group, w.order, *w.values])
+        report = e4.generate(source, self.folder, "Блок", "ПРИМЕР Э4", te4=True, version="2")
+        self.assertEqual((report["sheets"], report["table_sheets"], report["table_connections_checked"]),
+                         (3, 2, 31))
+        font = e4.Lettering(drawing_font())
+        blocks = e4.table_pages(read_schedule(source), font)
+        with fitz.open(self.folder/"TE4.pdf") as doc:
+            page = doc[0]
+            page.draw_rect(page.search_for("Откуда идет")[0], color=None, fill=(1, 1, 1))
+            with self.assertRaisesRegex(ValueError, "заголовок"):
+                e4.check_table(page, blocks[0])
+            page = doc[1]
+            area = page.search_for("XP1:31")[0]
+            page.draw_rect(area, color=None, fill=(1, 1, 1))
+            self.assertIn("XP1:31", page.get_text())
+            with self.assertRaisesRegex(ValueError, "ТЭ4, лист 2"):
+                e4.check_table(page, blocks[1])
 
     def test_bad_inputs_leave_no_package(self):
         for code in ("ПРИМЕР ТЭ4", "ПРИМЕР Э5", "Э4"):

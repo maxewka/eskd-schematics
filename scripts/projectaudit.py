@@ -2,7 +2,7 @@
 import argparse
 from collections import Counter, defaultdict
 import csv
-from decimal import Decimal
+from partproof import value_si
 import hashlib
 from html import escape
 import json
@@ -54,24 +54,6 @@ def compact(values):
             intervals.append([value])
         previous = match
     return ", ".join(f"{r[0]}–{r[-1]}" if len(r) >= 3 else ", ".join(r) for r in intervals)
-
-
-def value_si(ref, text):
-    """Only one unqualified R/C/L rating. Reject ambiguous units and extra text."""
-    kind = re.fullmatch(r"([RCL])[0-9]+", ref)
-    if not kind:
-        return None
-    match = re.fullmatch(r"([0-9]+(?:[.,][0-9]+)?)\s*(мк|[пнмкpnuµμmkKMМ]?)(Ω|Ohm|Ом|F|Ф|H|Гн)?", text)
-    if not match:
-        return None
-    number, prefix, unit = match.groups()
-    if unit and unit not in {"R": ("Ω", "Ohm", "Ом"), "C": ("F", "Ф"), "L": ("H", "Гн")}[kind[1]]:
-        return None
-    if not unit and not prefix and kind[1] != "R":
-        return None
-    scale = {"": 0, "p": -12, "п": -12, "n": -9, "н": -9, "u": -6, "µ": -6, "μ": -6, "мк": -6,
-             "m": -3, "м": -3, "k": 3, "K": 3, "к": 3, "M": 6, "М": 6}
-    return Decimal(number.replace(",", ".")).scaleb(scale[prefix])
 
 
 MAX_RANGE_SIZE = 10_000

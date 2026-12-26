@@ -2663,6 +2663,20 @@
     "url": "https://protect.gost.ru/gost/details/c27d273a-9a81-4cf9-8219-a25357061363",
     "withdrawn": "-"
   },
+  "ГОСТ Р 2.601-2026": {
+    "amendments": [],
+    "checked": "2026-12-25",
+    "effective": "2027-10-01",
+    "note": "с правом досрочного применения",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {},
+    "status": "Принят",
+    "supersedes": "ГОСТ Р 2.601-2019",
+    "url": "https://protect.gost.ru/gost/details/579a2cbb-c983-49c2-a64c-e0b374269b11",
+    "withdrawn": "-"
+  },
   "ГОСТ Р 2.602-2026": {
     "amendments": [],
     "checked": "2026-12-25",
@@ -2677,6 +2691,20 @@
     "url": "https://protect.gost.ru/gost/details/17f3be6d-e111-4252-b807-8c667af50231",
     "withdrawn": "-"
   },
+  "ГОСТ Р 2.605-2026": {
+    "amendments": [],
+    "checked": "2026-12-25",
+    "effective": "2027-10-01",
+    "note": "с правом досрочного применения",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {},
+    "status": "Принят",
+    "supersedes": "-",
+    "url": "https://protect.gost.ru/gost/details/00feb594-7f16-45c9-9812-c23fd41e1ea7",
+    "withdrawn": "-"
+  },
   "ГОСТ Р 2.610-2019": {
     "amendments": [],
     "checked": "2026-12-25",
@@ -2689,6 +2717,20 @@
     "status": "Действует",
     "supersedes": "-",
     "url": "https://protect.gost.ru/gost/details/86353d5d-87f8-47a3-a116-c3a3cec39b37",
+    "withdrawn": "-"
+  },
+  "ГОСТ Р 2.610-2026": {
+    "amendments": [],
+    "checked": "2026-12-25",
+    "effective": "2027-10-01",
+    "note": "с правом досрочного применения",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {},
+    "status": "Принят",
+    "supersedes": "ГОСТ Р 2.610-2019",
+    "url": "https://protect.gost.ru/gost/details/0f40504b-2890-4a8e-ade2-66c4bdfdace3",
     "withdrawn": "-"
   },
   "ГОСТ Р 2.711-2019": {

@@ -84,15 +84,20 @@
 
 ## Использование библиотеки
 
-Переменная K указывает на корень навыка. Запускай из рабочего каталога проекта. Для `export` укажи новый каталог, для `render` новый файл. SVG и JSON создаются средствами Python 3.9+. Для необязательного `--pdf` нужны Inkscape и pdfunite. Для совпадения с проверенным PDF использованы osifont Italic и Liberation Sans. При замене шрифтов заново измерь текст и просветы.
+Переменная K указывает на корень навыка. Запускай из рабочего каталога проекта. Для `export` укажи новый каталог, для `render` новый файл. Для выпуска нужны Python 3.9+, fontTools и PyMuPDF. Для `--pdf` дополнительно нужны Inkscape и pdfunite.
+
+Команды `render` и `export` по умолчанию оформляют текст [чертёжным шрифтом](printfont.md) GOST Type A Slanted 0.7.6. Для согласованного проектного TTF передай `--font` при создании и проверке или задай абсолютный путь в `ESKD_GOST_FONT`. Параметр команды имеет приоритет. При недоступном файле или неверных метриках выпуск остановится. Для просмотра редактируемых SVG установи ту же гарнитуру. В PDF встраиваются поднаборы шрифта. Проверь текст, просветы, форму и назначение УГО в итоговом масштабе.
+
+Для воспроизведения файлов в `assets/symbols` добавь `--draft` к `export`. Черновые SVG сохраняют исходные osifont Italic и Liberation Sans. Для них достаточно стандартной библиотеки Python. Не совмещай `--draft` с `--font`. Методы `Symbol.svg()` и `atlas()` также возвращают исходные заготовки. Печатный шрифт не меняет статус геометрии `draft`, координаты и номера выводов.
 
 ```bash
-K="$PWD/.agents/skills/eskd-schematics"
+K="$HOME/.agents/skills/eskd-schematics"
 python -B "$K/scripts/symbols.py" list
 python -B "$K/scripts/symbols.py" show sn74lvc125ad
 python -B "$K/scripts/symbols.py" render diode VD1.svg --angle 90
 python -B "$K/scripts/symbols.py" export review/ugo --pdf
-python -B "$K/scripts/pdfcheck.py" review/ugo/atlas.pdf --pages 5 --format A3
+python -B "$K/scripts/pdfcheck.py" review/ugo/atlas.pdf --pages 6 --format A3
+python -B "$K/scripts/gostcheck.py" --heights review/ugo/atlas.pdf
 python -B "$K/scripts/test_symbols.py"
 ```
 

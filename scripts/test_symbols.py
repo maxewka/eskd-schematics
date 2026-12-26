@@ -1,13 +1,17 @@
 """Offline UGO regression checks. Run python -B scripts/test_symbols.py."""
+import importlib.util
 import json
 import math
+import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from unittest.mock import patch
 
 from symbols import CHECKS, STATUS, Symbol, atlas, catalog, chip, connector, document, export
 
@@ -29,9 +33,9 @@ class SymbolTests(unittest.TestCase):
         # Catches stale coordinates or manual changes made only in an exported SVG.
         with tempfile.TemporaryDirectory() as work:
             folder = Path(work) / "assets"
-            export(folder)
+            export(folder, draft=True)
             with self.assertRaises(FileExistsError):
-                export(folder)
+                export(folder, draft=True)
             for path in folder.rglob("*"):
                 if not path.is_file():
                     continue
@@ -39,6 +43,54 @@ class SymbolTests(unittest.TestCase):
                 self.assertEqual(published.read_text(encoding="utf-8"), path.read_text(encoding="utf-8"),
                                  path.name)
         self.assertEqual({p.stem for p in (ROOT / "svg").glob("*.svg")}, self.library.keys())
+
+    def test_release_rejects_substitution(self):
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work) / "assets"
+            bad = Path(work) / "bad.ttf"
+            bad.write_bytes(b"not GOST")
+            if all(importlib.util.find_spec(m) for m in ("fitz", "fontTools")):
+                with self.assertRaisesRegex(ValueError, "TTF"):
+                    export(folder, font=bad)
+            with self.assertRaisesRegex(ValueError, "draft"):
+                export(folder, font=bad, draft=True)
+            with patch.dict(os.environ, ESKD_GOST_FONT=""), patch("ensure_gost.ensure", side_effect=OSError("offline")):
+                if all(importlib.util.find_spec(m) for m in ("fitz", "fontTools")):
+                    with self.assertRaisesRegex(OSError, "offline"):
+                        export(folder)
+                self.assertFalse(folder.exists())
+                export(folder, draft=True)
+
+    def test_release_atlas(self):
+        from ensure_gost import ensure
+        try:
+            font = ensure(offline=True)
+        except (ValueError, OSError) as error:
+            self.skipTest(str(error))
+        if not all(importlib.util.find_spec(m) for m in ("fitz", "fontTools")):
+            self.skipTest("Для проверки PDF нужны fontTools и PyMuPDF")
+        if not all(shutil.which(exe) for exe in ("inkscape", "pdfunite")):
+            self.skipTest("Для сборки PDF нужны Inkscape и pdfunite")
+        from gostcheck import audit, describe, height_audit
+        import fitz
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work) / "release"
+            export(folder, pdf=True, font=font)
+            pdf = folder / "atlas.pdf"
+            self.assertEqual(list(audit(pdf, describe(font))), [])
+            self.assertEqual(list(height_audit(pdf, font)), [])
+            with fitz.open(pdf) as doc:
+                self.assertEqual(len(doc), 6)
+                for page in doc:
+                    self.assertAlmostEqual(page.rect.width * 25.4/72, 420, delta=.1)
+                    self.assertAlmostEqual(page.rect.height * 25.4/72, 297, delta=.1)
+            for svg in folder.rglob("*.svg"):
+                labels = ET.parse(svg).findall(".//{*}text")
+                for e in labels:
+                    self.assertEqual(e.get("font-family"), "GOST 2.304-81", svg.name)
+                    self.assertEqual(e.get("font-style"), "italic", svg.name)
+                self.assertEqual(texts(svg.read_bytes()), texts((ROOT / svg.relative_to(folder)).read_bytes()))
+            self.assertEqual((folder / "manifest.json").read_bytes(), (ROOT / "manifest.json").read_bytes())
 
     def test_metadata(self):
         manifest = json.loads((ROOT / "manifest.json").read_text(encoding="utf-8"))

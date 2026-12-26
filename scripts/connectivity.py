@@ -24,8 +24,12 @@ def add(pins, ref, number, name, same_ok=False):
     pins[key] = name
 
 
-def read_pins(path):
-    """Return a map of electrical (original reference, pin) to net name."""
+def read_pins(path, *, unassigned=None):
+    """Read net membership, optionally collecting explicit NC candidates in a caller's set.
+
+    Without that set an unassigned pad still blocks all inferences on an SVG.
+    Never put independent unassigned pads in a single fictitious 'no net' group.
+    """
     pins = {}
     if path.suffix.lower() == ".xml":
         for key, data in snapshot(path)[1].items():
@@ -39,12 +43,24 @@ def read_pins(path):
                 if not pad[1]:
                     continue  # Mechanical pads with no terminal number
                 nets = children(pad, "net")
-                if not nets:
-                    raise ValueError(f"{ref}.{pad[1]} без цепи. Сверь NC и подготовь явный CSV.")
-                if len(nets) != 1:
+                if len(nets)>1:
                     raise ValueError(f"{ref}.{pad[1]} имеет несколько цепей")
-                node = nets[0]
-                name = node[2] if len(node) >= 3 else old_nets.get(node[1], node[1])
+                name=""
+                if nets:
+                    node=nets[0]
+                    if len(node)<2:
+                        raise ValueError(f"{ref}.{pad[1]} повреждена запись цепи")
+                    name=node[2] if len(node)>=3 else old_nets.get(node[1],node[1])
+                key=(ref,pad[1])
+                if not name or (nets and nets[0][1]=="0" and old_nets.get("0")==""):
+                    if unassigned is None or not ref:
+                        raise ValueError(f"{ref}.{pad[1]} без цепи. Сверь NC и подготовь явный CSV.")
+                    if key in pins:
+                        raise ValueError(f"{ref}.{pad[1]} площадки с цепью и без неё")
+                    unassigned.add(key)
+                    continue
+                if unassigned is not None and key in unassigned:
+                    raise ValueError(f"{ref}.{pad[1]} площадки с цепью и без неё")
                 add(pins, ref, pad[1], name, same_ok=True)
     elif path.suffix.lower() == ".csv":
         with path.open(encoding="utf-8-sig", newline="") as stream:

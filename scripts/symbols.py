@@ -7,6 +7,7 @@ import shutil
 import subprocess
 from dataclasses import dataclass, field
 from html import escape
+from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -808,31 +809,92 @@ def atlas(library):
     ]
 
 
-def export(dest, pdf=False):
-    """Write all editable sources to a fresh directory without modifying existing files."""
+def _print_source(data):
+    """Keep centres and anchors from the editable master, normalise nominal letter heights."""
+    import xml.etree.ElementTree as ET
+    from io import BytesIO
+
+    root = ET.fromstring(data)
+    for el in root.findall(".//{*}text"):
+        em = float(el.get("font-size"))
+        if el.get("font-family").startswith("osifont"):
+            height = 3.5 if math.isclose(em, NORMAL, rel_tol=1e-5) else 2.5
+        else:
+            # Atlas headings, titles, pin keys and notes used typographic em sizes.
+            height = 7 if em >= 8 else 3.5 if em >= 3.9 else 2.5
+        center = float(el.get("y")) - .335 * em
+        el.set("y", f"{center + height/2:.6f}")
+        # printfont accepts Circuit SVG sizes calibrated to the source face.
+        el.set("font-family", "osifont")
+        el.set("font-size", f"{height * 2048 / 1511:.7f}")
+    return BytesIO(ET.tostring(root, encoding="utf-8"))
+
+
+def _print_svg(data, font):
+    if "<text " not in data:
+        return data
+    from io import BytesIO
+    from printfont import _prepare
+    result = BytesIO()
+    _prepare(_print_source(data), result, font)
+    return result.getvalue().decode("utf-8")
+
+
+def export(dest, pdf=False, *, draft=False, font=None):
+    """Publish a complete set. Draft export reproduces the editable library verbatim."""
+    if dest.exists() or dest.is_symlink():
+        raise FileExistsError(dest)
+    if draft and font is not None:
+        raise ValueError("Шрифт выпуска задаётся без --draft")
+    if pdf and not (shutil.which("inkscape") and shutil.which("pdfunite")):
+        raise RuntimeError("Для PDF нужны Inkscape и pdfunite")
     library = catalog()
     pages = atlas(library)
     data = {"unit": "mm", "origin": "center", "x": "right", "y": "down",
             "symbols": {k: symbol.metadata() for k, symbol in library.items()}}
-    if pdf and not (shutil.which("inkscape") and shutil.which("pdfunite")):
-        raise RuntimeError("Для PDF нужны Inkscape и pdfunite")
-    dest.mkdir(parents=True, exist_ok=False)
-    (dest / "svg").mkdir()
-    (dest / "manifest.json").write_text(json.dumps(data, ensure_ascii=False, indent=2)+"\n",
-                                        encoding="utf-8")
-    for key, symbol in library.items():
-        (dest / "svg" / f"{key}.svg").write_text(symbol.svg(), encoding="utf-8")
-    with TemporaryDirectory() as work:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=dest.parent) as work:
+        stage = Path(work) / "assets"
+        (stage / "svg").mkdir(parents=True)
+        if not draft:
+            from drawing_print import print_settings
+            from printfont import render
+            path, settings = print_settings(font)
+            local = Path(work) / "drawing.ttf"
+            shutil.copyfile(path, local)
+            if sha256(local.read_bytes()).hexdigest() != settings["print_font_sha256"]:
+                raise ValueError("Шрифт изменился во время сборки")
+        (stage / "manifest.json").write_text(json.dumps(data, ensure_ascii=False, indent=2)+"\n",
+                                              encoding="utf-8")
+        for key, symbol in library.items():
+            raw = symbol.svg()
+            svg = raw if draft else _print_svg(raw, local)
+            (stage / "svg" / f"{key}.svg").write_text(svg, encoding="utf-8")
         sources = []
         for i, page in enumerate(pages, start=1):
-            svg = dest / f"atlas-{i}.svg"
-            svg.write_text(page, encoding="utf-8")
-            if pdf:
-                target = Path(work) / f"{i}.pdf"
-                subprocess.run(["inkscape", str(svg), f"--export-filename={target}"], check=True)
-                sources.append(str(target))
+            svg = stage / f"atlas-{i}.svg"
+            target = Path(work) / f"{i}.pdf"
+            if pdf and not draft:
+                # The shared renderer isolates Fontconfig and checks every printed character.
+                prepared = render(_print_source(page), target, local)
+                prepared.rename(svg)
+            else:
+                svg.write_text(page if draft else _print_svg(page, local), encoding="utf-8")
+                if pdf:
+                    subprocess.run(["inkscape", str(svg), f"--export-filename={target}"],
+                                   check=True, timeout=180)
+            sources.append(str(target))
         if pdf:
-            subprocess.run(["pdfunite", *sources, str(dest / "atlas.pdf")], check=True)
+            result = stage / "atlas.pdf"
+            subprocess.run(["pdfunite", *sources, str(result)], check=True, timeout=180)
+            if not draft:
+                import fitz
+                from drawing_print import check_print
+                with fitz.open(result) as doc:
+                    if len(doc) != len(pages):
+                        raise ValueError("Проверь число листов атласа")
+                    check_print(doc, local, settings)
+        stage.rename(dest)
 
 
 def main():
@@ -849,6 +911,10 @@ def main():
     build = commands.add_parser("export", help="подготовить библиотеку и листы образцов")
     build.add_argument("directory", type=Path)
     build.add_argument("--pdf", action="store_true")
+    for command in (render, build):
+        options = command.add_mutually_exclusive_group()
+        options.add_argument("--draft", "--draft-osifont", action="store_true", help="черновые шрифты эталонной библиотеки")
+        options.add_argument("--font", type=Path, help="проектный чертёжный TTF вместо GOST")
     args = parser.parse_args()
     try:
         if args.action == "list":
@@ -858,11 +924,17 @@ def main():
             print(json.dumps(library[args.key].metadata(), ensure_ascii=False, indent=2))
         elif args.action == "render":
             data = library[args.key].svg(args.angle)
+            if not args.draft and ("<text " in data or args.font):
+                from drawing_print import print_settings
+                path, _ = print_settings(args.font)
+                data = _print_svg(data, path)
             with args.output.open("x", encoding="utf-8") as file:
                 file.write(data)
         elif args.action == "export":
-            export(args.directory, args.pdf)
-    except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
+            export(args.directory, args.pdf, draft=args.draft, font=args.font)
+    except ImportError:
+        parser.error("Для шрифта выпуска нужны PyMuPDF и fontTools")
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
         parser.error(str(error))
 
 

@@ -1,5 +1,6 @@
 """Проверка пользовательского профиля таблиц на размеченных SVG и отпечатках."""
 import argparse
+from hashlib import sha256
 import json
 import math
 from pathlib import Path
@@ -55,7 +56,46 @@ def _painted(group, ancestors):
             raise ValueError(f"Дополнительная графика внутри таблицы — {tag}")
 
 
-def read_grid(group, parent):
+def _font_profile(root, path, page):
+    """Resolve only a local operator-selected TTF. SVG data never chooses a file or URL."""
+    checksum = root.get("data-width-font-sha256")
+    if checksum is None and path is None:
+        return None, None
+    if checksum is not None and not re.fullmatch("[0-9a-f]{64}", checksum):
+        raise ValueError("Некорректный SHA-256 шрифта для расчёта граф")
+    from fontTools.ttLib import TTFont, TTLibError
+    from pe3pdf import Lettering
+    from printfont import check_face
+    if path is None:
+        import os
+        from ensure_gost import ensure
+        from fontpaths import drawing_font
+        path = drawing_font() if os.environ.get("ESKD_GOST_FONT") else ensure(offline=True)
+    path = Path(path)
+    if checksum and sha256(path.read_bytes()).hexdigest() != checksum:
+        raise ValueError("Не совпадает SHA-256 шрифта для расчёта граф. Укажи тот же TTF через --font")
+    try:
+        with TTFont(path) as face:
+            family = face["name"].getDebugName(16) or face["name"].getDebugName(1)
+            name = face["name"].getDebugName(6)
+            bits = face["head"].macStyle
+            style = "italic" if bits & 2 else "normal"
+            weight = "bold" if bits & 1 else "normal"
+        font = Lettering(path)
+    except (TTLibError, KeyError) as err:
+        raise ValueError(f"Непригодный шрифт для расчёта граф. {err}") from err
+    if not family or not name or font.cap <= 0:
+        raise ValueError("Проверь имена шрифта и высоту прописной Н")
+    if page is not None:
+        check_face(page.parent, name)
+    # A print copy uses the same SVG geometry, but contains rescaled and restyled text.
+    first = root.find(".//{*}text")
+    printed = first is not None and first.get("font-family") == family and first.get("font-weight") == weight
+    appearance = (family, style, weight, font.cap/font.em) if printed else None
+    return font if checksum else None, appearance
+
+
+def read_grid(group, parent, *, print_font=None, appearance=None):
     side = group.get("data-side")
     if side not in ("left","right"):
         raise ValueError("Нужна сторона подключения")
@@ -104,15 +144,22 @@ def read_grid(group, parent):
     captions = []
     for el in group.findall("{*}text"):
         tx,ty,em = (float(el.attrib[k]) for k in ("x","y","font-size"))
-        ty -= .49*HEIGHT if el.get("transform") else .335*em
+        # A print copy retains the source baseline, even if its em has changed.
+        ty -= .49*HEIGHT if el.get("transform") else .335*HEIGHT*2048/1511
         if not all(map(math.isfinite, (tx, ty, em))):
             raise ValueError("Проверь координаты и высоту надписи")
         if ty<y-1:
             captions.append((el.text or "").split())
             continue  # Position and title above the grid.
-        if (el.get("text-anchor")!="middle" or not close(em*1511/2048,HEIGHT) or
-                el.get("font-style")!="italic" or not el.get("font-family","").startswith("osifont")):
-            raise ValueError("Проверь высоту 2,5 мм и начертание OSIFont в ячейках")
+        if appearance is None:
+            valid = (el.get("font-style")=="italic" and el.get("font-family","").startswith("osifont")
+                     and close(em*1511/2048, HEIGHT))
+        else:
+            family, style, weight, ratio = appearance
+            valid = (el.get("font-family")==family and el.get("font-style")==style
+                     and el.get("font-weight")==weight and close(em*ratio, HEIGHT))
+        if el.get("text-anchor")!="middle" or not valid:
+            raise ValueError("Проверь высоту 2,5 мм и начертание в ячейках")
         if el.get("transform"):
             m=re.fullmatch(r"rotate\(0 ([-.\d]+) ([-.\d]+)\)",el.get("transform"))
             if not m or not close(float(m[1]),tx) or not close(float(m[2]),ty):
@@ -134,7 +181,7 @@ def read_grid(group, parent):
         cells=[row[j] for row in grid[1:]]
         if (title!="Примечание" and not all(cells)) or not any(cells):
             raise ValueError(f"Пустые поля графы {title}")
-        goal=column_width(title,cells)
+        goal=column_width(title,cells,print_font=print_font)
         if not close(xx[j+1]-xx[j],goal):
             raise ValueError(f"Для графы {title} профиль даёт {goal} мм")
         widths[title]=goal
@@ -315,7 +362,7 @@ def check_space(ref, xs, ys, boxes, wires):
     boxes.append((ref,l,r,t,b))
 
 
-def inspect(svg, page=None, *, native=False, check_text=False, pin_map=None):
+def inspect(svg, page=None, *, native=False, check_text=False, pin_map=None, font_path=None):
     if check_text and (page is None or native):
         raise ValueError("Для сверки надписей нужен PDF с обычным текстом без --native")
     root=ET.parse(svg).getroot()
@@ -334,6 +381,7 @@ def inspect(svg, page=None, *, native=False, check_text=False, pin_map=None):
     if check_text:
         from visualaudit import visible_labels
         labels = visible_labels(page)
+    print_font, appearance = _font_profile(root,font_path,None if native else page)
     parents={el:group for group in root.iter() for el in group}
     seen_names = {}
     checked=[]
@@ -355,7 +403,7 @@ def inspect(svg, page=None, *, native=False, check_text=False, pin_map=None):
             _painted(group, ancestors)
             if any(el.get("transform") for el in group if not el.tag.endswith("text")):
                 raise ValueError("Смещена часть контура таблицы")
-            grid=read_grid(group,parents.get(group))
+            grid=read_grid(group,parents.get(group),print_font=print_font,appearance=appearance)
             if pin_map is not None:
                 source = group.get("data-ref")
                 if not source and group in parents:
@@ -389,6 +437,7 @@ if __name__=="__main__":
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument("svg",type=Path)
     cli.add_argument("--pdf",type=Path)
+    cli.add_argument("--font",type=Path,help="Локальный TTF печати для проверки ширины граф и печатной копии SVG")
     cli.add_argument("--page",type=int,default=1)
     cli.add_argument("--check-text",action="store_true",help="Сверить текст ячеек в PDF с текстом SVG")
     cli.add_argument("--pin-map",type=Path,help="Эталон контактов без псевдонимов для полных таблиц Э3")
@@ -404,11 +453,11 @@ if __name__=="__main__":
             with fitz.open(args.pdf) as doc:
                 if not 1<=args.page<=len(doc):
                     raise ValueError("Укажи существующий лист PDF")
-                result=inspect(args.svg,doc[args.page-1],native=args.native,check_text=args.check_text,pin_map=pins)
+                result=inspect(args.svg,doc[args.page-1],native=args.native,check_text=args.check_text,pin_map=pins,font_path=args.font)
         elif args.native or args.check_text or args.page!=1:
             raise ValueError("Для указанных параметров нужен --pdf")
         else:
-            result=inspect(args.svg,pin_map=pins)
+            result=inspect(args.svg,pin_map=pins,font_path=args.font)
         if not result:
             raise ValueError("Отсутствуют размеченные компактные таблицы")
         print(json.dumps(result,ensure_ascii=False,indent=2))

@@ -7,8 +7,49 @@ from fontpaths import drawing_font
 from printfont import describe, check_face
 
 
+# Paper diagnostic for the target font. This is not a printing tolerance from a standard.
+HEIGHTS = (2.5,3.5,5,7,10,14,20,28,40)
+
+
+def heights(page, cap_ratio, type_b=False, tolerance=.025):
+    """Estimate nominal capital height from the PDF text transform and actual TTF."""
+    allowed=((1.8,)+HEIGHTS) if type_b else HEIGHTS
+    used={}
+    for span in page.get_texttrace():
+        if span["type"] not in (0,1) or span.get("opacity",1)<.01:
+            continue
+        chars="".join(chr(c[0]) for c in span["chars"] if 0<=c[0]<=0x10ffff).strip()
+        if not chars:
+            continue
+        h=span["size"]*25.4/72*cap_ratio
+        target=min(allowed,key=lambda x:abs(x-h))
+        key=round(h,3)
+        row=used.setdefault(key,dict(mm=key,nearest=target,in_series=abs(h-target)<=tolerance,
+                                     characters=0,sample=""))
+        row["characters"]+=len(chars)
+        row["sample"]=(row["sample"]+" "+chars).strip()[:50]
+    return [used[h] for h in sorted(used)]
+
+
+def height_notes(records):
+    for r in records:
+        if not r['in_series']:
+            yield f"Оценка высоты {r['mm']:g} мм вне ряда, ближайшая {r['nearest']:g} мм. Проверь «{r['sample']}»"
+
+
+def height_audit(path,font,*,type_b=False):
+    from pe3pdf import Lettering
+    face=Lettering(font)
+    with fitz.open(path) as doc:
+        for i,page in enumerate(doc,1):
+            for problem in height_notes(heights(page,face.cap/face.em,type_b)):
+                yield f"{path.name}, лист {i}. {problem}"
+
+
 def suspect(text):
-    return re.findall(r"[А-Яа-яЁё]+[З3Zz][а-яё]+", text)
+    """Find suspicious glyph combinations. Never replace characters in a part number."""
+    return [m[0] for m in re.finditer(
+        r"(?<!\w)(?:[А-Яа-яЁё]+[З3Zz][а-яё]+|[3Zz][а-яё]{3,}|[Дд]райвер[ \t]+Затвора)(?!\w)",text)]
 
 
 def verify_metrics(info):
@@ -32,6 +73,8 @@ def audit(path, info):
 
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--heights",action="store_true",help="Сверить номинальные высоты текста в PDF с рядом п. 2.2")
+    cli.add_argument("--type-b",action="store_true",help="Учитывать 1,8 мм для согласованного шрифта типа Б")
     cli.add_argument("--font", type=Path)
     cli.add_argument("pdf", nargs="*", type=Path)
     args = cli.parse_args()
@@ -43,6 +86,8 @@ if __name__ == "__main__":
         verify_metrics(info)
         print(info)
         findings = [item for pdf in args.pdf for item in audit(pdf, info)]
+        if args.heights:
+            findings.extend(item for pdf in args.pdf for item in height_audit(pdf,font,type_b=args.type_b))
         if findings:
             cli.error("\n".join(findings))
     except (OSError, KeyError, ValueError, RuntimeError) as err:

@@ -12,8 +12,10 @@ import subprocess
 import sys
 import tempfile
 
+from drawing_print import (PrintCircuit, centred_span, check_print,
+                           print_arguments, print_settings, render_sheet)
+
 import fitz
-from circuit import Circuit
 from inventory import parse, children, props, field
 from pdfcheck import inspect, check_frame, read_version, MM
 from pe3pdf import Lettering
@@ -308,7 +310,7 @@ class Table:
                 marker(self.p,x+width/2,y,1.8,value[1])
             else:
                 s=str(value)
-                if self.font.bounds(s,3.5)[2]>width-2:
+                if centred_span(self.font,s,3.5)>width-2:
                     raise ValueError(f"Надпись не помещается в таблицу А3. {s}")
                 self.p.label(x+width/2,y,s,3.5)
             x+=width
@@ -428,7 +430,8 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def build(board,out,*,code,version=None,organization=None,material=None,scale="auto",pth=None,npth=None):
+def build(board,out,*,code,version=None,organization=None,material=None,scale="auto",pth=None,npth=None,
+          font_path=None, draft_osifont=False, print_svg=False):
     if out.exists() or out.is_symlink():
         raise FileExistsError(out)
     if not code.strip() or code!=" ".join(code.split()):
@@ -446,7 +449,9 @@ def build(board,out,*,code,version=None,organization=None,material=None,scale="a
                   hole_counts=dict(Counter(h.kind for h in holes)),groups=groups,
                   origin_kicad_mm=[bounds[0],bounds[3]],axes="X вправо, Y вверх, со стороны F.Cu",
                   limitations="Эскиз контура и сверления. Проверь допуски, технологию, материал, слои, маркировку и комплектность КД.")
-    font=Lettering()
+    font_path, settings = print_settings(font_path, draft_osifont)
+    result.update(settings)
+    font=Lettering(font_path)
     out.parent.mkdir(exist_ok=True,parents=True)
     with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
         stage=Path(tmp)/"drawing"
@@ -458,7 +463,7 @@ def build(board,out,*,code,version=None,organization=None,material=None,scale="a
                 writer.writerow([i,codes[h.group],h.source,h.kind,h.x,h.y,h.diameter,h.pad,round(bounds[0]+h.x,6),round(bounds[3]-h.y,6)])
         with fitz.open() as pdf:
             for i in range(pages):
-                p=Circuit("A3")
+                p=PrintCircuit("A3",font)
                 p.frame(code,NAME,i+1,pages,version,kind="",scale=g["scale"],organization=organization,material=material)
                 if not i:
                     front(p,font,g,styles,thickness,holes,pages,board.name,codes)
@@ -475,14 +480,15 @@ def build(board,out,*,code,version=None,organization=None,material=None,scale="a
                 svg=stage/("PCB.svg" if not i else f"PCB-{i+1:02}.svg")
                 p.write(svg)
                 temp=Path(tmp)/"sheet.pdf"
-                subprocess.run(["inkscape",str(svg.resolve()),"--export-area-page","-o",str(temp.resolve())],
-                               check=True,timeout=120)
+                render_sheet(svg, temp, font_path, print_svg)
                 with fitz.open(temp) as doc:
                     pdf.insert_pdf(doc)
                 temp.unlink()
             pdf.set_toc([[1,"Контур и отверстия",1]]+([[1,"Координаты центров",2]] if pages>1 else []))
             pdf.set_metadata({"title":f"{NAME} · {code} · Эскиз"})
             pdf.save(stage/"PCB.pdf",deflate=True,garbage=4)
+        with fitz.open(stage/"PCB.pdf") as doc:
+            check_print(doc, font_path, settings)
         check_pdf(stage/"PCB.pdf",code,version,g,pages,holes,styles)
         result["pdf_centres_checked"]=len(holes)
         if digest(board)!=result["input_sha256"]:
@@ -504,6 +510,7 @@ if __name__=="__main__":
     cli.add_argument("--scale",choices=["auto",*SCALES],default="auto")
     cli.add_argument("--pth",type=Path,help="Металлизированные отверстия Excellon KiCad")
     cli.add_argument("--npth",type=Path,help="Неметаллизированные отверстия Excellon KiCad")
+    print_arguments(cli)
     try:
         r=build(**vars(cli.parse_args()))
         print(f"Масштаб {r['layout']['scale']}, отверстий {r['holes']}, листов {r['pages']}.")

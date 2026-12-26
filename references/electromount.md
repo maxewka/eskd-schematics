@@ -28,13 +28,16 @@
 
 ## Воспроизведение
 
-Из корня навыка при наличии Python, PyMuPDF, Inkscape и установленного osifont выполни команды. Для каждого запуска укажи новый выходной каталог.
+Установи Inkscape, пакеты из `requirements.txt` и [подготовь GOST Type A Slanted](printfont.md). Выполни команды из корня навыка. Для каждого запуска укажи новый выходной каталог.
 
 ```sh
-python -B scripts/electromount.py examples/electromount/panel.json out/me
+python -B scripts/electromount.py examples/electromount/panel.json out/me --print-svg
+python -B scripts/gostcheck.py --heights out/me/ME.pdf
 python -B scripts/visualaudit.py --strict out/me/ME.pdf out/me-review
 python -B scripts/test_electromount.py
 ```
+
+По умолчанию PDF использует GOST. См. [параметры печати](drawing-set.md) для проектного TTF `--font` и черновика `--draft-osifont`. Сохрани `ME.svg` для редактирования. Дополнительный `ME-print.svg` показывает параметры печатного текста. При сверке подписей учитывается видимость маркировки на листе. Проверь частичные перекрытия на увеличении вручную.
 
 [panel.json](../examples/electromount/panel.json) задаёт размеры и прокладку. [links.csv](../examples/electromount/links.csv) рядом с ним задаёт независимый набор ожидаемых записей. Другой файл можно передать параметром `--reference`. В нём только первые четыре графы таблицы соединений. Сверяются все строки без учёта порядка. Пример чтения строки `2,21,XT1:2,XS1:2` — провод 2 из материала поз. 21 соединяет вторые контакты XT1 и XS1.
 

@@ -21,7 +21,7 @@
 
 ## Запуск из каталога навыка
 
-Для проверки плана хватает стандартной библиотеки Python и модулей навыка. Для вывода установи зависимости из `requirements.txt`, Inkscape и шрифт OSIFont Italic. Пути поиска файла osifont-italic.ttf перечислены в [pe3pdf.py](../scripts/pe3pdf.py).
+Для проверки плана хватает стандартной библиотеки Python и модулей навыка. Для вывода установи зависимости из `requirements.txt`, Inkscape и [подготовь GOST Type A Slanted](printfont.md). Ширина строк и переносы технических требований зависят от [печатного шрифта](drawing-set.md). Параметр `--font` задаёт проектный TTF, `--draft-osifont` включает черновик с установленным OSIFont Italic. Для сохранения печатной копии `SB-print.svg` добавь `--print-svg`.
 
 ```bash
 OUT="$(mktemp -d)"
@@ -29,6 +29,7 @@ PCB=examples/pcb/board.kicad_pcb
 PLAN=examples/pcba/assembly.json
 python -B scripts/pcba.py "$PCB" "$PLAN" --check-only
 python -B scripts/pcba.py "$PCB" "$PLAN" "$OUT/pcba"
+python -B scripts/gostcheck.py --heights "$OUT/pcba/SB.pdf"
 python -B scripts/test_pcba.py
 ```
 

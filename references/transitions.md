@@ -51,3 +51,9 @@
 | [ГОСТ 2.511-2011](https://protect.gost.ru/gost/details/40a50c84-caf9-4a96-86a7-43bca07edfca) | [ГОСТ Р 2.511-2026](https://protect.gost.ru/gost/details/4bada302-4169-4245-927b-e1459fc0f4d2) | Правила передачи электронных конструкторских документов |
 | [ГОСТ 2.512-2011](https://protect.gost.ru/gost/details/9f2cb15c-41ab-4047-9b2d-86893d64f4e2) | [ГОСТ Р 2.512-2026](https://protect.gost.ru/gost/details/dd2ea9a3-9b0c-496a-98fe-a1a38f31250e) | Правила выполнения пакета электронных конструкторских документов |
 | [ГОСТ 2.602-2013](https://protect.gost.ru/gost/details/838cdaf5-a6b0-4ffb-ab7e-aef9f95c95b0) | [ГОСТ Р 2.602-2026](https://protect.gost.ru/gost/details/17f3be6d-e111-4252-b807-8c667af50231) | Ремонтная документация. Основные положения |
+| [ГОСТ Р 2.601-2019](https://protect.gost.ru/gost/details/c27d273a-9a81-4cf9-8219-a25357061363) | [ГОСТ Р 2.601-2026](https://protect.gost.ru/gost/details/579a2cbb-c983-49c2-a64c-e0b374269b11) | Эксплуатационная документация. Основные положения |
+| [ГОСТ Р 2.610-2019](https://protect.gost.ru/gost/details/86353d5d-87f8-47a3-a116-c3a3cec39b37) | [ГОСТ Р 2.610-2026](https://protect.gost.ru/gost/details/0f40504b-2890-4a8e-ade2-66c4bdfdace3) | Эксплуатационная документация. Правила выполнения |
+
+## Связанная по номеру редакция
+
+[ГОСТ Р 2.605-2026](https://protect.gost.ru/gost/details/00feb594-7f16-45c9-9812-c23fd41e1ea7) касается учебно-технических плакатов. На 25.12.2026 дата введения 01.10.2027, предусмотрено досрочное применение. Прямой связи с [ГОСТ 2.605-68](https://protect.gost.ru/gost/details/9d5ab685-06dd-4de3-8eaf-395658282986) в полях замены не обнаружено. Не делай вывод об отмене по совпадению номера.

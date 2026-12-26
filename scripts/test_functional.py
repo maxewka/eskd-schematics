@@ -74,7 +74,7 @@ class FunctionalTests(unittest.TestCase):
                 e2.draw(self.data | changed)
 
     def test_svg(self):
-        e2.build(EXAMPLE, self.svg)
+        e2.build(EXAMPLE, self.svg, draft_osifont=True)
         doc = ET.parse(self.svg)
         group = doc.find('.//*[@id="DA1"]')
         self.assertEqual(group.get("data-symbol"), "comparator")
@@ -86,7 +86,7 @@ class FunctionalTests(unittest.TestCase):
         # Rising edge at 10 us and falling edge at 25 us, seen at exactly the same times as U or X.
         self.assertTrue(traces[3].startswith("M54 208.0000 H71.0000 V201.0000 H96.5000 V208.0000"))
         with self.assertRaises(FileExistsError):
-            e2.build(EXAMPLE, self.svg, self.pdf)
+            e2.build(EXAMPLE, self.svg, self.pdf, draft_osifont=True)
         self.assertFalse(self.pdf.exists())
 
     def test_e3_sections(self):
@@ -95,7 +95,7 @@ class FunctionalTests(unittest.TestCase):
         b.write_text('<svg><g data-eskd="part" data-ref="DD1" data-position="DD1.2"/></svg>',
                      encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "DD1"):
-            e2.build(EXAMPLE, self.svg, e3=[a, b])
+            e2.build(EXAMPLE, self.svg, e3=[a, b], draft_osifont=True)
         self.assertFalse(self.svg.exists())
         self.data["logic"] = "DD1.2"
         e2.check_positions(self.data, [a, b])
@@ -105,14 +105,14 @@ class FunctionalTests(unittest.TestCase):
     def test_export_failure_leaves_no_files(self):
         with patch.object(subprocess, "run", side_effect=FileNotFoundError("inkscape")):
             with self.assertRaisesRegex(FileNotFoundError, "inkscape"):
-                e2.build(EXAMPLE, self.svg, self.pdf)
+                e2.build(EXAMPLE, self.svg, self.pdf, draft_osifont=True)
         self.assertFalse(self.svg.exists() or self.pdf.exists())
 
     @unittest.skipUnless(shutil.which("inkscape"), "Нет Inkscape")
     def test_pdf(self):
         import fitz
         with patch.dict("os.environ", {"HOME": str(self.root)}):
-            e2.build(EXAMPLE, self.svg, self.pdf)
+            e2.build(EXAMPLE, self.svg, self.pdf, draft_osifont=True)
         with fitz.open(self.pdf) as doc:
             self.assertEqual(len(doc), 1)
             text = doc[0].get_text()

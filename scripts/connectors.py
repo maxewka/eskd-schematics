@@ -38,10 +38,14 @@ def ink(text):
     return (lo-x/2)*unit, (hi-x/2)*unit
 
 
-def column_width(title, values):
-    """Minimum compact column with 1.5 mm of free space on either side."""
+def column_width(title, values, *, print_font=None):
+    """Reserve the centred ink span of both the editable SVG and the actual print face."""
     minimum = MIN_PIN if title == "Конт." else MIN_NET
-    widest = max(max(map(abs,ink(item))) for item in [title,*values] if item != "")
+    labels = [item for item in (title,*values) if item != ""]
+    widest = max(max(map(abs,ink(item))) for item in labels)
+    if print_font is not None:
+        from drawing_print import centred_span
+        widest = max(widest, max(centred_span(print_font,item,HEIGHT)/2 for item in labels))
     return max(minimum, math.ceil(2*(widest+MARGIN)))
 
 

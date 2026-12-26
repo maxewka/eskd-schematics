@@ -13,6 +13,11 @@ class FontTests(unittest.TestCase):
                          ["РеЗистор", "Тран3истор", "раZъём", "реzистор"])
         self.assertFalse(suspect("Резистор Транзистор Затвор Э3 ПЭ3 Z1 IRFZ44N"))
 
+    def test_sentence_and_initial(self):
+        self.assertEqual(suspect("Драйвер Затвора, 3атвор и Zаземление."),
+                         ["Драйвер Затвора","3атвор","Zаземление"])
+        self.assertFalse(suspect("Драйвер затвора. ZIP, ПЭ3, Э3, 3мм, 1N4148, Заземление"))
+
     def test_metrics(self):
         heights = dict(zip("озЗ3", [2.5, 2.5, 3.5, 3.5]))
         verify_metrics({"height_mm_at_3_5": heights})

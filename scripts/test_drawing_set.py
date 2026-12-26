@@ -7,6 +7,8 @@ import unittest
 
 import fitz
 import drawing_set as ds
+from fontpaths import osifont_paths
+from printfont import check_face
 
 EX=Path(__file__).resolve().parents[1]/"examples"
 BOARD=EX/"pcb/board.kicad_pcb"
@@ -43,12 +45,26 @@ class SetTests(unittest.TestCase):
         self.assertFalse(self.out.exists())
 
     @unittest.skipUnless(shutil.which("inkscape"),"Inkscape")
+    @unittest.skipUnless(any(p.is_file() for p in osifont_paths()),"OSIFont")
+    def test_explicit_draft(self):
+        with self.assertWarnsRegex(UserWarning,"черновика"):
+            report=ds.build(BOARD,PLAN,self.out,**OPTS,draft_osifont=True,print_svg=True)
+        self.assertTrue(report["draft_osifont"])
+        self.assertIn("osifont",report["print_font"]["postscript"].lower())
+        self.assertIn("PCBA/SB-print.svg",report["sha256"])
+        self.assertIn("PCB/PCB-print.svg",report["sha256"])
+        with fitz.open(self.out/"Review.pdf") as doc:
+            check_face(doc,report["print_font"]["postscript"])
+
+    @unittest.skipUnless(shutil.which("inkscape"),"Inkscape")
     def test_roundtrip(self):
         report=ds.build(BOARD,PLAN,self.out,**OPTS)
         self.assertEqual(report["matched"],dict(positions=7,keys=4,footprint_holes=8,vias=2))
         self.assertEqual(report["issues"][0]["code"],"dnp_paste")
         with fitz.open(self.out/"Review.pdf") as doc:
             self.assertEqual([x[-1] for x in doc.get_toc()],[1,2])
+            self.assertFalse(report["draft_osifont"])
+            check_face(doc,report["print_font"]["postscript"])
         args=[json.loads((self.out/f).read_text(encoding="utf-8"))
               for f in ["PCB/checks.json","PCBA/checks.json","Mount/mount.json"]]
         for name,old,new in [("PCBA/positions.csv",",110.0,100.0,",",110.1,100.0,"),
@@ -62,6 +78,10 @@ class SetTests(unittest.TestCase):
             with self.subTest(name=name),self.assertRaises(ValueError):
                 ds.compare(self.out,*args)
             p.write_bytes(content)
+        for key in ("print_font_sha256","print_font","draft_osifont"):
+            self.assertEqual(args[0][key],report[key])
+            with self.subTest(key=key),self.assertRaisesRegex(ValueError,"шрифт"):
+                ds.compare(self.out,dict(args[0],**{key:"wrong"}),*args[1:])
         args[0]["input_sha256"]="wrong"
         with self.assertRaisesRegex(ValueError,"исходные"):
             ds.compare(self.out,*args)

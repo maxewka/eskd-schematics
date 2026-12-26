@@ -142,7 +142,13 @@ class Assembly(unittest.TestCase):
     @unittest.skipUnless(shutil.which("inkscape"),"Inkscape required")
     def test_pdf(self):
         out = self.root/"Печатный узел"
-        data = pcba.build(BOARD,PLAN,out)
+        import fitz
+        from printfont import check_face
+        with patch("pe3pdf.FONTS", ()):
+            data = pcba.build(BOARD,PLAN,out)
+        self.assertFalse(data["draft_osifont"])
+        with fitz.open(out/"SB.pdf") as doc:
+            check_face(doc,data["print_font"]["postscript"])
         self.assertEqual(data["verification"]["placement_rows"],6)
         self.assertEqual({f.name for f in out.iterdir()},{"SB.svg","SB.pdf","checks.json","positions.csv"})
         text = (out/"SB.svg").read_text(encoding="utf-8")

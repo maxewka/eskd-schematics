@@ -42,7 +42,9 @@ class Worksheet(Drawing):
         if not s:
             return
         maxlen = 66 if s=="%T" or y<20 else 105 if s=="%C0" else 0
-        height = round(size*.73,2)
+        # KiCad drawing-sheet heights are in mm. Its hidden SVG em is 4/3 of the cap.
+        # Multiplying by the legacy OSIFont ratio here a second time shrinks the print.
+        height = min((2.5, 3.5, 5, 7, 10), key=lambda h:abs(size-h))
         props = f"(pos {self.coord(x,y)}) (rotate {-rotate}) (justify center) (font (size {height} {height}) (linewidth 0.25))"
         if maxlen:
             props += f" (maxlen {maxlen})"
