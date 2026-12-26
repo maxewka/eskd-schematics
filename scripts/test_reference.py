@@ -83,7 +83,13 @@ class ReferenceTests(unittest.TestCase):
     def test_docs(self):
         for p in BASE.rglob("*.md"):
             for name in re.findall(r"\]\(([^ ):]+)\)",p.read_text(encoding="utf-8")):
-                self.assertTrue((p.parent/name).exists(),(p,name))
+                path, _, anchor = name.partition("#")
+                target = (p.parent / path).resolve() if path else p
+                self.assertTrue(target.is_relative_to(BASE.resolve()) and target.exists(), (p, name))
+                if anchor:
+                    headings = re.findall(r"^#+ (.+)$", target.read_text(encoding="utf-8"), re.M)
+                    anchors = {re.sub(r"[^\w -]", "", h.lower()).replace(" ", "-") for h in headings}
+                    self.assertIn(anchor, anchors, (p, name))
 
     def test_kind(self):
         known=codes.catalog()

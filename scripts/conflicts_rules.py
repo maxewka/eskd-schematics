@@ -185,7 +185,17 @@ def dimensions(text, key=None, *, connector_table=False, scoped=False):
         for phrase in clauses(text):
             if not (key == "P-Inline" or "основной надписи" in phrase or "основной надписью" in phrase):
                 continue
-            if re.search(r"таблиц\w* (?:разъема|соединителя)|техническ\w* требован", phrase):
+            # The 12 mm dimension belongs to a list placed on the first
+            # drawing sheet. It cannot be inferred for a standalone document.
+            separate = re.search(r"(?:самостоятельн|отдельн)\w* (?:переч\w*|пэ3)\b", phrase)
+            other_table = re.search(r"таблиц\w* (?:разъема|соединителя)", phrase)
+            if separate or other_table:
+                if ("5.7.3" in phrase and re.search(r"зазор|расстояни|отступ", phrase)
+                        and not re.search(r"не (?:распростран|относит|применя|требу|зада|устанавл|нуж|определя)|"
+                                          r"необязател|не обязател|не по п\.", phrase)):
+                    yield "P-Inline", "Пункт 5.7.3 задаёт расстояние для перечня на первом листе схемы"
+                continue
+            if re.search(r"техническ\w* требован", phrase):
                 continue
             for m in MEASURE.finditer(phrase):
                 if not (m["u1"] or re.search(r"зазор\w* $", phrase[:m.start()])):
@@ -225,7 +235,7 @@ def list_rules(s, local, norm):
         if (REQUIRED.search(s) or "по гост" in s) and not re.search(
                 r"не требует|не предписыв|не обязательн|не задан|не устанавли|не фиксиру|"
                 r"пользовател|профил|предпочтен|не регламент|не нормиру|допускает|допускается", s):
-            yield "P-Blank", "Стандарт допускает резерв. Точное число разделительных строк выбрал пользователь"
+            yield "P-Blank", "Стандарт допускает резерв. Число разделительных строк задано профилем"
     if re.search(r"(?:буквенн\w* групп|групп\w* (?:в )?пэ3)", s) and "раздел" in s:
         blank = blank or re.search(r"двумя строками|две строки|2 строки", s)
     if not grouped or local or norm and re.search(r"не требу|не предписыв|не обязател", s):
@@ -458,10 +468,19 @@ def lettering(s, scoped):
 
 
 def statements(text, scoped=False):
-    if "5.3.26" in text and "контакт" in text and re.search(
-            r"(?<!не )по убыванию|строго в обратном порядке", text):
-        yield "port-order", "Проверь порядок номеров контактов в таблице по п. 5.3.26"
+    multi = False
     for phrase in clauses(text):
+        # A heading such as "5.3.26, рис. 11." can precede the instruction.
+        # Stop carrying the scope at the next clause or table type.
+        sections = re.findall(r"\b5\.\d+\.\d+\b", phrase)
+        if sections:
+            multi = sections[-1] == "5.3.26"
+        if (multi and "контакт" in phrase and "5.3.25" not in sections
+                and re.search(r"(?<!не )по убыванию|(?<!не )в (?:обратном|произвольном|любом) порядке|"
+                              r"порядок (?:номеров )?контактов (?:любой|произвольн\w*)|"
+                              r"по возрастанию (?:необязательн\w*|не (?:обязательн\w*|требу\w*))", phrase)
+                and not (NEGATIVE.search(phrase) or re.search(r"ошибочн|неверн|не следует", phrase))):
+            yield "port-order-multi", "Проверь порядок номеров контактов в таблице по п. 5.3.26"
         # A prohibition in a different instruction must not mask a direct order.
         if NETWORK_NAME.search(phrase):
             for part in re.split(r"(?:, (?:а |но )?| и (?:никогда )?)(?=не |всегда |автоматически |назначай )", phrase):

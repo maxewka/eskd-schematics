@@ -45,19 +45,7 @@ class AgentGuideTests(unittest.TestCase):
                 handbook.sync('\n'.join(order))
 
     def test_guide_references(self):
-        for file in ('README.md', 'SKILL.md', 'TOOLS.md', 'examples/agent-cases.md'):
-            source = ROOT / file
-            text = source.read_text(encoding='utf-8')
-            for link in re.findall(r'\]\(([^)]+)\)', text):
-                if link.startswith(('https:', 'http:')):
-                    continue
-                path, _, anchor = link.partition('#')
-                target = (source.parent / path).resolve() if path else source
-                self.assertTrue(target.is_relative_to(ROOT) and target.exists(), (file, link))
-                if anchor:
-                    titles = re.findall(r'^#+ (.+)$', target.read_text(encoding='utf-8'), re.M)
-                    anchors = {re.sub(r'[^\w -]', '', t.lower()).replace(' ', '-') for t in titles}
-                    self.assertIn(anchor, anchors, (file, link))
+        # Inline paths and anchors are checked across the tree by test_reference.
         for key in re.findall(r'\]\[([^]\n]+)\]', SKILL):
             self.assertEqual(len(re.findall(r'^\['+re.escape(key)+r'\]: \S+', SKILL, re.M)), 1, key)
 

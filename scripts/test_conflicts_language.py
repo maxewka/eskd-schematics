@@ -79,6 +79,7 @@ class LanguageTests(unittest.TestCase):
     def test_list_and_title(self):
         self.check_examples({
             "P-Inline": "На бумажной схеме до основной надписи от перечня зазор не менее 8 мм.",
+            "P-Inline/scope": "По п. 5.7.3 в самостоятельном ПЭ3 до основной надписи обязателен зазор не менее 12 мм.",
             "P-Separate": "Для электронного КД перечень на первом листе разрешён.",
             "P-Separate/omit": "Отдельный перечень в электронной документации не требуется.",
             "P-A4": "Выполняй самостоятельную ПЭ3 на А3.",
@@ -96,6 +97,8 @@ class LanguageTests(unittest.TestCase):
             "На первом листе бумажной схемы возможен перечень.",
             "Для Э3 используй А3, для ПЭ3 используй А4.",
             "На бумажной схеме зазор от перечня до основной надписи не менее 12 мм.",
+            "Проект задаёт зазор 8 мм между отдельным перечнем и основной надписью.",
+            "Пункт 5.7.3 не задаёт зазор от самостоятельного ПЭ3 до основной надписи.",
             "В электронной КД не допускается размещать перечень на первом листе.",
             "В электронной КД перечень не на первом листе, а отдельно.",
             "В ПЭ3 на новом листе не нужна пустая строка между группами.",
@@ -436,6 +439,23 @@ class LanguageTests(unittest.TestCase):
         self.assertEqual([i["code"] for i in issues], ["S-Width", "E-Port", "separator"])
         self.assertIn("проекта б", issues[0]["scope"])
         self.assertNotIn("scope", issues[-1])
+
+    def test_order_links_to_matching_clause(self):
+        lines = [
+            "По п. 5.3.25 номера контактов строго по возрастанию.",
+            "По п. 5.3.26 номера контактов в произвольном порядке.",
+            "По п. 5.3.25 нужна сверка. По п. 5.3.26 номера контактов по убыванию.",
+            "По п. 5.3.26 номера контактов по возрастанию, а не по убыванию.",
+            "По п. 5.3.26 запрещён произвольный порядок контактов.",
+            "По п. 5.3.26 номера контактов по возрастанию. По п. 5.3.25 контакты в любом порядке.",
+        ]
+        self.notes.write_text("\n\n".join(lines), encoding="utf-8")
+        issues = conflicts.scan(self.root)
+        self.assertEqual([(i["line"], i["code"], i["rule"]["clause"]) for i in issues], [
+            (1, "port-order", "5.3.25"), (3, "port-order", "5.3.26"), (5, "port-order", "5.3.26")])
+        for item in issues:
+            self.assertEqual(item["basis"]["line"], item["rule"]["line"])
+            self.assertEqual(item["basis"]["file"], "references/rules.csv")
 
     def test_corrupted_live_paragraphs(self):
         source = conflicts.ROOT / "references"

@@ -14,10 +14,11 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCES = {
     "ГОСТ 2.701-2008": """S-Scale:!5.3.1 S-Flow:!5.3.2 S-Gap:!5.3.4 S-Stroke:!5.4.3 S-Rotate:+5.4.4
             S-Width:!5.5.1 S-Preferred:~5.5.1 S-Path:!5.5.2 S-Link:!5.5.3 P-Separate:!5.7.1
-            P-Inline:!5.7.3 P-A4:!5.7.4 P-Zone:!5.7.5 P-Sort:!5.7.6 P-Blank:+5.7.6""",
+            P-Inline:!5.7.3 P-A4:!5.7.4 P-Zone:!5.7.5 P-Sort:!5.7.6 P-Blank:+5.7.6
+            P-Line:+5.7.6 P-Heading:+5.7.6 P-Group:!5.7.7""",
     "ГОСТ 2.702-2011": """E1:!5.1.1 E2:!5.2.1 E3:!5.3.1 E-State:!5.3.3 E-Symbol:!5.3.4 E-Number:!5.3.9
-            E-Order:!5.3.10 E-Label:!5.3.11 E-Split:!5.3.14 E-List:!5.3.18 E-Pin:!5.3.21
-            E-Port:~5.3.25 E-Sum:!5.3.28 E4:!5.4.1 E5:!5.5.1 E6:!5.6.1 E7:!5.7.1""",
+            E-Order:!5.3.10 E-Label:!5.3.11 E-Split:!5.3.14 E-List:!5.3.18 E-Local:!5.3.19 E-Pin:!5.3.21
+            E-Port:~5.3.25 E-Multi:!5.3.26 E-Sum:!5.3.28 E4:!5.4.1 E5:!5.5.1 E6:!5.6.1 E7:!5.7.1""",
     "ГОСТ 2.710-81": "E-Code:!2.1",
     "ГОСТ 2.721-74": "E-Ground:!табл.6б",
     "ГОСТ 2.728-74": "E-R:!2",
@@ -43,7 +44,9 @@ EXPECTED = {
 # pages are specific to the reviewed PDF, even for the same standard edition.
 PAGE_SETS = {
     "57edc9f20b8f991709bfaaac4e038b1ee0d4d40cc4a35a11568d67ca2b0507ca":
-        {"S-Gap": "7 8", "S-Link": "9 10", "P-Separate": "10 11"},
+        {"S-Gap": "7 8", "S-Link": "9 10", "P-Separate": "10 11", "P-Group": "12 13"},
+    "654ac2bd5d18047d25d08c59ed3260c6bf6fea2640617e2f232b35c870c9afa2":
+        {"E-Port": "12 13", "E-Multi": "13 14"},
     "193d8fe5e5efd722696ee5c6d54fda24c67f91cb6314188608f5b3bcb23b9619": {"F-Paper": "3 4"},
     "c82f9828f07359f5138adb922e658027023e1bf14c5ed5a8134efe47106e2f08": {"D-Family": "13 39"},
 }
@@ -57,6 +60,11 @@ QUALIFIERS = {
     "P-A4": (r"\b[аa]4\b",),
     "P-Zone": (r"при .{0,30}зон",),
     "P-Blank": (r"(?<!не )(?:допуска|разрешен|можно)", r"(?:число|количество).{0,30}не (?:задан|установ|определен|нормир)"),
+    "P-Line": (r"(?<!не )\bодного типа", r"(?<!не )\bодинаков\w* параметр", r"(?<!не )\bпоследовательн\w* номер"),
+    "P-Heading": (r"(?<!не )\bодинаков\w* наименован", r"буквенн\w* обозначен"),
+    "P-Group": (r"(?<!не )\bодинаков\w* устройств", r"заголовк", r"на одно устройство", r"одну группу"),
+    "E-Local": (r"если .{0,55}включает", r"без обозначения устройства или группы"),
+    "E-Multi": (r"адресн\w* таблиц", r"без отдельн\w* контакт", r"(?<!не )по возрастанию"),
     "E-State": (r"отключенн", r"обоснован", r"пояснен"),
     "E-Port": (r"(?<!не )рекоменд",),
     "E-Label": (r"(?<!не )(?:допуска|разрешен|можно).{0,30}внутри|внутри.{0,35}(?<!не )(?:допуска|разрешен|можно)",),
@@ -215,13 +223,18 @@ class Review:
 
     def report(self, src, code, message, basis=None):
         """The three original fields are also used by standardwatch.py."""
-        key = RELATED.get(code, code)
+        # Keep the public diagnostic code stable but link to the rule for
+        # the actual table, even when both clauses appear in one paragraph.
+        if code == "port-order-multi":
+            code, key = "port-order", "E-Multi"
+        else:
+            key = RELATED.get(code, code)
         issue = dict(src.details(), code=code)
         if key in self.cards:
             card, row = self.cards[key]
             issue["rule"] = {**card.details(), **{k: row[k] for k in ("id", "standard", "clause", "kind", "pages")}}
             same = (card.file, card.line) == (src.file, src.line)
-            if basis is None and code == key and not same:
+            if basis is None and (code == key or code == "port-order") and not same:
                 basis = card
         if basis is None:
             basis = next((other for other in self.guides.get(code, ()) if other != src), None)
