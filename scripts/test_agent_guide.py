@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import patch
 
 import handbook
+import norms
 
 
 ROOT = handbook.ROOT
@@ -69,6 +70,35 @@ class AgentGuideTests(unittest.TestCase):
                 with self.subTest(body=body):
                     with self.assertRaises(ValueError):
                         read(body, refs)
+
+    def test_exact_clause_lookup_for_every_card(self):
+        _, cards = norms.database()
+        for row in cards.values():
+            source, clause = row["standard"], row["clause"]
+            prefix = clause.replace('табл.', 'табл. ') if clause.startswith('табл.') else 'п. ' + clause
+            for reference in (clause, prefix, f'{source}, {prefix}', f'{prefix} {source}', f'{source} {clause}'):
+                with self.subTest(reference=reference):
+                    results = norms.find(cards, reference)
+                    expected = [item for item in cards.values() if item["clause"] == clause and
+                                (source not in reference or item["standard"] == source)]
+                    self.assertIn(row, results)
+                    self.assertEqual(results, expected)
+
+    def test_lookup_distinguishes_references_and_mentions(self):
+        _, cards = norms.database()
+        def ids(query):
+            return [r['id'] for r in norms.find(cards, query)]
+        self.assertEqual(ids('ГОСТ 2.702–2011, п. 5.3.26.'), ['E-Multi'])
+        self.assertEqual(ids('пункт 5.3.25 ГОСТ 2.702-2011'), ['E-Port'])
+        self.assertEqual(ids('п.5.7.7'), ['P-Group'])
+        self.assertEqual(ids('ГОСТ 2.721‑74, таблица 6б'), ['E-Ground'])
+        self.assertFalse(ids('ГОСТ Р 2.702-2011, п. 5.3.26'))
+        self.assertFalse(ids('ГОСТ 2.702-2010, п. 5.3.26'))
+        self.assertFalse(ids('ГОСТ 2.701-2008, п. 5.3.26'))
+        self.assertFalse(ids(''))
+        self.assertEqual(ids('толщина связей')[0], 'S-Width')
+        self.assertEqual(ids('E-Multi'), ['E-Multi'])
+        self.assertEqual(ids('земля')[0], 'E-Ground')
 
     def test_tables_keep_columns(self):
         width = None

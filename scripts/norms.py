@@ -51,10 +51,53 @@ def database():
     return docs, cards
 
 
+def norm(text):
+    text = re.sub(r'[‐‑–—−]', '-', text.casefold().replace('ё', 'е'))
+    return ' '.join(text.split())
+
+
+# A number in an explanation, a neighbouring clause or even a file hash
+# must never outrank the clause actually supported by a card.
+STANDARD = re.compile(r'(?<![\w.])(гост (?:р )?)?(\d+\.\d{3})(-\d{2,4})?(?![\w.-])')
+CLAUSE = re.compile(r'(?:(?:п(?:ункт)?|разд(?:ел)?)\.?\s*)?(\d+(?:\.\d+)*)')
+TABLE = re.compile(r'табл(?:ица)?\.?\s*(\d+[а-я]?)')
+
+
+def by_reference(cards, query):
+    """Return None for a topic search and an empty list for a missing reference."""
+    source = STANDARD.search(query)
+    if source and (source.start() == 0 or source.end() == len(query)):
+        query = (query[:source.start()] + query[source.end():]).strip(' ,:')
+    else:
+        source = None
+    if number := CLAUSE.fullmatch(query):
+        clause = number[1]
+    elif table := TABLE.fullmatch(query):
+        clause = 'табл.' + table[1]
+    elif source and not query:
+        clause = None
+    else:
+        return None
+
+    hits = []
+    for row in cards.values():
+        if clause and norm(row['clause']) != clause:
+            continue
+        if source:
+            edition = STANDARD.fullmatch(norm(row['standard']))
+            if not edition or any(a and a != b for a, b in zip(source.groups(), edition.groups())):
+                continue
+        hits.append(row)
+    return hits
+
+
 def find(cards, query):
-    def norm(s):
-        return s.casefold().replace('ё','е').replace('—','-')
-    q = norm(query)
+    q = norm(query).rstrip(' .')
+    if not q:
+        return []
+    exact = by_reference(cards, q)
+    if exact is not None:
+        return exact
     q = {'земля':'земл','земли':'земл','зазоры':'просвет','штамп':'основная надпись',
          'разъемы':'разъем','исполнение':'исполнен','позиции':'позици'}.get(q,q)
     def score(r):
@@ -64,7 +107,8 @@ def find(cards, query):
             return 7
         if q in norm(r['scope']).split():
             return 5
-        if all(x in norm(' '.join(r.values())) for x in q.split()):
+        fields = norm(' '.join(value for key, value in r.items() if key not in {'pages', 'sha256'}))
+        if all(x in fields for x in q.split()):
             return 1
         return 0
     return sorted((r for r in cards.values() if score(r)), key=score, reverse=True)
