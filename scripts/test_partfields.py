@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import unittest
 
 import partfields
-from pe3review import brief, review
+from pe3review import brief, review, value_clue
 
 
 def observations(value, name, note='', *, ref='R1', mpn='', **fields):
@@ -21,6 +21,33 @@ def statuses(*args, **kw):
 
 
 class Fields(unittest.TestCase):
+    def test_clues_never_treat_an_absent_or_longer_number_as_a_suffix(self):
+        entry = dict(value="IC72", mpn="IC720", note="", issues=[])
+        self.assertEqual(value_clue(entry), "compare_text")
+        entry["mpn"] = "IC72-PQ"
+        self.assertEqual(value_clue(entry), "mpn_prefix")
+        entry["value"] = entry["note"] = "SLEEP"
+        self.assertEqual(value_clue(entry), "note_exact")
+        for code, issues in (("", []), ("IC72-PQ", [dict(code="mpn")])):
+            entry.update(mpn=code, issues=issues)
+            self.assertEqual(value_clue(entry), "check_mpn")
+
+    def test_clues_never_cancel_review(self):
+        with tempfile.TemporaryDirectory() as folder:
+            xml, table = [Path(folder)/f for f in ("x.xml", "pe.csv")]
+            xml.write_text("""<export><components><comp ref="DA1"><value>DEMO20</value>
+              <fields><field name="MPN">DEMO20Z</field></fields>
+              <units><unit><pins><pin num="1"/><pin num="2"/></pins></unit></units></comp>
+              </components><nets><net name="A" code="1"><node ref="DA1" pin="1"/></net>
+              <net name="B" code="2"><node ref="DA1" pin="2"/></net></nets></export>""", encoding="utf-8")
+            for article, hint in (("DEMO20Z", "mpn_prefix"), ("DEMO20Y", "check_mpn")):
+                with table.open('w', encoding='utf-8-sig', newline='') as fp:
+                    csv.writer(fp).writerows([["Поз. обозначение", "Наименование", "Кол.", "Примечание"],
+                                              ["DA1", "Микросхема "+article, 1, ""]])
+                summary = brief(review(xml, table=table))
+                self.assertEqual(summary["value_clues"], {hint: ["DA1"]})
+                self.assertEqual(summary["review_by_code"]["value"], ["DA1"])
+
     def test_equivalent_single_values(self):
         for key, source, target in [
             ('Voltage', '250 mV', '0,25 В'),

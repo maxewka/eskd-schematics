@@ -55,6 +55,21 @@ def numbering(parts, aliases):
     return names, {k: v for k, v in sorted(starts.items()) if v != 1}
 
 
+def value_clue(entry):
+    """Direct a manual Value review. No equivalence or substitution is inferred."""
+    code = entry["mpn"]
+    if not code or any(f["code"] == "mpn" for f in entry["issues"]):
+        return "check_mpn"
+    value = entry["value"]
+    if value and value == entry["note"]:
+        return "note_exact"
+    if (re.search(r"[a-zA-Z]", value) and re.search(r"[0-9]", value)
+            and len(code) > len(value) and code[:len(value)].lower() == value.lower()
+            and not (value[-1].isdigit() and code[len(value)].isdigit())):
+        return "mpn_prefix"
+    return "compare_text"
+
+
 _TOTAL = re.compile(r"(?:Л\.\s*[1-9][0-9]*\.\s*)?"
                     r"(?:([RC][0-9][0-9RC,\s–—-]{0,180})\s+)?"
                     r"(Суммарно|Сумма|Параллельно|Последовательно|Σ|∑)\s*[:=]?\s*"
@@ -284,12 +299,16 @@ def review(xml, *, aliases=None, table=None, root=None, position_field="Referenc
         checked = assess(data, items)
         explained = parameters(parts, rows, report)
         report["qualified_values"] = []
+        report["value_clues"] = {}
         for entry in checked:
             for issue in entry["issues"]:
                 # An exact SI match for the nominal is established separately
                 # by assess(). Only the remaining fully parsed attributes can
                 # resolve a generic "check the other parameters" question.
                 ref = entry["reference"]
+                if issue["code"] == "value":
+                    hint = value_clue(entry)
+                    report["value_clues"].setdefault(hint, []).append(ref)
                 if issue["code"] == "qualifier" and ref in explained:
                     report["qualified_values"].append(ref)
                     continue
