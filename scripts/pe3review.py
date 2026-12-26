@@ -1,7 +1,6 @@
 """Проверка Э3 и ПЭ3 одной платы в общей области нумерации. Только чтение."""
 import argparse
 from collections import defaultdict
-from decimal import Decimal
 import csv
 import json
 from pathlib import Path
@@ -12,41 +11,31 @@ import xml.etree.ElementTree as ET
 import compare_xml
 from inventory import order
 from listdata import read_items
-from partproof import assess, ratings, _ordering_code
+from partproof import assess, ratings
+import partfields
 
 
-# An exact ordering code may already specify a characteristic. These questions
-# help a reviewer spot omissions without imposing a fixed set of fields on PE3.
-EXTRA = {"Voltage": r"(?:В|V)", "Power": r"(?:Вт|W)", "Tolerance": "%", "Dielectric": None}
-
-
-def separate_fields(ref, part, item):
-    if not re.fullmatch(r"[RCL][1-9][0-9]*", ref):
-        return
-    wording = " ".join((item.name + " " + item.note).split())
-    if part["MPN"].strip():
-        wording = _ordering_code(part["MPN"].strip()).sub(" ", wording)
-    for field, unit in EXTRA.items():
-        raw = part[field].strip()
-        if not raw or raw in {"-", "—", "~"}:
-            continue
-        exact = bool(_ordering_code(raw).search(wording))
-        seen = []
-        if unit:
-            pattern = rf"(?<![\w.,+−-])([0-9]+(?:[.,][0-9]+)?)\s*{unit}(?!\w)"
-            source = re.fullmatch(pattern, raw.removeprefix("±").strip())
-            matches = list(re.finditer(pattern, wording))
-            if source:
-                expected = Decimal(source[1].replace(",", "."))
-                if matches and all(Decimal(m[1].replace(",", ".")) == expected for m in matches):
-                    continue
-                seen = [m[0] for m in matches]
-            elif exact:
+def parameters(parts, rows, report):
+    """Report support for each explicit source attribute independently of MPN."""
+    findings = report["parameter_checks"] = []
+    normalized = set()
+    for ref, row in rows.items():
+        fields = partfields.evidence(ref, parts[ref], row)
+        findings.extend(fields)
+        if any(f["origin"]=="Value" for f in fields) and all(f["result"]=="same" for f in fields):
+            normalized.add(ref)
+        for f in fields:
+            if "other_source" in f:
+                report["review"].append(dict(ref=ref, code="source_parameter", field=f["field"],
+                    value=f["source"], dedicated=f["other_source"],
+                    message="Разные параметры в Value и отдельном поле. Уточни назначение и условия"))
+            if f["result"] == "same":
                 continue
-        elif exact:
-            continue
-        yield dict(ref=ref, code="component_field", field=field, source=raw, detected=seen,
-                   message="Сверь параметр из отдельного поля с ПЭ3 и полным исполнением по документу")
+            field = f["field"] if f["origin"]!="Value" else "Value / "+f["field"]
+            report["review"].append(dict(ref=ref, code="component_field", field=field,
+                source=f["source"], detected=f["detected"], result=f["result"],
+                message="Сверь параметр с ПЭ3 и полным исполнением по документу изготовителя"))
+    return normalized
 
 
 def numbering(parts, aliases):
@@ -206,7 +195,7 @@ def check_connectors(root, names, groups, ink, profile, report, *, pdf=None):
 
 def review(xml, *, aliases=None, table=None, root=None, position_field="Reference", pdf=None,
            contacts=None, svgs=()):
-    raw, pins, nets = compare_xml.load(xml, component_fields=EXTRA if table is not None else ())
+    raw, pins, nets = compare_xml.load(xml, component_fields=partfields.FIELDS if table is not None else ())
     names, starts = numbering(raw, aliases or {})
     parts = {names[r]: part for r, part in raw.items()}
     groups = {tuple((names[k], p) for k, p in group): n for group, n in nets.items()}
@@ -221,12 +210,20 @@ def review(xml, *, aliases=None, table=None, root=None, position_field="Referenc
                        dnp="yes" if p["dnp"] else "no",
                        in_bom="no" if p["exclude_from_bom"] else "yes")
                 for k, p in parts.items()}
-        for entry in assess(data, items):
+        checked = assess(data, items)
+        explained = parameters(parts, rows, report)
+        report["qualified_values"] = []
+        for entry in checked:
             for issue in entry["issues"]:
+                # An exact SI match for the nominal is established separately
+                # by assess(). Only the remaining fully parsed attributes can
+                # resolve a generic "check the other parameters" question.
+                ref = entry["reference"]
+                if issue["code"] == "qualifier" and ref in explained:
+                    report["qualified_values"].append(ref)
+                    continue
                 key = "conflicts" if issue["level"] == "conflict" else "review"
-                report[key].append(dict(ref=entry["reference"], **issue))
-        for ref, row in rows.items():
-            report["review"].extend(separate_fields(ref, parts[ref], row))
+                report[key].append(dict(ref=ref, **issue))
         report["quantity_column"] = sum(x.quantity for x in items)
         report["zero_quantity"] = [k for k, v in rows.items() if not v.quantity]
     report["candidates_to_review"] = list(candidates(parts, groups, rows))
@@ -272,6 +269,12 @@ def brief(report):
     pages = [dict(sheet=sheet, pdf_page=page, sections=refs)
              for (sheet, page), refs in moves.items()]
     reduced = {key:v for key,v in report.items() if key != "contact_rows"}
+    if "parameter_checks" in reduced:
+        fields_count = defaultdict(int)
+        for row in reduced["parameter_checks"]:
+            fields_count[row["result"]] += 1
+        reduced["parameter_checks"] = dict(fields_count)
+        reduced["qualified_values"] = len(reduced["qualified_values"])
     if "svg_anchors" in reduced:
         reduced["svg_anchors"] = len(reduced["svg_anchors"])
     return dict(reduced, review=rest, review_by_code=dict(refs), fields_to_review=grouped,
