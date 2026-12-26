@@ -142,7 +142,7 @@ def candidates(parts, groups, rows):
             yield describe(chain, "series", sorted(ends))
 
 
-def check_connectors(root, names, groups, ink, profile, report):
+def check_connectors(root, names, groups, ink, profile, report, *, pdf=None):
     """Report uncovered pins as well as mismatches. Do not equate Net with Circuit."""
     import papertrace
     from projectaudit import hierarchy
@@ -157,6 +157,7 @@ def check_connectors(root, names, groups, ink, profile, report):
     evidence = []
     for page, symbols in tables.items():
         labels = papertrace.LocalLabels(ink[page])
+        marks = None
         for obj in symbols:
             ref = names[obj["ref"]]
             if not ref.startswith("X") or not obj["table"]:
@@ -166,6 +167,11 @@ def check_connectors(root, names, groups, ink, profile, report):
                 report["conflicts" if level == "conflict" else "review"].append(
                     dict(ref=ref, sheet=page, code=code, message=message))
 
+            if pdf is not None and ref in report.get("dnp", ()):
+                if marks is None:
+                    marks = papertrace.cross_marks(pdf, page)
+                for code, message in papertrace.table_obstructions(obj["table"], marks):
+                    flag(code, message)
             if obj["table"].get("detached"):
                 report.setdefault("sheet_tables", []).append(dict(ref=ref, sheet=page, unit=obj["unit"]))
             rows = papertrace.check_table(obj["table"], ref, labels, pins, expected, flag)
@@ -236,7 +242,7 @@ def review(xml, *, aliases=None, table=None, root=None, position_field="Referenc
         if svgs:
             report["svg_anchors"] = rescued
         if pdf is not None:
-            check_connectors(root.resolve(), names, groups, ink, contacts, report)
+            check_connectors(root.resolve(), names, groups, ink, contacts, report, pdf=pdf)
         report["sections"] = checked
         report["review"].extend(findings)
     elif pdf is not None or position_field != "Reference":

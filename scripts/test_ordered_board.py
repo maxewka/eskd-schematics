@@ -248,6 +248,26 @@ class Review(Files):
         with self.assertRaisesRegex(ValueError,"SVG"):
             papertrace.printed_aliases(path, {"Q8":"VT1"}, "Позиция", pdf, svgs=[svg,svg])
 
+    def test_cross_across_cells_and_pin_only_dnp_mark(self):
+        try:
+            import fitz
+        except ImportError:
+            self.skipTest("requires PyMuPDF")
+        tbl=dict(x=37.,name_x=24.,pins=[dict(x=42.,y=y) for y in (28,36,44)])
+        pdf=self.root/"crosses.pdf"
+        with fitz.open() as doc:
+            for a,b,c,d,second in [(15,16,42,48,True),(41.8,27.8,42.2,44.2,True),
+                                   (41,43,43,45,True),(15,16,42,48,False),(81,16,99,48,True)]:
+                p=doc.new_page()
+                pt=lambda x,y: (x/papertrace.MM,y/papertrace.MM)
+                p.draw_line(pt(a,b),pt(c,d))
+                if second:
+                    p.draw_line(pt(a,d),pt(c,b))
+            doc.save(pdf)
+        for i,want in enumerate([["dnp_table"],["dnp_edge"],[],[],[]],1):
+            marks=papertrace.cross_marks(pdf,str(i))
+            self.assertEqual([k for k,_ in papertrace.table_obstructions(tbl,marks)],want)
+
     def test_connector_under_board_reference(self):
         try:
             import fitz

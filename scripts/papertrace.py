@@ -176,6 +176,38 @@ def printed_aliases(root, names, key="Reference", pdf=None, *, table_ink=None, s
     return count, issues
 
 
+def cross_marks(pdf, page):
+    """Pairs of opposite stroked diagonals. Candidates, not proof of DNP or visibility."""
+    import fitz
+    marks = defaultdict(set)
+    with fitz.open(str(pdf)) as doc:
+        for path in doc[int(page)-1].get_drawings():
+            if path.get("color") is None or (path.get("stroke_opacity") or 0) <= .01:
+                continue
+            for item in path["items"]:
+                if item[0] != "l":
+                    continue
+                a,b = item[1:3]
+                if abs(a.x-b.x)*MM < .04 or abs(a.y-b.y)*MM < 2.5:
+                    continue
+                bounds = (min(a.x,b.x),min(a.y,b.y),max(a.x,b.x),max(a.y,b.y))
+                marks[tuple(round(v*MM,2) for v in bounds)].add((a.x-b.x)*(a.y-b.y)>0)
+    return [box for box,signs in marks.items() if len(signs)==2]
+
+
+def table_obstructions(tbl, boxes):
+    """A narrow KiCad cross may straddle the line between several terminal ends."""
+    if not tbl or tbl.get("error"):
+        return
+    for a,b,c,d in boxes:
+        hits = [p for p in tbl["pins"] if b <= p["y"] <= d]
+        if len(hits) >= 2 and all(a <= p["x"] <= c for p in hits) and c-a < 1.5:
+            yield ("dnp_edge", "Две диагонали вдоль края таблицы у нескольких выводов. "
+                   "Увеличь печать, проверь отметку DNP, одиночный знак свободного контакта и границу.")
+        elif hits and any(x is not None and a <= x <= c for x in (tbl["x"],tbl.get("name_x"))):
+            yield ("dnp_table", "Проверь читаемость контактной таблицы под диагоналями DNP.")
+
+
 def _sheet_table(doc, pins):
     """Recognise a separate two-column grid with pins at its outer edge.
 
