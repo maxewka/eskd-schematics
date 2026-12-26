@@ -176,21 +176,80 @@ def printed_aliases(root, names, key="Reference", pdf=None, *, table_ink=None, s
     return count, issues
 
 
-def table(sym,lib,unit):
+def _sheet_table(doc, pins):
+    """Recognise a separate two-column grid with pins at its outer edge.
+
+    Require complete lines, centred header texts and an exact row match.
+    An orphan table floating near a moved connector does not qualify.
+    """
+    if len({round(p["x"], 4) for p in pins}) != 1 or len({p["number"] for p in pins}) != len(pins):
+        return None
+    headers = defaultdict(list)
+    for txt in children(doc, "text"):
+        if txt[1].strip() not in ("Конт.", "Контакт", "Конт", "Цепь"):
+            continue
+        pos = at(txt)
+        if pos and pos[2] % 360 == 0:
+            headers[tuple(round(x, 4) for x in pos[:2])].append(txt[1].strip())
+    if not headers:
+        return None
+    # Compare coordinates in mm, retaining KiCad's common SVG precision.
+    lines = defaultdict(list)
+    for poly in children(doc, "polyline"):
+        for pts in children(poly, "pts"):
+            xy = [(round(float(z[1]), 4), round(float(z[2]), 4)) for z in children(pts, "xy")]
+            for (x, y), (a, b) in zip(xy, xy[1:]):
+                if x == a and y != b:
+                    lines["v", min(y, b), max(y, b)].append(x)
+                elif y == b and x != a:
+                    lines["h", min(x, a), max(x, a)].append(y)
+    edge = round(pins[0]["x"], 4)
+    centres = sorted(round(p["y"], 4) for p in pins)
+    matches = []
+    extents = [(a, b, xs) for (d, a, b), xs in lines.items()
+               if d == "v" and edge in xs and a < centres[0] <= centres[-1] < b]
+    horizontal = [(a, b, ys) for (d, a, b), ys in lines.items()
+                  if d == "h" and edge in (a, b)]
+    for top, bottom, verticals in extents:
+        for left, right, horizontals in horizontal:
+            xs = sorted(x for x in verticals if left <= x <= right)
+            if (len(xs) != 3 or xs[0] != left or xs[-1] != right or not left < xs[1] < right):
+                continue
+            mid = xs[1]
+            ys = sorted(y for y in horizontals if top <= y <= bottom)
+            if (len(ys) != len(pins)+2 or len(set(ys)) != len(ys)
+                    or ys[0] != top or ys[-1] != bottom
+                    or any(abs((a+b)*.5-y) > .0002 for a,b,y in zip(ys[1:],ys[2:],centres))):
+                continue
+            x1, x2 = round((left+mid)*.5, 4), round((mid+right)*.5, 4)
+            head = round((top+ys[1])*.5, 4)
+            for cx,nx in ((x1,x2),(x2,x1)):
+                names = headers.get((cx,head), [])
+                if (len(names) == 1 and names[0] in ("Конт.", "Контакт", "Конт")
+                        and headers.get((nx,head)) == ["Цепь"]):
+                    matches.append(dict(x=cx, y=head, name_x=nx, pins=pins, detached=True))
+    return matches[0] if len(matches) == 1 else None
+
+
+def table(sym,lib,unit,doc=None):
     if not lib:
         return None
     sections=[]
+    style=field(sym,'body_style',field(sym,'convert','1'))
     for group in children(lib,'symbol'):
         m=re.search(r'_([0-9]+)_([0-9]+)$',group[1])
-        if m and m[1] in ('0',unit) and m[2] in ('0',field(sym,'convert','1')):
+        if m and m[1] in ('0',unit) and m[2] in ('0',style):
             sections.append(group)
     headers=[at(t) for g in sections for t in children(g,'text') if t[1].strip() in ('Конт.','Контакт','Конт')]
-    if not headers:
+    if not headers and doc is None:
         return None
     def unsupported():
+        if not headers:
+            return None
         return dict(error='Проверь вручную ориентацию и нумерацию таблицы контактов')
     pos=at(sym)
-    if not pos or pos[2]%360 or children(sym,"mirror") or len(headers)!=1 or not headers[0] or headers[0][2]%360:
+    if (not pos or pos[2]%360 or children(sym,"mirror") or len(headers)>1
+            or headers and (not headers[0] or headers[0][2]%360)):
         return unsupported()
     x,y=pos[:2]
     pins=[]
@@ -203,6 +262,8 @@ def table(sym,lib,unit):
             pins.append(dict(number=number,y=y-location[1],x=x+location[0]))
     if not pins or len({v["y"] for v in pins})!=len(pins):
         return unsupported()
+    if not headers:
+        return _sheet_table(doc, pins)
     names=[at(t) for g in sections for t in children(g,'text') if t[1].strip()=="Цепь"]
     nx=x+names[0][0] if len(names)==1 and names[0] and names[0][1:]==headers[0][1:] else None
     return dict(x=x+headers[0][0],y=y-headers[0][1],name_x=nx,pins=pins)
@@ -229,7 +290,7 @@ def collect(root,sheets,*,names=None):
             lib=libs.get(field(sym,'lib_id'))
             printed = names[ref] if names is not None else ref
             rows.append(dict(ref=ref,unit=unit,reference=anchor(sym,'reference'),value=anchor(sym,'value'),
-                             table=table(sym,lib,unit) if printed.startswith(("X","J")) else None))
+                             table=table(sym,lib,unit,doc) if printed.startswith(("X","J")) else None))
         out[sheet['page']]=rows
     return out
 

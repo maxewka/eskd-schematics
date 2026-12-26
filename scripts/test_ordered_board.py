@@ -20,6 +20,33 @@ class Files(unittest.TestCase):
         self.root = Path(tmp.name)
 
 class Cases(Files):
+    def test_sheet_table_requires_the_grid_and_all_terminal_anchors(self):
+        def wire(*points):
+            return ['polyline',['pts',*(['xy',str(x),str(y)] for x,y in points)]]
+        def pin(n,y):
+            return ['pin',['at','22',str(y),'180'],['number',str(n)]]
+        doc=['kicad_sch',
+             ['text','Конт.',['at','48','14','0']],
+             ['text','Цепь',['at','37','14','0']],
+             wire((30,10),(52,10),(52,34),(30,34),(30,10)),
+             wire((44,10),(44,34)),wire((30,18),(52,18)),wire((30,26),(52,26))]
+        sym=['symbol',['at','30','10','0'],['body_style','2']]
+        lib=['symbol','J',['symbol','J_1_1',pin(1,-19)],
+                          ['symbol','J_1_2',pin(1,-12),pin(2,-20)]]
+        found=papertrace.table(sym,lib,'1',doc)
+        self.assertTrue(found['detached'])
+        self.assertEqual([found['x'],found['y'],found['name_x']],[48.,14.,37.])
+        self.assertEqual([p['number'] for p in found['pins']],['1','2'])
+        self.assertIsNone(papertrace.table(sym,lib,'1'))
+        for malformed in (doc[:-1], doc[0:2]+doc[3:], doc+[doc[1]], doc+[doc[-1]]):
+            self.assertIsNone(papertrace.table(sym,lib,'1',malformed))
+        for changed in (['symbol',['at','30','12','0'],sym[-1]],
+                        ['symbol',['at','29','10','0'],sym[-1]], sym+[['mirror','x']]):
+            self.assertIsNone(papertrace.table(changed,lib,'1',doc))
+        # Equal-height tables on a sheet must not be joined into one grid.
+        extra=[wire((x,10),(x,34)) for x in (70,84,92)]
+        self.assertIsNotNone(papertrace.table(sym,lib,'1',doc+extra))
+
     def test_signal_names_only_for_equal_groups(self):
         import compare_xml as cx
         inputs = [

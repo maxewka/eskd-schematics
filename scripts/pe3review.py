@@ -166,6 +166,8 @@ def check_connectors(root, names, groups, ink, profile, report):
                 report["conflicts" if level == "conflict" else "review"].append(
                     dict(ref=ref, sheet=page, code=code, message=message))
 
+            if obj["table"].get("detached"):
+                report.setdefault("sheet_tables", []).append(dict(ref=ref, sheet=page, unit=obj["unit"]))
             rows = papertrace.check_table(obj["table"], ref, labels, pins, expected, flag)
             for cell in rows:
                 key = ref, cell["pin"]
