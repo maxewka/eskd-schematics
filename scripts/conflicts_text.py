@@ -73,7 +73,8 @@ def markdown(path, root):
                 level, title = len(heading[1]), clean(heading[2])
                 headings = {i: name for i, name in headings.items() if i < level}
                 if re.match(r"^(?:локальный )?(?:профиль (?:проекта|изделия)|требования заказчика|"
-                            r"для проекта|исполнение [а-я0-9]|вариант [а-я0-9]\b|пример расчета)\b", title):
+                            r"для проекта|(?:исполнение|вариант) (?:№ *)?-?(?:[a-zа-я]?\d+[a-zа-я]?|[a-zа-я])|"
+                            r"пример расчета)\b", title):
                     headings[level] = title
             current = Source(filename, n, line, scope=" / ".join(headings.values()))
             if line.startswith(("|", "#")) or line.endswith((".", "!", "?", ":", ";")):

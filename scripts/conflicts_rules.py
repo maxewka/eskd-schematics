@@ -1,8 +1,9 @@
 """Engineering checks with separate scopes for publication, profile and standards."""
 from decimal import Decimal
+import posixpath
 import re
 
-from conflicts_text import EXAMPLE_ERROR, MEASURE, NUM, REJECTED_VALUE, clauses, decimal, interval
+from conflicts_text import EXAMPLE_ERROR, MEASURE, NUM, REJECTED_VALUE, Interval, clauses, clean, decimal, interval
 
 LOCAL = re.compile(
     r"\b(?:проект\w*|по тз|заказчик\w*|генератор\w*|шаблон\w*|макет\w*|пример\w*|"
@@ -23,6 +24,11 @@ GAPS = {
     r"(?:отдельн|разн|соседн)\w* уго": (2, "отдельными УГО"),
     r"параллельн\w* (?:лини\w* )?(?:взаимо)?связ\w*": (3, "параллельными линиями связи"),
 }
+LINK_WIDTH = Interval(Decimal(".2"), Decimal(1))
+CAP_HEIGHTS = (Decimal("2.5"), Decimal("3.5"), 5, 7, 10, 14, 20, 28, 40)
+HEIGHT_SERIES = re.compile(
+    rf"\bряд(?: высот(?: в мм)?)?\s*[-:]?\s*({NUM}(?:\s*(?:/|, )\s*{NUM}){{3,}})"
+)
 PROFILE = {
     r"головка и (?:каждая )?строк[аи] (?:\| )?по ": ("8", "высота строки"),
     r"«конт\.?» (?:\| )?(?:от )?": ("10", "ширина «Конт.»"),
@@ -76,17 +82,17 @@ def width_checks(phrase, key, scoped):
                 yield "S-Preferred", "Рекомендован диапазон 0,3–0,4 мм, допустимы также иные значения"
             continue
         if m["second"] or card:
-            valid = (value.low, value.high) == (Decimal(".2"), Decimal(1))
+            valid = value == LINK_WIDTH
             if local and not card:
-                valid = value.low >= Decimal(".2") and value.high <= Decimal(1)
+                valid = value.low >= LINK_WIDTH.low and value.high <= LINK_WIDTH.high
             if not valid:
                 yield "S-Width", "Допустимый диапазон толщины связей 0,2–1,0 мм"
             continue
-        if value.high < Decimal(".2") or value.low > Decimal(1):
+        if value.disjoint(LINK_WIDTH):
             if not NEGATIVE.search(phrase):
                 yield "S-Width", "Толщина за пределами 0,2–1,0 мм"
         elif not local and (mandatory or re.search(r"только|по гост|минимальн|максимальн", context)):
-            if not value.contains(Decimal(".2")) or not value.contains(Decimal(1)):
+            if not value.contains(LINK_WIDTH.low) or not value.contains(LINK_WIDTH.high):
                 yield "S-Width", "Проверь сужение допустимого диапазона 0,2–1,0 мм"
     if card and not found:
         yield key, "Не удалось сверить диапазон толщины"
@@ -157,6 +163,15 @@ def profile_sizes(text, context):
 def dimensions(text, key=None, *, connector_table=False, scoped=False):
     if EXAMPLE_ERROR.match(text) or text.endswith("?"):
         return
+    if key == "F-Size" or "2.304-81" in text and "основанию строки" in text:
+        # A complete height series in the 1981 edition, not a local subset.
+        height_row = HEIGHT_SERIES.search(text)
+        if height_row:
+            heights = tuple(decimal(n) for n in re.findall(NUM, height_row[1]))
+            if heights != CAP_HEIGHTS and heights != (Decimal("1.8"), *CAP_HEIGHTS):
+                yield "F-Size", "Сверь ряд высот шрифта по п. 2.2 ГОСТ 2.304-81"
+        elif key == "F-Size":
+            yield key, "Не найден ряд высот шрифта"
     if key in ("S-Width", "S-Preferred"):
         yield from width_checks(text, key, scoped)
     elif key == "S-Gap":
@@ -318,6 +333,74 @@ def tables(s, local, norm, negative):
         yield "table", "В общей таблице по п. 6.8.5 головку отделяют двойной линией"
 
 
+# The two complete legends have a fixed layout. A label and its actual SVG
+# destination can disagree even when plain-text excerpts look identical.
+GROUND_LEGEND = {
+    "общее обозначение заземления": ("E", "earth"),
+    "бесшумное заземление": ("TE", "quiet"),
+    "защитный провод с заземлением": ("PE", "pe"),
+    "соединение с корпусом": ("MM", "chassis"),
+    "эквипотенциальный провод": ("CC", "equipotential"),
+}
+
+
+def ground_tables(sources):
+    """Audit the documented conductor role, label and target as a single row."""
+    legends = {}
+    problems = []
+    for header in sources:
+        if header.file not in {"SKILL.md", "references/grounds.md"} or not re.match(
+                r"^\|\s*назначение\s*\|\s*провод\s*\|\s*образец уго\s*\|", header.text):
+            continue
+        rows = {src.line: src for src in sources if src.file == header.file}
+        seen = {}
+        line = header.line + 2  # Skip the Markdown separator.
+        while (row := rows.get(line)) and row.raw.startswith("|"):
+            line += 1
+            cells = [c.strip() for c in row.raw.strip("|").split("|")]
+            name = clean(cells[0])
+            if name not in GROUND_LEGEND:
+                continue
+            if name in seen:
+                yield row, "grounds", f"Повтор назначения «{cells[0]}»", seen[name]
+                continue
+            seen[name] = row
+            role, symbol = GROUND_LEGEND[name]
+            link = re.fullmatch(r"\[([^]]+)\]\(([^)]+)\)", cells[2]) if len(cells) >= 3 else None
+            expected = f"assets/symbols/svg/{symbol}.svg"
+            if (not link or cells[1].strip("*`") != role or link[1] != symbol or
+                    posixpath.normpath(posixpath.join(posixpath.dirname(row.file), link[2])) != expected):
+                problems.append((row, role, f"Для «{cells[0]}» сверь провод {role} и ссылку на {symbol}.svg "
+                                 "по таблице 2 ГОСТ 2.709-89 и таблице 6б ГОСТ 2.721-74"))
+            else:
+                legends[role] = row
+        for name, (role, _) in GROUND_LEGEND.items():
+            if name not in seen:
+                problems.append((header, role, f"В таблице не найдено назначение «{name}» для {role}"))
+    for row, role, message in problems:
+        yield row, "grounds", message, legends.get(role)
+
+
+NETWORK_NAME = re.compile(r"\b(?:[adps]?gnd|iso[_-]?gnd|0v)(?:[_-][a-z0-9]+|\d+|in|out|prim|sec)?\b")
+MERGE = r"(?:(?:объединяй|соединяй|замыкай)(?:те)?|объединить|соединить|замкнуть)"
+
+
+def ground_rules(s):
+    """Unconditional aliases and isolation claims need independent evidence."""
+    if not NETWORK_NAME.search(s) or re.search(
+            r"\bне\b|нельзя|запрещ|недопустим|если|по (?:схеме|проекту|тз)|согласно|"
+            r"в указанной точке|через (?:резистор|перемычку|net[- ]tie)", s):
+        return
+    if re.search(rf"\b(?:всегда|автоматически) {MERGE}\b|\b{MERGE} (?:автоматически|всегда)\b|"
+                 r"\bдолжны (?:объединяться|соединяться|замыкаться) автоматически\b|"
+                 r"\b(?:назначай|присвой|назначить|присвоить) (?:te|pe) по (?:одному )?имени|"
+                 r"\bвсегда (?:означает|обозначает) (?:pe|te)\b", s):
+        yield "grounds", "Имя сети само по себе не подтверждает соединение или вид заземления"
+    if re.search(r"(?:разн|различн)\w* (?:имена|названия|метки)\b", s) and re.search(
+            r"\b(?:доказывают|подтверждают|гарантируют|обеспечивают) (?:гальваническую )?(?:изоляцию|развязку)", s):
+        yield "grounds", "Различие имён цепей не доказывает гальваническую изоляцию"
+
+
 def engineering(s, negative):
     if negative:
         return
@@ -330,10 +413,48 @@ def engineering(s, negative):
     if re.search(r"\bdnp\b", s) and re.search(r"исключ\w* из bom", s) and re.search(
             r"равносильн|одно и то же|эквивалентн|автоматически означа", s) and "не " not in s:
         yield "dnp", "Различай исключение из BOM и решение не устанавливать позицию"
-    if re.search(r"\b(?:agnd|dgnd|gnd|pgnd)\b", s) and re.search(
-            r"автоматически объединяй|объединяй автоматически|всегда объединяй|"
-            r"(?:назначай|присвой) (?:te|pe) по имени|всегда (?:означает|обозначает) (?:pe|te)\b", s):
-        yield "grounds", "Имя сети само по себе не подтверждает соединение или вид заземления"
+
+
+SUBSTITUTION = re.compile(r"\b(?:osifont|helvetica|arial|liberation sans)\b")
+FINAL_PRINT = re.compile(
+    r"\b(?:итогов|финальн|печатн)\w* (?:копи\w*|документ\w*|чертеж\w*|кд|pdf|э[1-7]|пэ3|тэ4)\b|"
+    r"\bдля выпуска\b|\bдля пэ3 нужен\b"
+)
+
+
+def lettering(s, scoped):
+    if NEGATIVE.search(s):
+        return
+    # Width, point size and SVG settings do not establish printed capital height.
+    h = re.search(r"(?<![\d.,])1[.,]80*(?: мм)?(?![\d.,]\d|\w)", s)
+    if h and "2.304-2026" not in s and re.search(r"шрифт|тип[аеу]? [абa]\b|type a\b", s):
+        width = re.search(r"(?:ширин\w*|толщин\w*|кегл\w*|зазор\w*|отступ\w*|[×хx]|п\.)[^,;]{0,24}$", s[:h.start()])
+        other = re.search(r"не (?:для |тип|рекоменд)|(?:только |исключительно )для (?:типа )?б|"
+                          r"вместо|рекомендуется (?:не |избегать|отказаться)", s)
+        if not width and not other and re.search(
+                r"\b(?:тип[аеу]? [аa]|type a|для а|(?<!не )рекомендуется)\b", s):
+            yield "F-Size", "Размер 1,8 допускается только для типа Б и не рекомендуется"
+    if re.search(r"высот\w* (?:прописн\w*|заглавн\w*)", s) and re.search(
+            r"измер\w* (?:вдоль наклонн\w* штриха|параллельно основанию строки)", s):
+        yield "F-Height", "Высоту прописной измеряют перпендикулярно основанию строки"
+    # A specific font file is the skill's default, not mandated by the GOST.
+    if re.search(r"(?:(?:гост(?: р)?(?: 2\.304(?:-81)?)?|стандарт) (?:прямо )?(?:требует|предписывает)|"
+                 r"по гост 2\.304-81 (?:обязател\w*|необходимо|требуется))"
+                 r"[^,]{0,80}(?:\.ttf\b|metrolog\b|type a slanted \d+\.\d+)", s):
+        yield "font", "Выбор конкретного файла шрифта относится к настройке навыка"
+    face = SUBSTITUTION.search(s)
+    if not face or scoped or not FINAL_PRINT.search(s):
+        return
+    if re.search(r"чернов|старого|архив|(?:рабоч|исходн)\w* svg|метрик|по тз|по требованию заказчика|"
+                 r"проект\w* (?:потребовал|требует|задал)|задан\w* проектом", s):
+        return
+    # Bind the imperative to the font it selects. A request to replace Helvetica
+    # with GOST or to check for residual Helvetica is not a request to print it.
+    prefix = s[:face.start()]
+    if re.search(r"(?<!не )\b(?:используй|применяй|выбери|подставь|оставь|нужен|по умолчанию)"
+                 r"(?: для выпуска)?(?: pdf из svg с)?(?: (?:системн\w* )?шрифт\w*| гарнитур\w*| -)? [«\"]?$",
+                 prefix):
+        yield "font", f"Для выпуска по умолчанию нужен GOST, проверь указание {face[0]}"
 
 
 def statements(text, scoped=False):
@@ -341,6 +462,15 @@ def statements(text, scoped=False):
             r"(?<!не )по убыванию|строго в обратном порядке", text):
         yield "port-order", "Проверь порядок номеров контактов в таблице по п. 5.3.26"
     for phrase in clauses(text):
+        # A prohibition in a different instruction must not mask a direct order.
+        if NETWORK_NAME.search(phrase):
+            for part in re.split(r"(?:, (?:а |но )?| и (?:никогда )?)(?=не |всегда |автоматически |назначай )", phrase):
+                yield from ground_rules(part)
+        if SUBSTITUTION.search(phrase):
+            for part in re.split(r", (?:а )?(?=(?:для |в |на )?(?:исходн|итогов|финальн|печатн|выпуск|чернов))", phrase):
+                yield from lettering(part, scoped)
+        else:
+            yield from lettering(phrase, scoped)
         # Keep distinct media, documents and kinds of line breaks apart.
         for s in re.split(r", (?:а )?(?=(?:для )?(?:пэ3|э[1-7]|на бумаге|на другой лист|внутри листа)\b)", phrase):
             yield from statement(s, scoped)
@@ -365,11 +495,3 @@ def statement(s, scoped):
     if re.search(r"локальн\w* профил|профил\w* (?:проекта|изделия)", s) and re.search(
             r"игнорируй|никогда не учитывай|всегда уступает (?:базовому|стартовому)", s) and "не игнорируй" not in s:
         yield "project", "Сверь согласованный профиль изделия до применения стартовых предпочтений"
-    if re.search(r"1[.,]8(?: мм)? ", s) and re.search(r"шрифт|тип[а]? [аб]\b", s) and not negative and (
-            re.search(r"для (?:типа )?а\b|(?<!не )\bрекомендуется", s) and "2.304-2026" not in s):
-        yield "F-Size", "Размер 1,8 допускается только для типа Б и не рекомендуется"
-    if "osifont" in s and re.search(
-            r"для пэ3 нужен|печатн\w* копии э3 используй|для (?:итогов\w*|выпуска).*используй|"
-            r"используй.*для выпуска|по умолчанию для (?:итогов\w*|выпуска)", s) and not negative and not re.search(
-            r"чернов|старого|архив|не osifont|рабоч\w* svg|метрик|проект\w* (?:потребовал|требует|задал)", s):
-        yield "font", "Для выпуска по умолчанию нужен GOST, проверь указание OSIFont"

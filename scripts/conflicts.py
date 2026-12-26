@@ -5,7 +5,8 @@ import json
 import re
 from pathlib import Path
 
-from conflicts_rules import dimensions, statements
+from conflicts_bindings import bindings
+from conflicts_rules import dimensions, ground_tables, statements
 from conflicts_text import Source, clean, clauses, markdown, polarities, quantities, OPPOSITES
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -38,6 +39,14 @@ EXPECTED = {
     for standard, entries in SOURCES.items()
     for key, spec in (entry.split(":") for entry in entries.split())
 }
+# These references include a continuation or a second figure/table. Physical
+# pages are specific to the reviewed PDF, even for the same standard edition.
+PAGE_SETS = {
+    "57edc9f20b8f991709bfaaac4e038b1ee0d4d40cc4a35a11568d67ca2b0507ca":
+        {"S-Gap": "7 8", "S-Link": "9 10", "P-Separate": "10 11"},
+    "193d8fe5e5efd722696ee5c6d54fda24c67f91cb6314188608f5b3bcb23b9619": {"F-Paper": "3 4"},
+    "c82f9828f07359f5138adb922e658027023e1bf14c5ed5a8134efe47106e2f08": {"D-Family": "13 39"},
+}
 # Only anchors whose loss changes the applicability of the rule.
 QUALIFIERS = {
     "S-Scale": (r"без масштаба",),
@@ -54,7 +63,9 @@ QUALIFIERS = {
     "E-Pin": (r"оба источника.{0,15}не дают",),
     "E-Sum": (r"для (?:получения )?(?:заданного|требуемого) (?:значени|параметр)",),
     "E-Code": (r"прописные латинские",),
-    "F-Size": (r"1[.,]8 только для б и не рекоменду",),
+    "E-Ground": (r"заземлен", r"бесшумн", r"защитн", r"корпус", r"эквипотенциал"),
+    "F-Height": (r"(?<!не )(?:перпендикулярно|по нормали к) основанию строки",),
+    "F-Size": (r"\b1[.,]80*(?: мм)? (?:допускается )?только для (?:типа )?б и не рекоменду",),
     "F-Frame": (r"2а (?:либо|или) (?:снова )?1\b",),
     "T-Large": (r"(?:крупнее|больше) [аa]4", r"(?:не менее|от) 10 мм", r"(?:не более|до) 185 мм", r"15(?:-| до )20 мм"),
     "T-Title": (r"при наличии", r"иначе.{0,15}опускают"),
@@ -84,7 +95,9 @@ GUIDES = {
     "E-Pin": ("connector-standards", "в обоих источниках"),
     "E-Port": ("connector-standards", "рекомендована таблица взамен уго"),
     "E-Sum": ("electrical", "общий параметр, п. 5.3.28"),
+    "E-Ground": ("grounds", "табл. 6б, поз. 1-5"),
     "F-Frame": ("forms", "э3, последующие"),
+    "F-Height": ("forms", "перпендикулярно основанию строки"),
     "F-Size": ("forms", "размер 1,8"),
     "T-Large": ("technical-requirements", "только для форматов больше а4"),
     "T-Title": ("forms", "заголовок «технические требования»"),
@@ -131,6 +144,9 @@ def guide_sources(sources):
 
 def card_checks(row):
     key, text = row["id"], clean(row["rule"])
+    pages = PAGE_SETS.get(row.get("sha256"), {}).get(key)
+    if pages and not set(pages.split()).issubset(row["pages"].split()):
+        yield "pages", f"Сверь все опорные страницы этой копии PDF ({pages.replace(' ', ', ')})"
     if key in EXPECTED:
         standard, clause, kind = EXPECTED[key]
         if (row["standard"], row["clause"]) != (standard, clause):
@@ -256,6 +272,10 @@ def scan(root=None):
     rows = list(cards_from(ref / "rules.csv"))
     sources = [src for path in [root / "SKILL.md", *sorted(ref.glob("*.md"))] for src in markdown(path, root)]
     review = Review(rows, guide_sources(sources))
+    for entry in bindings(root, sources):
+        review.report(*entry)
+    for entry in ground_tables(sources):
+        review.report(*entry)
     for src, row in rows:
         for field, message in card_checks(row):
             review.report(Source(src.file, src.line, row[field], field), row["id"], message)

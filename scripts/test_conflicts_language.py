@@ -180,6 +180,75 @@ class LanguageTests(unittest.TestCase):
         self.assertIn((3, "SKILL.md", 3), pairs)
         self.assertFalse(any(n in (4, 5, 6) for n, _, _ in pairs))
 
+    def test_return_networks(self):
+        self.check_examples({
+            "grounds/merge": "AGND и DGND должны объединяться автоматически.",
+            "grounds/suffix": "Всегда соединяй GND1 и GND2.",
+            "grounds/domain": "GND_A и GND_B объединяй автоматически.",
+            "grounds/mixed": "Назначай TE по имени AGND и никогда не меняй проводку.",
+            "grounds/isolation": "Разные имена сетей ISO_GND и PGND доказывают гальваническую изоляцию.",
+            "grounds/contrast": "Не трогай выходы, а всегда объединяй GND_IN и GND_OUT.",
+        }, [
+            "Не объединяй автоматически AGND и DGND.",
+            "Не нужно объединять автоматически GND1 и GND2.",
+            "Различные имена сетей GND1 и GND2 не гарантируют изоляцию.",
+            "Разные имена сетей GND1 и GND2 гарантируют гальваническую развязку?",
+            "AGND и DGND соединяй в указанной точке согласно схеме изделия.",
+            "Всегда соединяй AGND и DGND через резистор, если этого требует схема.",
+            "По схеме GND1 и GND2 связаны с PE в одной точке.",
+            "Не назначай TE по имени AGND, PE по имени GND или CC только ради другого рисунка.",
+            "На сетях GND1 и GND2 автоматически объединяются в отчёте строки одинаковых контактов.",
+        ])
+
+    def test_printed_height_and_font(self):
+        self.check_examples({
+            "font/hidden": "В итоговой Э3 используй Helvetica.",
+            "font/ttf": "По ГОСТ 2.304-81 обязательно установить файл GOST2.304-81TypeA-Slanted.ttf.",
+            "font/variant": "ГОСТ 2.304-81 требует скачать GOST Type A Slanted 0.7.6.",
+            "font/arial": "Вместо GOST используй Arial для итоговой Э3.",
+            "font/pdf": "В печатном PDF используй шрифт Liberation Sans.",
+            "F-Size/before": "Для шрифта типа А высота 1,8 мм допускается.",
+            "F-Size/latin": "Шрифт типа A при высоте 1.80 мм допустим.",
+            "F-Height": "Высоту прописной буквы измеряй вдоль наклонного штриха.",
+        }, [
+            "Для типа А ширина шрифта 1,8 мм при высоте 2,5 мм.",
+            "Шрифт типа А с высотой 2,5 × 1,8 мм в KiCad.",
+            "В ГОСТ 2.304-81 шрифт типа А, п. 1.8.",
+            "Шрифт 1,8 мм рекомендуется избегать.",
+            "В итоговом PDF не используй Helvetica.",
+            "Для итогового PDF используй GOST, проверь отсутствие Helvetica.",
+            "Для итогового PDF используй шрифт GOST вместо старой Helvetica.",
+            "Проверь, что в итоговом PDF нет Helvetica.",
+            "Для итоговой Э3 выбери GOST, а не Arial.",
+            "Для итогового PDF используй GOST без подстановки Helvetica.",
+            "В исходном SVG используй OSIFont, в итоговом PDF используй GOST.",
+            "Для выпуска по ТЗ используй Arial.",
+            "ГОСТ 2.304-81 не требует устанавливать GOST Type A Slanted 0.7.6.",
+            "В историческом отчёте упомянут Arial.",
+        ])
+
+    def test_strict_width_endpoints(self):
+        self.check_examples({
+            "S-Width/high": "В проекте толщина связей более 1,0 мм.",
+            "S-Width/low": "В проекте толщина линий связи < 200 мкм.",
+        }, [
+            "В проекте толщина связей не менее 1 мм.",
+            "В проекте толщина линий связи не более 0,2 мм.",
+            "В техническом проекте толщина связей не более 1000 мкм.",
+        ])
+
+    def test_numbered_variants_and_latin_suffix(self):
+        for titles in (("Исполнение 01", "Исполнение 02"), ("Вариант A", "Вариант B"),
+                       ("Исполнение № 01", "Исполнение № 02"), ("Исполнение -01", "Исполнение -02")):
+            with self.subTest(headings=titles):
+                self.notes.write_text(
+                    f"## {titles[0]}\nВысота окна панели 10 мм.\nНа Э3 разрешено изображать резервные контакты.\n"
+                    f"## {titles[1]}\nВысота окна панели 12 мм.\nНа Э3 запрещено изображать резервные контакты.\n"
+                    "### Детали\nВысота окна панели 14 мм.", encoding="utf-8")
+                issue, = conflicts.scan(self.root)
+                self.assertEqual((issue["line"], issue["basis"]["line"]), (8, 5))
+                self.assertEqual(issue["scope"], issue["basis"]["scope"])
+
     def test_recommendation_is_neither_a_requirement_nor_a_ban(self):
         self.entry.write_text(
             "На Э3 рекомендуется отмечать резервные контакты.\n"
@@ -232,6 +301,104 @@ class LanguageTests(unittest.TestCase):
         self.assertEqual(issue["basis"]["file"], "references/profile.md")
         self.assertEqual(issue["rule"]["kind"], "+")
         self.assertEqual(issue["rule"]["id"], "P-Blank")
+
+    def test_complete_ground_legends(self):
+        body = (conflicts.ROOT / "references/grounds.md").read_text(encoding="utf-8")
+        self.entry.write_text(body.replace("../assets/", "assets/"), encoding="utf-8")
+        guide = self.ref / "grounds.md"
+        guide.write_text(body, encoding="utf-8")
+        self.assertEqual(conflicts.scan(self.root), [])
+        for old, new in (("| PE |", "| TE |"), ("| PE |", "| РЕ |"),  # Cyrillic impostor
+                         ("svg/pe.svg", "svg/quiet.svg"), ("[pe]", "[chassis]")):
+            with self.subTest(change=new):
+                guide.write_text(body.replace(old, new), encoding="utf-8")
+                issue, = conflicts.scan(self.root)
+                self.assertEqual(issue["code"], "grounds")
+                self.assertIn("PE", issue["message"])
+                self.assertEqual(issue["rule"]["id"], "E-Ground")
+                self.assertEqual(issue["basis"]["file"], "SKILL.md")
+                self.assertIn("assets/symbols/svg/pe.svg", issue["basis"]["excerpt"])
+        lines = body.splitlines()
+        line = next(i for i, s in enumerate(lines) if "| PE |" in s)
+        lines[line] = lines[line-1]
+        guide.write_text("\n".join(lines), encoding="utf-8")
+        issues = conflicts.scan(self.root)
+        self.assertEqual(len(issues), 2)
+        self.assertTrue(any("Повтор" in i["message"] for i in issues))
+        self.assertTrue(any("не найдено" in i["message"] and "PE" in i["message"] for i in issues))
+
+    def test_font_size_in_card_and_guide(self):
+        text = self.csv.read_text(encoding="utf-8")
+        self.csv.write_text(text.replace("/ 28 /", "/ 30 /").replace(
+            "перпендикулярно основанию строки", "по наклону букв"), encoding="utf-8")
+        forms = (conflicts.ROOT / "references/forms.md").read_text(encoding="utf-8")
+        (self.ref / "forms.md").write_text(forms.replace("7, 10, 14", "7, 12, 14"), encoding="utf-8")
+        issues = conflicts.scan(self.root)
+        self.assertEqual([(i["file"], i["code"]) for i in issues], [
+            ("references/rules.csv", "F-Height"), ("references/rules.csv", "F-Size"),
+            ("references/forms.md", "F-Size")])
+        self.csv.write_text(text.replace("2,5 / 3,5", "2.50 / 3.50"), encoding="utf-8")
+        (self.ref / "forms.md").write_text(forms, encoding="utf-8")
+        self.assertEqual(conflicts.scan(self.root), [])
+
+    def test_multiple_pdf_pages_belong_to_one_copy_only(self):
+        with self.csv.open(encoding="utf-8-sig", newline="") as stream:
+            row = next(r for r in csv.DictReader(stream) if r["id"] == "S-Gap")
+        for pages in ("8 7", "7 8 9"):
+            self.assertEqual(list(conflicts.card_checks(dict(row, pages=pages))), [])
+        field, message = next(conflicts.card_checks(dict(row, pages="7")))
+        self.assertEqual(field, "pages")
+        self.assertIn("7, 8", message)
+        self.assertEqual(list(conflicts.card_checks(dict(row, pages="7", sha256="0" * 64))), [])
+        corrupted = self.csv.read_text(encoding="utf-8").replace("корпус и эквипотенциальность", "корпус")
+        self.csv.write_text(corrupted, encoding="utf-8")
+        issue, = conflicts.scan(self.root)
+        self.assertEqual((issue["code"], issue["field"]), ("E-Ground", "rule"))
+
+    def test_checked_files_are_not_executed(self):
+        scripts = self.root / "scripts"
+        scripts.mkdir()
+        (scripts / "grounds.py").write_text(
+            "raise AssertionError('must never be imported')\nSIGNS = {'PE': 'chassis'}", encoding="utf-8")
+        (scripts / "gostcheck.py").write_text(
+            "HEIGHTS = (1.8, 2.5, 3.5, 5, 7, 10, 14, 20, 28, 40)", encoding="utf-8")
+        issues = conflicts.scan(self.root)
+        self.assertEqual([(i["code"], i["field"], i["line"]) for i in issues],
+                         [("grounds", "SIGNS", 2), ("F-Size", "HEIGHTS", 1)])
+        self.assertEqual(issues[1]["basis"]["field"], "rule")
+        (scripts / "grounds.py").write_text("SIGNS = call_untrusted_code()", encoding="utf-8")
+        self.assertEqual([i["code"] for i in conflicts.scan(self.root)], ["grounds", "F-Size"])
+        (scripts / "grounds.py").write_text("SIGNS = {", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "grounds.py:1"):
+            conflicts.scan(self.root)
+
+    def test_documented_ttf_matches_script(self):
+        import ensure_gost
+        scripts = self.root / "scripts"
+        scripts.mkdir()
+        loader = scripts / "ensure_gost.py"
+        shutil.copyfile(conflicts.ROOT / "scripts/ensure_gost.py", loader)
+        line = next(s for s in (conflicts.ROOT / "SKILL.md").read_text(
+            encoding="utf-8").splitlines() if "ensure_gost.py" in s and "Slanted" in s)
+        self.entry.write_text(line, encoding="utf-8")
+        face = self.ref / "printfont.md"
+        guide = (conflicts.ROOT / "references/printfont.md").read_text(encoding="utf-8")
+        face.write_text(guide, encoding="utf-8")
+        with patch.object(ensure_gost, "urlopen", side_effect=AssertionError):
+            self.assertEqual(conflicts.scan(self.root), [])
+        face.write_text(guide.replace("https://github.com/", "https://example.invalid/", 1), encoding="utf-8")
+        hidden, = conflicts.scan(self.root)
+        self.assertEqual(hidden["basis"]["field"], "URL")
+        version = ensure_gost.URL.split("/")[-2][1:]
+        self.entry.write_text(line.replace(version, "9.9.9"), encoding="utf-8")
+        face.write_text(guide.replace("/download/v", "/download/x")
+                        .replace(str(ensure_gost.SIZE), "9999")
+                        .replace(ensure_gost.DIGEST, "a" * 64), encoding="utf-8")
+        issues = conflicts.scan(self.root)
+        self.assertEqual([(i["file"], i["basis"]["field"]) for i in issues], [
+            ("SKILL.md", "URL"), ("references/printfont.md", "URL"),
+            ("references/printfont.md", "SIZE"), ("references/printfont.md", "DIGEST")])
+        self.assertTrue(all(i["code"] == "font-source" and "rule" not in i for i in issues))
 
     def test_profile_is_itself_corrupted(self):
         (self.ref/"profile.md").write_text(
