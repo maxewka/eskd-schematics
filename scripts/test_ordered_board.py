@@ -20,6 +20,49 @@ class Files(unittest.TestCase):
         self.root = Path(tmp.name)
 
 class Cases(Files):
+    def test_signal_names_only_for_equal_groups(self):
+        import compare_xml as cx
+        inputs = [
+            ("/bank/CTRL", "Net-(S1-CLK/IN)", "name_lost"),
+            ("Net-(S2-CLK/IN)", "OSC", "name_added"),
+            ("PWR", "RET", "name_changed"),
+            ("Net-(A-1)", "/io/Net-(A-3)", "auto"),
+            ("unconnected-(U7-Pad2)", "Net-(U2-Pad2)", "auto_kind_changed"),
+            ("/io/CLEAR", "CLEAR", "path_only"),
+        ]
+        before = {(('A', str(i)),): a for i, (a, _, _) in enumerate(inputs)}
+        after = {(('A', str(i)),): b for i, (_, b, _) in enumerate(inputs)}
+        before[(("X1", "3"), ("X2", "7"))] = "TEST"
+        after[(("X1", "3"),)] = "TEST"
+        after[(("X2", "7"),)] = "Net-(X2-7)"
+        s = cx.signal_review(before, after)
+        self.assertEqual((s['matched_groups'],s['unmatched_before'],s['unmatched_after']), (6,1,2))
+        self.assertEqual(s["counts"], {item[2]:1 for item in inputs})
+        self.assertEqual(len(s["inspect"]), 4)
+        self.assertEqual(s['inspect'][0], dict(change="name_lost", before="/bank/CTRL",
+                         after="Net-(S1-CLK/IN)", sample_pin=("A","0"), contacts=1))
+
+    def test_summary_is_strict(self):
+        import json
+        import subprocess
+        import sys
+        import compare_xml as cx
+        xml = ('<export><components><comp ref="J1"><units><unit><pins><pin num="1"/>'
+               '</pins></unit></units></comp></components><nets><net name="CLOCK" code="1">'
+               '<node ref="J1" pin="1" pintype="output"/></net></nets></export>')
+        a, b = self.root / "a.xml", self.root / "b.xml"
+        a.write_text(xml, encoding="utf-8")
+        b.write_text(xml.replace("CLOCK", "Net-(J1-1)").replace("output", "input"), encoding="utf-8")
+        for flags in ([], ["--brief"], ["--brief","--ignore-sheet-path"]):
+            p = subprocess.run([sys.executable, cx.__file__, str(a), str(b), *flags],
+                               capture_output=True, check=False)
+            self.assertEqual(p.returncode, 1)
+            data = json.loads(p.stdout)
+            self.assertFalse(data["ok"])
+            self.assertEqual(data["signal_review"]["counts"], {"name_lost":1})
+            self.assertEqual(data["pin_changes"], dict(missing=0,added=0,function=0,type=1))
+            self.assertEqual(data['error_count'] if flags else len(data['errors']), 2)
+
     def test_independent_private_and_public(self):
         path = self.root / "example.kicad_sch"
         path.write_text('''(kicad_sch (symbol
@@ -143,6 +186,40 @@ class Review(Files):
         self.assertEqual(brief({"review":moves})["page_order_to_review"], [
             dict(sheet="1",pdf_page="2",sections=["Q8.1"]),
             dict(sheet="2",pdf_page="1",sections=["Q9.1"])])
+
+    def test_anchored_stroke_to_print(self):
+        try:
+            import fitz
+        except ImportError:
+            self.skipTest("requires PyMuPDF")
+        path = self.root / "example.kicad_sch"
+        path.write_text('(kicad_sch (uuid root) (sheet_instances (path "/" (page "1")))' +
+                        self.primary("Q8", 1) + ')', encoding="utf-8")
+        svg = self.root / "fresh.svg"
+        svg.write_text('''<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm"
+          viewBox="0 0 210 297"><g>
+          <text x="20" y="13.5" textLength="16" font-size="4" text-anchor="middle">VT1</text>
+          <g class="stroked-text"><desc>VT1</desc><path d="M12 12 L14 13"/></g>
+          </g></svg>''',encoding="utf-8")
+        pdf = self.root / "proof.pdf"
+        def run(x, *, label="VT1", with_svg=True):
+            with fitz.open() as doc:
+                page = doc.new_page()
+                page.insert_text((x/papertrace.MM - fitz.get_text_length(label,fontsize=9)/2,
+                                  12/papertrace.MM+3),label,fontsize=9)
+                doc.save(pdf)
+            hits = []
+            _, out = papertrace.printed_aliases(path, {"Q8":"VT1"}, "Позиция", pdf,
+                svgs=[svg] if with_svg else [], via_svg=hits)
+            return len(hits),[x["code"] for x in out]
+        self.assertEqual(run(20),(1,[]))
+        for report in (run(20,with_svg=False), run(21), run(20,label="VT2")):
+            self.assertEqual(report,(0,["print_anchor"]))
+        svg.write_text(svg.read_text(encoding="utf-8").replace("<g>",'<g transform="scale(2)">'),
+                       encoding="utf-8")
+        self.assertEqual(run(20),(0,["print_anchor"]))
+        with self.assertRaisesRegex(ValueError,"SVG"):
+            papertrace.printed_aliases(path, {"Q8":"VT1"}, "Позиция", pdf, svgs=[svg,svg])
 
     def test_connector_under_board_reference(self):
         try:

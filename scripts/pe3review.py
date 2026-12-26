@@ -197,7 +197,7 @@ def check_connectors(root, names, groups, ink, profile, report):
 
 
 def review(xml, *, aliases=None, table=None, root=None, position_field="Reference", pdf=None,
-           contacts=None):
+           contacts=None, svgs=()):
     raw, pins, nets = compare_xml.load(xml, component_fields=EXTRA if table is not None else ())
     names, starts = numbering(raw, aliases or {})
     parts = {names[r]: part for r, part in raw.items()}
@@ -222,13 +222,17 @@ def review(xml, *, aliases=None, table=None, root=None, position_field="Referenc
         report["quantity_column"] = sum(x.quantity for x in items)
         report["zero_quantity"] = [k for k, v in rows.items() if not v.quantity]
     report["candidates_to_review"] = list(candidates(parts, groups, rows))
+    if svgs and (root is None or pdf is None):
+        raise ValueError("--svg требует --root и --pdf")
     if contacts is not None and (root is None or pdf is None):
         raise ValueError("--contacts требует --root и --pdf")
     if root is not None:
         import papertrace
-        ink = {}
+        ink, rescued = {}, []
         checked, findings = papertrace.printed_aliases(root.resolve(), names, position_field, pdf,
-                                                       table_ink=ink)
+                                                       table_ink=ink, svgs=svgs, via_svg=rescued)
+        if svgs:
+            report["svg_anchors"] = rescued
         if pdf is not None:
             check_connectors(root.resolve(), names, groups, ink, contacts, report)
         report["sections"] = checked
@@ -260,6 +264,8 @@ def brief(report):
     pages = [dict(sheet=sheet, pdf_page=page, sections=refs)
              for (sheet, page), refs in moves.items()]
     reduced = {key:v for key,v in report.items() if key != "contact_rows"}
+    if "svg_anchors" in reduced:
+        reduced["svg_anchors"] = len(reduced["svg_anchors"])
     return dict(reduced, review=rest, review_by_code=dict(refs), fields_to_review=grouped,
                 page_order_to_review=pages)
 
@@ -274,6 +280,8 @@ def main():
     cli.add_argument("--brief", action="store_true", help="Сгруппировать однотипные замечания")
     cli.add_argument("--root", type=Path, help="Корень той же схемы для проверки печатного поля")
     cli.add_argument("--field", default="Reference", help="Поле позиции на Э3, например Позиция")
+    cli.add_argument("--svg", type=Path, action="append", default=[],
+                     help="Свежий прямой экспорт SVG KiCad, повтори параметр для каждого листа")
     cli.add_argument("--contacts", type=Path, help="Ожидаемые надписи соединителей в обозначениях Э3")
     cli.add_argument("--pdf", type=Path, help="PDF Э3 в порядке отдельных листов 1…N, нужен PyMuPDF")
     args = cli.parse_args()
@@ -282,7 +290,7 @@ def main():
         if args.map and not aliases:
             raise ValueError("Задана пустая таблица соответствия")
         report = review(args.xml, aliases=aliases, table=args.table, root=args.root,
-                        position_field=args.field, pdf=args.pdf, contacts=args.contacts)
+                        position_field=args.field, pdf=args.pdf, contacts=args.contacts, svgs=args.svg)
     except (ValueError, KeyError, OSError, csv.Error, ET.ParseError, ImportError) as err:
         cli.error(str(err))
     print(json.dumps(brief(report) if args.brief else report, ensure_ascii=False,

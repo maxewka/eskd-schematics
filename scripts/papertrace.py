@@ -61,7 +61,55 @@ def _ink_positions(pdf, count, table_ink):
     return data
 
 
-def printed_aliases(root, names, key="Reference", pdf=None, *, table_ink=None):
+def _stroke_anchors(path):
+    """Centres from a fresh unmodified KiCad SVG in mm. Never use as proof of ink."""
+    import xml.etree.ElementTree as ET
+    root = ET.parse(path).getroot()
+    view = root.get("viewBox", "").split()
+    if (not root.tag.endswith("}svg") or len(view) != 4 or list(map(float, view[:2])) != [0, 0]
+            or not all(root.get(k, "").endswith("mm") and
+                       abs(float(root.get(k)[:-2]) - float(q)) < .01
+                       for k, q in zip(("width", "height"), view[2:]))):
+        raise ValueError(f"{path}. Нужен свежий SVG KiCad без масштаба и смещения")
+    boxes = defaultdict(set)
+    stack = [root]
+    while stack:
+        node = stack.pop()
+        if node.get("transform"):
+            continue
+        previous = None
+        for child in node:
+            if (previous is not None and previous.tag.endswith("}text") and
+                    previous.get("text-anchor") == "middle" and not previous.get("transform")
+                    and child.get("class") == "stroked-text" and not child.get("transform")
+                    and child.findtext("{*}desc") == previous.text and child.find("{*}path") is not None
+                    and re.fullmatch(r"[A-Z]+[0-9]+(?:[A-Z]|[.][0-9]+)?[*]?", previous.text or "")):
+                x, y, w, em = [float(previous.get(k, "nan"))
+                               for k in ("x", "y", "textLength", "font-size")]
+                if all(math.isfinite(v) for v in (x,y,w,em)) and min(w,em) > 0:
+                    boxes[previous.text].add((x, y - .375 * em, w))
+            previous = child
+            if len(child) and child.get("class") != "stroked-text":
+                stack.append(child)
+    return boxes
+
+
+def _stroke_match(boxes, x, y, ink, suffix, literal):
+    # For horizontal stroke fields, the CAD anchor is at the left, right
+    # or centre. Changing the face may move the edge while keeping the centre.
+    # All tolerances describe a file comparison. They are not drawing norms.
+    expected = [(s, a, b) for s, spans in boxes.items() if s.removesuffix("*") in suffix
+                and (literal is None or s == literal) for a, b, w in spans
+                if min(abs(a - x + side*w) for side in (-.5, 0, .5)) <= .05 and abs(y-b) <= .05]
+    if len(expected) != 1:
+        return []
+    label, cx, cy = expected[0]
+    return [i for i, (s, a, b, c, d) in enumerate(ink) if s == label
+            and abs((a+c)/2 - cx) <= .5 and abs((b+d)/2 - cy) <= .5]
+
+
+def printed_aliases(root, names, key="Reference", pdf=None, *, table_ink=None, svgs=(),
+                    via_svg=None):
     """Compare the independently supplied position map to every sheet occurrence."""
     from projectaudit import hierarchy
     sheets, parts = hierarchy(root)
@@ -70,6 +118,9 @@ def printed_aliases(root, names, key="Reference", pdf=None, *, table_ink=None):
     ink = _ink_positions(pdf, len(sheets), table_ink) if pdf is not None else None
     if ink is not None and sorted(s["page"] for s in sheets) != sorted(ink):
         raise ValueError("Для проверки PDF нужна сквозная нумерация листов Э3 от 1 до N")
+    if svgs and (ink is None or len(svgs) != len(sheets)):
+        raise ValueError("Для --svg укажи PDF и один SVG на каждый лист в порядке нумерации")
+    strokes = {str(n): _stroke_anchors(path) for n, path in enumerate(svgs, 1)}
     issues, cache, used = [], {}, set()
     by_label = defaultdict(list)
     for page, data in (ink or {}).items():
@@ -109,6 +160,11 @@ def printed_aliases(root, names, key="Reference", pdf=None, *, table_ink=None):
                     if a - 2 <= x <= c + 2 and b - 2 <= y <= d + 2]
             hits = [i for i, s in near if s.removesuffix("*") in suffix and
                     (key.casefold() == "reference" or s == raw)]
+            if not near and page in strokes and point["angle"] % 360 == 0:
+                literal = None if key.casefold() == "reference" else raw
+                hits = _stroke_match(strokes[page], x, y, ink[page], suffix, literal)
+                if len(hits) == 1 and (page, hits[0]) not in used and via_svg is not None:
+                    via_svg.append(dict(loc))
             if len(hits) != 1 or (page, hits[0]) in used:
                 other = {p for label in suffix for p, s, a, b, c, d in by_label[label]
                          if p != page and (key.casefold() == "reference" or s == raw)

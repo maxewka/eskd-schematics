@@ -123,6 +123,36 @@ def kind(name, ignore_path):
     return ('named', name.rsplit('/', 1)[-1] if ignore_path else name)
 
 
+def signal_review(before, after):
+    """Describe naming differences only between identical sets of terminals."""
+    unchanged_groups = before.keys() & after.keys()
+    tally = collections.Counter()
+    inspect = []
+    for group in sorted(unchanged_groups):
+        old, new = before[group], after[group]
+        if old == new:
+            continue
+        a, b = kind(old, True), kind(new, True)
+        if a[0] == b[0] == 'auto':
+            category = 'auto' if a == b else 'auto_kind_changed'
+        elif a[0] == 'auto':
+            category = 'name_added'
+        elif b[0] == 'auto':
+            category = 'name_lost'
+        elif a == b:
+            category = 'path_only'
+        else:
+            category = 'name_changed'
+        tally[category] += 1
+        if category not in ('path_only', 'auto'):
+            inspect.append(dict(change=category, before=old, after=new, sample_pin=group[0],
+                                contacts=len(group)))
+    return dict(matched_groups=len(unchanged_groups),
+                unmatched_before=len(before) - len(unchanged_groups),
+                unmatched_after=len(after) - len(unchanged_groups),
+                counts=dict(sorted(tally.items())), inspect=inspect)
+
+
 def compare(args):
     p1, pins1, g1 = load(args.original)
     p2, pins2, g2 = load(args.updated)
@@ -152,14 +182,20 @@ def compare(args):
                     errors.append(f'{label} {k} {a[k]!r} -> {b[k]!r}')
 
     diff({translate[k]: v for k, v in p1.items()}, p2, 'Позиция')
-    diff({(translate[r], pin): v for (r, pin), v in pins1.items()}, pins2, 'Вывод')
+    pins = {(translate[ref], pin): value for (ref, pin), value in pins1.items()}
+    diff(pins, pins2, 'Вывод')
     # The key is the entire set of linked terminals, not XML net numbers or strings.
     # This catches splits, joins and exchanged pins, including singleton NC terminals.
     old_groups = {tuple(sorted((translate[r], pin) for r, pin in group)): name
                   for group, name in g1.items()}
     norm = lambda groups: {group: kind(name, args.ignore_sheet_path) for group, name in groups.items()}
     diff(norm(old_groups), norm(g2), 'Цепь')
+    common = pins.keys() & pins2.keys()
+    pin_changes = dict(missing=len(pins) - len(common), added=len(pins2) - len(common),
+                       function=sum(pins[k][0] != pins2[k][0] for k in common),
+                       type=sum(pins[k][1] != pins2[k][1] for k in common))
     return dict(ok=not errors, components=len(p1),
+                signal_review=signal_review(old_groups, g2), pin_changes=pin_changes,
                 renamed=sum(r != translate[r] for r in p1),
                 dnp=sorted(r for r in p1 if p1[r]['dnp']),
                 exclude_from_bom=sorted(r for r in p1 if p1[r]['exclude_from_bom']),
@@ -176,6 +212,8 @@ def main():
     parser.add_argument('csv', nargs='?', type=Path)
     parser.add_argument('--old', default='old')
     parser.add_argument('--new', default='new')
+    parser.add_argument('--brief', action='store_true',
+                        help='Сводка расхождений и имён. Код возврата сохраняется')
     parser.add_argument('--ignore-sheet-path', action='store_true',
                         help='Допустить переименование листов с сохранением имён сигналов')
     args = parser.parse_args()
@@ -184,7 +222,9 @@ def main():
     except (ValueError, KeyError, ET.ParseError, OSError, csv.Error) as exc:
         print(json.dumps({'ok': False, 'invalid': str(exc)}, ensure_ascii=False), file=sys.stderr)
         return 2
-    print(json.dumps(result, indent=2, ensure_ascii=False))
+    if args.brief:
+        result['error_count'] = len(result.pop('errors'))
+    print(json.dumps(result, indent=None if args.brief else 2, ensure_ascii=False))
     return 0 if result['ok'] else 1
 
 
