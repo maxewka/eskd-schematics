@@ -159,7 +159,7 @@ class Assembly(unittest.TestCase):
     @unittest.skipUnless(shutil.which("inkscape"),"Inkscape required")
     def test_pdf(self):
         out = self.root/"Печатный узел"
-        import fitz
+        import pymupdf as fitz
         from printfont import check_face
         with patch("pe3pdf.FONTS", ()):
             data = pcba.build(BOARD,PLAN,out)

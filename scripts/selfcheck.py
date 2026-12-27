@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -11,20 +12,36 @@ ROOT=Path(__file__).resolve().parents[1]
 
 
 def run(out, native=False, clearance=False, office=False, font=None):
-    import fitz
+    import pymupdf as fitz
+    import ensure_gost
+    import printfont
     from pdfcheck import inspect, check_frame, read_version
 
+    # Do not let a child renderer initiate a download during the offline check.
+    # The explicit trial face is also the default for the RLC XLSX and its proof.
+    if font:
+        font = font.expanduser().resolve()
+        face = font
+    else:
+        try:
+            face = ensure_gost.ensure(offline=True)
+        except FileNotFoundError as err:
+            raise FileNotFoundError(f"{err}. Подготовь шрифт командой python -B scripts/ensure_gost.py "
+                                    "или укажи локальный TTF через --font") from err
+    if not face.is_file():
+        raise ValueError(f"Нет файла шрифта {face}")
+    env = dict(os.environ, ESKD_GOST_FONT=str(face))
     out=out.resolve()
     out.mkdir(parents=True,exist_ok=False)
     work=out/"kicad-rc"
     log=out/"commands.log"
     checks=[]
-    def execute(title,*cmd):
+    def execute(title,*cmd,timeout=420):
         with log.open("ab") as stream:
             stream.write(("\n"+title+"\n").encode())
             stream.flush()
             subprocess.run([str(s) for s in cmd],stdout=stream,stderr=subprocess.STDOUT,
-                           check=True,timeout=420,cwd=out)
+                           check=True,timeout=timeout,cwd=out,env=env)
         checks.append(title)
         print("OK",title,flush=True)
     def script(name,*args):
@@ -42,7 +59,9 @@ def run(out, native=False, clearance=False, office=False, font=None):
             if notes:
                 raise ValueError(f"{path.name}. "+", ".join(notes))
     demo=ROOT/"examples"
-    execute("unittest",sys.executable,"-B","-m","unittest","discover","-s",ROOT/"scripts","-p","test_*.py")
+    # Hundreds of separate CAD, rasterisation and rendering tests run in this one command.
+    execute("unittest",sys.executable,"-B","-m","unittest","discover","-s",ROOT/"scripts","-p","test_*.py",
+            timeout=1800)
     script("lookup","--standard","2.702","--clause","5.3.28")
     script("codes","--pe3",demo/"rlc/PE3.csv")
     script("structure",demo/"structure.json",out/"E1.svg","--pdf",out/"E1.pdf")
@@ -69,12 +88,15 @@ def run(out, native=False, clearance=False, office=False, font=None):
         raise ValueError("Различаются размеченный SVG и пример RLC")
     script("release",demo/"rlc",out/"rlc","--visual","--strict",*(["--kicad"] if native else []))
     script("release","--verify",out/"rlc")
+    with fitz.open(out/"rlc/Review/review.pdf") as reviewed:
+        printfont.check_face(reviewed, printfont.describe(face)["postscript"])
     if office:
         proof=out/"office"
         proof.mkdir()
         execute("LibreOffice","soffice","-env:UserInstallation="+(out/"profile").as_uri(),
                 "--headless","--convert-to","pdf","--outdir",proof,out/"rlc/PE3.xlsx")
         document(proof/"PE3.pdf","A4","PE3","1")
+        script("officeproof",demo/"rlc/PE3.csv",out/"rlc/PE3.xlsx",proof/"PE3.pdf","--font",face)
     script("projectaudit",demo/"kicad-rc/rc.kicad_sch",out/"audit-rc")
     info=json.loads((out/"rlc/checks.json").read_text(encoding="utf-8"))
     if info["warnings"] or info["values_checked"]!=29:
@@ -199,15 +221,39 @@ def run(out, native=False, clearance=False, office=False, font=None):
             script("demo_issue",twin)
             script("issue",twin/"twin.kicad_sch",draft,"--compact","--store",out/"norm-cache",
                    "--title",twin/"title.json","--font",font)
-            script("verifyissue",draft,"--deep","--font",font,"--archive",out/"draft.zip","--html",out/"draft.html")
+            script("verifyissue",draft,"--deep","--font",font,"--source",twin/"twin.kicad_sch",
+                   "--archive",out/"draft.zip","--html",out/"draft.html")
             report=json.loads((draft/"checks.json").read_text(encoding="utf-8"))
             if (len(report["drawings"])!=3 or len(report["trace"])!=8 or
                     any(event["level"]=="conflict" for event in report["events"])):
                 raise ValueError("Проверь печать двух экземпляров одного узла")
+            # One shared E3, a separate PE3 and no electrical change after transfer.
+            import issuedelta
+            moved=out/"twin-02"
+            second=out/"issue-02"
+            shutil.copytree(twin,moved)
+            title=moved/"title.json"
+            details=json.loads(title.read_text(encoding="utf-8"))
+            details.update(pe3_code="ПРИМЕР-02ПЭ3",pe3_version="3")
+            title.write_text(json.dumps(details,ensure_ascii=False),encoding="utf-8")
+            root=moved/"twin.kicad_sch"
+            script("issue",root,second,"--compact","--store",out/"norm-cache","--title",title,"--font",font)
+            script("verifyissue",second,"--deep","--font",font,"--source",root,"--against",draft,"--json")
+            script("issuedelta",draft,second,"--json")
+            latest=issuedelta.read(second)
+            delta=issuedelta.compare(issuedelta.read(draft),latest)
+            listing=latest.report["list_identity"]
+            if (delta["status"]!="publication" or delta["print_fields"]!=["list_identity"]
+                    or delta["changed_inputs"]!=["title"] or listing["code"]!=details["pe3_code"]
+                    or listing["version"]!=details["pe3_version"]
+                    or any(event["level"]=="conflict" for event in latest.report["events"])):
+                raise ValueError("При смене исполнения ПЭ3 проверь реквизиты Э3 и электрические связи")
         script("retitle",demo/"rlc",demo/"title.json",out/"reissued-src","--font",font)
         script("release",out/"reissued-src",out/"reissued","--font",font,"--visual","--strict",
                *(["--kicad"] if native else []))
         script("release","--verify",out/"reissued")
+        with fitz.open(out/"reissued/Review/review.pdf") as reviewed:
+            printfont.check_face(reviewed, printfont.describe(font)["postscript"])
         script("changes",out/"rlc",out/"reissued",out/"diff")
         diff=json.loads((out/"diff/changes.json").read_text(encoding="utf-8"))
         if diff["parts"] or diff["positions"] or diff["topology_changed"] or diff["renamed_nets"]:
@@ -223,15 +269,28 @@ def run(out, native=False, clearance=False, office=False, font=None):
     print("Сохранены контрольные примеры и журнал в",out)
 
 
-if __name__=="__main__":
+def main(argv=None):
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument("out",type=Path,help="Новый каталог результатов")
     cli.add_argument("--kicad",action="store_true",help="Дополнительно выполнить ERC и экспорт в KiCad 9+")
     cli.add_argument("--clearance",action="store_true",help="Дополнительно проверить просветы УГО с NumPy и SciPy")
     cli.add_argument("--office",action="store_true",help="Проверить печать ПЭ3 XLSX в LibreOffice")
     cli.add_argument("--font",type=Path,help="Дополнительно перевыпустить пример с новым штампом и заданным TTF")
-    args=cli.parse_args()
+    args=cli.parse_args(argv)
+    log = args.out / "commands.log"
+    previous = args.out.exists() or args.out.is_symlink()
     try:
         run(args.out,args.kicad,args.clearance,args.office,args.font)
     except (OSError,ValueError,ImportError,subprocess.SubprocessError) as err:
-        sys.exit(f"Проверка прервана. {err}. Проверь зависимости и журнал {args.out/'commands.log'}")
+        hint = ""
+        if previous:
+            hint = ". Укажи новый каталог результатов"
+        elif log.is_file():
+            hint = f". Проверь журнал {log}"
+        print(f"Проверка прервана. {err}{hint}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__=="__main__":
+    sys.exit(main())

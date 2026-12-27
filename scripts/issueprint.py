@@ -1,7 +1,7 @@
 """Independent stamp, lettering and per-sheet checks for the KiCad issue command."""
 from collections import defaultdict
 import re
-import fitz
+import pymupdf as fitz
 
 import gostcheck
 import listcheck
@@ -25,8 +25,11 @@ def make_list(stage, cfg, font, compact, trace):
         mod.generate(table,stage/('PE3.'+ext),font_path=font,compact=compact,**cfg)
     listpdf.check(table,stage/'PE3.pdf',compact=compact,font_path=font)
     listcheck.check(table,stage/'PE3.xlsx')
-    # readback accepts the companion E3 code and derives PE3 from it.
-    cfg["code"]=cfg["code"][:-3]+"Э3"
+    # Keep the draft placeholder supported when no designation is known.
+    if cfg["code"] == "ПЭ3":
+        cfg["code"]="Э3"
+    else:
+        cfg["pe3_code"]=cfg["code"]
     count=locate(table,font,compact,trace)
     readback.check_workbook(stage/'PE3.xlsx',cfg,count,font)
     with fitz.open(stage/'PE3.pdf') as doc:

@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
-import fitz
+import pymupdf as fitz
 import functional
 import structure
 from ensure_gost import ensure

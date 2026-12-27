@@ -5,7 +5,7 @@ import sys
 import tempfile
 import unittest
 
-import fitz
+import pymupdf as fitz
 
 import pdfcheck
 import printcheck

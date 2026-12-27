@@ -45,6 +45,35 @@ class RetitleTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.run_copy()
 
+    def test_independent_list_fields(self):
+        self.run_copy(code="АБВГ.468100.001-01Э3", version="2",
+                      pe3_code="АБВГ.468100.001-02ПЭ3", pe3_version="3")
+        cfg = json.loads((self.out/"project.json").read_bytes())
+        self.assertEqual((cfg["pe3_code"], cfg["pe3_version"]), ("АБВГ.468100.001-02ПЭ3", "3"))
+        labels = [el.text for el in ET.parse(self.out/"E3.svg").findall(".//{*}text")]
+        self.assertEqual(labels.count(cfg["code"]), 2)
+        self.assertNotIn(cfg["pe3_code"], labels)
+        # A change in the drawing version alone leaves explicitly selected list fields intact.
+        same = retitle._settings(cfg, {"code":cfg["code"], "version":"4"})
+        self.assertEqual((same["pe3_code"], same["pe3_version"]), (cfg["pe3_code"], "3"))
+        with self.assertRaisesRegex(ValueError, "pe3_code"):
+            retitle._settings(cfg, {"code":"НОВЫЙ Э3"})
+        with self.assertRaisesRegex(ValueError, "pe3_version"):
+            retitle._settings(cfg, {"code":"НОВЫЙ Э3", "pe3_code":"НОВЫЙ ПЭ3"})
+        again = retitle._settings(cfg, {"code":"НОВЫЙ Э3", "pe3_code":cfg["pe3_code"]})
+        self.assertEqual(again["pe3_version"], "3")
+
+    def test_bad_list_fields(self):
+        for opts in (dict(pe3_code="X Э3"), dict(pe3_code="ПЭ3"), dict(pe3_code=None),
+                     dict(pe3_version=""), dict(pe3_version="1234"), dict(pe3_version=2)):
+            with self.subTest(opts=opts), self.assertRaises(ValueError):
+                self.run_copy(**opts)
+            self.assertFalse(self.out.exists())
+        self.fields.write_text('{"code":"X Э3","pe3_version":"1","pe3_version":"2"}', encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "Повтор поля pe3_version"):
+            retitle.build(self.src, self.fields, self.out)
+        self.assertFalse(self.out.exists())
+
     @unittest.skipUnless(any(p.is_file() for p in FONTS), "Требуется OSIFont")
     def test_stamp_only_in_config(self):
         stamp = {"developer":"Автор А.", "group":"А-01"}

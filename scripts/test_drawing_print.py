@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-import fitz
+import pymupdf as fitz
 from fontTools.ttLib import TTFont
 from drawing_print import PrintCircuit, centred_span, check_print, print_settings
 from ensure_gost import DIGEST, ensure

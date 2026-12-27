@@ -492,7 +492,7 @@ def build(project, out, reference=None, cli="kicad-cli", font=None):
         source.write(xml,encoding="utf-8",xml_declaration=True)
         import kicadprint
         lettering = kicadprint.export(folder/sch, folder/"native.pdf", font, cli)
-        import fitz
+        import pymupdf as fitz
         from connectorcheck import inspect as inspect_tables
         import nativeink
         with fitz.open(folder/"native.pdf") as doc:

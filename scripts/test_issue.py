@@ -1,5 +1,7 @@
 """End-to-end on two instances of one child without a remote project, portal or font download."""
 from hashlib import sha256
+from contextlib import redirect_stdout, redirect_stderr
+from io import StringIO
 import json
 from pathlib import Path
 import shutil
@@ -72,6 +74,70 @@ class IssuedDraft(unittest.TestCase):
         verifyissue.deep_check(self.folder,report,self.font)
         self.assertFalse((self.work/"unused").exists())
 
+    def test_source_can_age_after_a_consistent_draft(self):
+        project = self.work/"Перенос"
+        shutil.copytree(self.source.parent, project)
+        root = project/self.source.name
+        out = self.work/"stale-sources.zip"
+        command = [str(self.folder), "--source", str(root), "--font", str(self.font)]
+        with redirect_stdout(StringIO()) as success:
+            self.assertEqual(verifyissue.main(command), 0)
+        self.assertTrue(json.loads(success.getvalue().splitlines()[0])["source_check"]["ok"])
+        change = project/"filter.kicad_sch"
+        change.write_bytes(change.read_bytes()+b"\n")
+        # All files in the closed bundle are still internally consistent.
+        verifyissue.manifest(self.folder)
+        with redirect_stdout(StringIO()) as failure, redirect_stderr(StringIO()):
+            self.assertEqual(verifyissue.main(command+["--archive", str(out)]), 1)
+        state = json.loads(failure.getvalue())["source_check"]
+        self.assertEqual(state["current"]["changed"], ["sch/filter.kicad_sch"])
+        self.assertFalse(out.exists())
+        with redirect_stdout(StringIO()) as failure_json:
+            self.assertEqual(verifyissue.main(command+["--json","--archive",str(out)]), 1)
+        summary = json.loads(failure_json.getvalue())
+        self.assertEqual(summary["source_check"], state)
+        self.assertTrue(summary["manifest"])
+        self.assertFalse(summary["archived"])
+        self.assertFalse(out.exists())
+
+    def test_save_while_packaging_prevents_both_deliveries(self):
+        project=self.work/"При передаче"
+        shutil.copytree(self.source.parent, project)
+        archive,html=self.work/"draft-stale.zip",self.work/"draft-stale.html"
+        write=verifyissue.archive
+        def save(folder, path):
+            write(folder,path)
+            child=project/"filter.kicad_sch"
+            child.write_bytes(child.read_bytes()+b"\n")
+        command=[str(self.folder),"--source",str(project/self.source.name),"--font",str(self.font),
+                 "--archive",str(archive),"--html",str(html),"--json"]
+        with patch.object(verifyissue,"archive",side_effect=save), redirect_stdout(StringIO()) as data:
+            self.assertEqual(verifyissue.main(command),1)
+        result=json.loads(data.getvalue())
+        self.assertEqual(result["source_check"]["current"]["changed"],["sch/filter.kicad_sch"])
+        self.assertFalse(result["source_check"]["ok"])
+        self.assertFalse(result["archived"] or result["html"])
+        self.assertFalse(archive.exists() or html.exists())
+
+    def test_json_never_implies_unrequested_coverage(self):
+        args=[str(self.folder),"--json"]
+        with redirect_stdout(StringIO()) as data:
+            self.assertEqual(verifyissue.main(args+["--against",str(self.folder)]),0)
+        state=json.loads(data.getvalue())
+        self.assertEqual(state["changes"]["updated"],{})
+        self.assertTrue(state["manifest"])
+        self.assertFalse(state["deep"])
+        self.assertIsNone(state["source_check"])
+        self.assertEqual(state["findings"],len(self.warnings))
+        with redirect_stdout(StringIO()) as data:
+            self.assertEqual(verifyissue.main(args+["--strict"]),1)
+        self.assertEqual(json.loads(data.getvalue())["exit_code"],1)
+        with redirect_stdout(StringIO()) as data:
+            self.assertEqual(verifyissue.main([str(self.work/"absent"),"--json"]),2)
+        state=json.loads(data.getvalue())
+        self.assertFalse(state["manifest"])
+        self.assertTrue(state["error"])
+
     def test_wrong_table_printed_value_and_board(self):
         src=demo_issue.generate(self.work/"wrong_source")
         sch=src.with_name("filter.kicad_sch")
@@ -105,6 +171,26 @@ class IssuedDraft(unittest.TestCase):
         self.assertGreater(data["drc"]["summary"]["total"],0)
         self.assertGreater(data["membership"]["shared"],1)
         verifyissue.deep_check(out,report,self.font)
+
+    def test_common_drawing_and_individual_list(self):
+        project = self.work/"Группа"
+        shutil.copytree(self.source.parent, project)
+        title=project/"title.json"
+        data=json.loads(title.read_text(encoding="utf-8"))
+        data.update(code="УЧ.01-01Э3",pe3_code="УЧ.01-02ПЭ3",version="1",pe3_version="3")
+        title.write_text(json.dumps(data,ensure_ascii=False),encoding="utf-8")
+        out=self.work/"Вариант"
+        issue.build(self.arguments(project/self.source.name,out))
+        report=verifyissue.manifest(out)
+        verifyissue.deep_check(out,report,self.font)
+        self.assertNotIn("pe3_code",report["identity"])
+        self.assertNotIn("pe3_version",report["identity"])
+        for key,code,ver in (("drawings",data["code"],"1"), ("lists",data["pe3_code"],"3")):
+            for page in report[key]:
+                self.assertEqual(page["version"],ver)
+                self.assertEqual(page["code"].replace(" ",""),code)
+        warnings={e["code"] for e in report["events"] if e["where"]=="ПЭ3"}
+        self.assertTrue({"code","version"} <= warnings)
 
     def test_snapshot_and_abort(self):
         with self.assertRaises(FileExistsError):

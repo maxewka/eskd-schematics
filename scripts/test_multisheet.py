@@ -7,9 +7,10 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from circuit import Circuit
-from multisheet import build, check, port, verify_package, _sources, _check_links, _caption_boxes
+from multisheet import build, check, port, verify_package, _sources, _check_links, _caption_boxes, _review
 from pe3pdf import FONTS
 
 DEMO = Path(__file__).resolve().parents[1] / "examples" / "multisheet"
@@ -31,8 +32,43 @@ class MultisheetTests(unittest.TestCase):
     def test_reference(self):
         result = check(self.project)
         self.assertEqual(result["counts"], dict(parts=9, pins=18, nets=6, transitions=2, sheets=2))
+        self.assertEqual((result["pe3_code"], result["pe3_version"]), ("ПРИМЕР ПЭ3", "1"))
         self.assertEqual(result["values_checked"], 7)
         self.assertEqual(result["sheets"][1]["transitions"][1]["caption"], "ОБЩ (1)")
+
+    def test_explicit_list_identity(self):
+        path = self.project / "project.json"
+        cfg = json.loads(path.read_bytes())
+        cfg.update(code="АБВГ.468100.001-01Э3", pe3_code="АБВГ.468100.001-02ПЭ3")
+        path.write_text(json.dumps(cfg), encoding="utf-8")
+        result = check(self.project)
+        self.assertEqual(result["pe3_code"], cfg["pe3_code"])
+        self.assertEqual(result["pe3_version"], cfg["version"])
+        for key, value in [("code", "ПРИМЕР Э3.1"), ("pe3_code", "ПРИМЕР ПЭ3.1"),
+                           ("pe3_code", "ПЭ3"), ("pe3_code", "ПРИМЕР Э3"),
+                           ("pe3_code", "ПРИМЕР ППЭ3"), ("pe3_code", "А\nБ ПЭ3"),
+                           ("pe3_code", None), ("pe3_version", 1), ("pe3_version", "")]:
+            with self.subTest(key=key, value=value), self.assertRaisesRegex(ValueError, key):
+                path.write_text(json.dumps({**cfg, key: value}), encoding="utf-8")
+                check(self.project)
+        path.write_text('{"pe3_code":"СТАРЫЙ ПЭ3",' + json.dumps(cfg)[1:], encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "Повтор поля pe3_code"):
+            check(self.project)
+
+    def test_wrong_review_bookmark(self):
+        import pymupdf as fitz
+        report = check(self.project)
+        report.update(pe3_code="ПРИМЕР-02 ПЭ3", pages_PE3=1)
+        for name, count in (("E3.pdf", 2), ("PE3.pdf", 1)):
+            with fitz.open() as doc:
+                for _ in range(count):
+                    doc.new_page()
+                doc.save(self.root / name)
+        original = fitz.Document.set_toc
+        def incorrect(doc, toc):
+            return original(doc, toc[:-1] + [[1, "ПРИМЕР ПЭ3", 3]])
+        with patch.object(fitz.Document, "set_toc", incorrect), self.assertRaisesRegex(ValueError, "закладок"):
+            _review(self.root, report)
 
     def test_editable_sources(self):
         fresh = self.root / "new"
@@ -95,7 +131,7 @@ class MultisheetTests(unittest.TestCase):
             check(self.project)
 
     def test_swapped_pdf_links(self):
-        import fitz
+        import pymupdf as fitz
         transitions = [{"xy": (31, y), "caption": f"OUT ({target})", "to": target}
                        for y, target in [(60, 2), (90, 3)]]
         with fitz.open() as doc:
@@ -114,7 +150,7 @@ class MultisheetTests(unittest.TestCase):
                     _check_links(saved[0], transitions)
 
     def test_pdf_caption_is_not_substring(self):
-        import fitz
+        import pymupdf as fitz
         with fitz.open() as doc:
             page = doc.new_page()
             page.insert_text((80, 160), "XOUT (2)")
@@ -210,12 +246,13 @@ class MultisheetTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("inkscape") and any(path.is_file() for path in FONTS),
                          "Нужны Inkscape и osifont")
     def test_unified_typeface_and_separate_versions(self):
-        import fitz
+        import pymupdf as fitz
         import hashlib
         path = self.project/"project.json"
         original = (self.project/"01.svg").read_bytes()
         cfg = json.loads(path.read_bytes())
-        cfg.update(pe3_version="3", stamp={"group":"Группа А", "developer":"Автор А."})
+        cfg.update(pe3_code="ПРИМЕР-02 ПЭ3", pe3_version="3",
+                   stamp={"group":"Группа А", "developer":"Автор А."})
         path.write_text(json.dumps(cfg), encoding="utf-8")
         out = self.root/"docs"
         font = next(p for p in FONTS if p.is_file())
@@ -227,9 +264,21 @@ class MultisheetTests(unittest.TestCase):
         self.assertEqual(len(list(out.glob("E3-*-print.svg"))), 2)
         self.assertFalse(list(out.glob("*.ttf")))
         self.assertEqual(original, (self.project/"01.svg").read_bytes())
+        from openpyxl import load_workbook
+        from pdfcheck import read_version
+        with fitz.open(out/"PE3.pdf") as listing:
+            self.assertTrue(listing[0].search_for(cfg["pe3_code"]))
+            self.assertEqual(read_version(listing[0], "PE3"), "3")
+        book = load_workbook(out/"PE3.xlsx")
+        self.addCleanup(book.close)
+        self.assertIn(cfg["pe3_code"], [cell.value for cell in book.active[36]])
         with fitz.open(out/"Review.pdf") as doc:
             self.assertEqual(len(doc), 3)
             self.assertEqual([x[-1] for x in doc.get_toc()], [1,1,2,3])
+            self.assertEqual(doc.get_toc()[0], [1, cfg["code"], 1])
+            self.assertEqual(doc.get_toc()[-1], [1, cfg["pe3_code"], 3])
+            self.assertEqual(read_version(doc[0], "E3"), cfg["version"])
+            self.assertTrue(doc[2].search_for(cfg["pe3_code"]))
             self.assertTrue(all(doc[i].search_for("Автор А.") for i in [0,2]))
             self.assertFalse(doc[1].search_for("Автор А."))
         for filename, digest in data["sha256"].items():
@@ -246,7 +295,7 @@ class MultisheetTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("inkscape") and any(path.is_file() for path in FONTS),
                          "Нужны Inkscape и osifont")
     def test_pdf_round_trip(self):
-        import fitz
+        import pymupdf as fitz
         out = self.root / "out"
         build(self.project, out)
         with fitz.open(out / "E3.pdf") as doc:
@@ -256,6 +305,7 @@ class MultisheetTests(unittest.TestCase):
                 self.assertEqual([link["page"] for link in page.get_links()], [1-i, 1-i])
         with fitz.open(out / "PE3.pdf") as doc:
             self.assertEqual(len(doc), 1)
+            self.assertTrue(doc[0].search_for("ПРИМЕР ПЭ3"))
             y = {w[4]: w[1]*25.4/72 for w in doc[0].get_text("words") if w[0]*25.4/72 < 40}
             self.assertAlmostEqual(y["C2"]-y["C1"], 8, delta=.25)
             for a, b in zip(("C2", "FU1", "HL1", "L1", "R1", "VD1"),

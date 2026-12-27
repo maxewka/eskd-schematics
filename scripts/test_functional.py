@@ -110,7 +110,7 @@ class FunctionalTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("inkscape"), "Нет Inkscape")
     def test_pdf(self):
-        import fitz
+        import pymupdf as fitz
         with patch.dict("os.environ", {"HOME": str(self.root)}):
             e2.build(EXAMPLE, self.svg, self.pdf, draft_osifont=True)
         with fitz.open(self.pdf) as doc:

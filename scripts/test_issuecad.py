@@ -22,6 +22,23 @@ class IssueChecks(unittest.TestCase):
         self.root=Path(work.name)
         self.path=self.root/"file"
 
+    def test_order_suffixes_in_kicad_export(self):
+        from xml.etree import ElementTree as ET
+        comp = ET.fromstring('<comp ref="R1"><fields><field name="MPN">PART-A</field>'
+                             '<field name="LCSC Part #">C101</field></fields>'
+                             '<property name="Manufacturer Part Number" value="PART-A"/></comp>')
+        self.assertEqual(issuecad._order_codes(comp),dict(mpn="PART-A",lcsc="C101"))
+        row=dict(value="1k", footprint="Demo:R", dnp=False, exclude_from_bom=False,
+                 exclude_from_board=False, **issuecad._order_codes(comp))
+        sch=dict(value="1k", footprint="Demo:R", dnp="no", in_bom="yes", on_board="yes",
+                 mpn="PART-B", lcsc="C101", pins=[])
+        notes = issuecad.mismatch({"R1":sch},{"R1":row},{})
+        self.assertEqual(len(notes),1)
+        self.assertIn("MPN",notes[0])
+        comp.find("property").set("value","PART-B")
+        with self.assertRaisesRegex(ValueError,"MPN"):
+            issuecad._order_codes(comp)
+
     def test_repeated_traversal(self):
         def order(*pages):
             return [s["page"] for s in kicadprint.ordered_sheets([dict(page=p) for p in pages])]
@@ -107,7 +124,10 @@ class IssueChecks(unittest.TestCase):
     def test_print_metadata(self):
         for doc in ['{}','{"code":"X Э3","sign":"draft"}','{"code":"X ПЭ3"}',
                     '{"code":"X Э3","code":"Y Э3"}','{"code":"%C0 Э3"}',
-                    '{"code":"X Э3","stamp":{"sign":"yes"}}','{"code":"X Э3","name":"~{x}"}']:
+                    '{"code":"X Э3","stamp":{"sign":"yes"}}','{"code":"X Э3","name":"~{x}"}',
+                    '{"code":"X Э3","pe3_code":"X Э3"}','{"code":"X Э3","pe3_code":"X ППЭ3"}',
+                    '{"code":"X Э3","pe3_version":"14"}','{"code":"X Э3","pe3_code":""}',
+                    '{"code":"X Э3","version":"2","pe3_version":""}']:
             self.path.write_text(doc,encoding="utf8")
             with self.assertRaises(ValueError):
                 issueframe.read(self.path)

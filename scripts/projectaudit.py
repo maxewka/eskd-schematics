@@ -13,6 +13,7 @@ import tempfile
 
 from inventory import parse, children, field, props
 
+FIT_COLUMNS = ("монтаж", "fitted", "populate", "installed")
 ALIASES = {
     "reference": ("reference", "references", "designator", "обозначения"),
     "quantity": ("quantity", "qty", "количество на плату"),
@@ -20,9 +21,10 @@ ALIASES = {
     "mpn": ("mpn", "manufacturer part number"),
     "lcsc": ("lcsc", "lcsc part number", "lcsc part #"),
     "footprint": ("footprint", "посадочное место kicad"),
-    "dnp": ("dnp", "монтаж"),
+    "dnp": ("dnp", "dni", "dnf", *FIT_COLUMNS),
     "note": ("примечание", "notes"),
 }
+PART_FIELDS = {"reference", "value", "footprint", *ALIASES["mpn"], *ALIASES["lcsc"]}
 NAMES = {"value": "Номинал или функция", "mpn": "MPN", "lcsc": "LCSC",
          "footprint": "Посадочное место", "dnp": "DNP", "in_bom": "Включение в BOM"}
 LEVELS = {"conflict": "Расхождения", "review": "Требуют проверки", "info": "Особенности состава"}
@@ -93,6 +95,22 @@ def bom_refs(text, where, remaining):
     return refs, expanded
 
 
+def bom_dnp(header, value, where):
+    """Keep explicit instructions literal. A positive flag depends on its heading."""
+    token = value.casefold()
+    if not token:
+        return "?"
+    if token in ("dnp", "dni", "dnf", "не устанавливать", "не ставить", "do not populate"):
+        return "yes"
+    if token in ("установить", "fitted", "populate", "installed"):
+        return "no"
+    if token in ("yes", "y", "1", "true", "да"):
+        return "no" if header.casefold() in FIT_COLUMNS else "yes"
+    if token in ("no", "n", "0", "false", "нет"):
+        return "yes" if header.casefold() in FIT_COLUMNS else "no"
+    raise ValueError(f"{where}. Неизвестный признак монтажа {value!r} в графе «{header}»")
+
+
 def bom_rows(path, comment_mpn=False):
     """One revision of one board. Keep the quantity and line of every original group."""
     remaining = MAX_EXPANDED_REFS
@@ -102,7 +120,8 @@ def bom_rows(path, comment_mpn=False):
         stream.seek(0)
         unquoted = "".join(first.split('"')[::2])
         reader = csv.reader(stream, delimiter=max((",", ";", "\t"), key=unquoted.count), strict=True)
-        headers = [x.strip().casefold() for x in next(reader, [])]
+        original = [x.strip() for x in next(reader, [])]
+        headers = [x.casefold() for x in original]
         fields = {}
         for key, names in ALIASES.items():
             if key == "mpn" and comment_mpn:
@@ -134,31 +153,54 @@ def bom_rows(path, comment_mpn=False):
                     raise ValueError(f"{path.name}, строка {reader.line_num}. Требуется целое количество")
                 row["quantity"] = int(row["quantity"])
             if "dnp" in row:
-                v = row["dnp"].casefold()
+                row["dnp_column"] = original[fields["dnp"]]
                 row["dnp_raw"] = row["dnp"]
-                if v in ("dnp", "yes", "y", "1", "true", "не устанавливать", "не ставить"):
-                    row["dnp"] = "yes"
-                elif v in ("no", "n", "0", "false", "установить"):
-                    row["dnp"] = "no"
-                elif not v:
-                    row["dnp"] = "?"
-                else:
-                    raise ValueError(f"{path.name}, строка {reader.line_num}. Неизвестный признак монтажа {v!r}")
+                row["dnp"] = bom_dnp(row["dnp_column"], row["dnp_raw"], f"{path.name}, строка {reader.line_num}")
     if not records:
         raise ValueError(f"В {path.name} нет позиций")
     return records, list(fields)
 
 
-def instance(node, project, path):
+def named_values(table):
+    """Read each 'R1 — X. R2 — Y.' group once, retaining repeated assignments."""
+    groups = defaultdict(list)
+    for ref, row in table.items():
+        if row["group_size"] > 1 and row.get("value"):
+            groups[row["line"]].append(ref)
+    result = {}
+    for refs in groups.values():
+        text = table[refs[0]]["value"]
+        pieces = re.split(r"(?:^|\.\s+)([A-Za-z_]+[0-9]+)\s+[—–-]\s+", text)
+        if len(pieces) == 1:
+            continue
+        by_ref = defaultdict(list)
+        if not pieces[0] and text.endswith("."):
+            pieces[-1] = pieces[-1][:-1]
+            for ref, value in zip(pieces[1::2], pieces[2::2]):
+                by_ref[ref].append(value.strip())
+        complete = set(by_ref) == set(refs) and all(all(v) for v in by_ref.values())
+        for ref in refs:
+            result[ref] = by_ref[ref] if complete else []
+    return result
+
+
+def instance(node, project, path, *, projects=None):
     branches = [(p[1], b) for inst in children(node, "instances") for p in children(inst, "project")
               for b in children(p, "path")]
     if not branches:
         return []
-    exact = [b for name, b in branches if b[1] == path and name == project]
-    options = exact or [b for _, b in branches if b[1] == path]
+    matches = [(name, b) for name, b in branches if b[1] == path]
+    options = [(name, b) for name, b in matches if name == project] or matches
     if len(options) != 1:
         raise ValueError(f"Неоднозначная аннотация в {path}. Проверь экземпляр в KiCad")
-    return options[0]
+    name, branch = options[0]
+    # A renamed root can retain its original project name throughout the tree.
+    # A fallback from another project for just one sheet or symbol is unsafe.
+    if projects is not None:
+        projects.add(name)
+        if len(projects) > 1:
+            raise ValueError(f"{path}. Аннотации из разных проектов {sorted(projects)}. Проверь экземпляр в KiCad")
+    return branch
 
 
 def describe(path, doc, label):
@@ -168,12 +210,35 @@ def describe(path, doc, label):
                 sha256=hashlib.sha256(path.read_bytes()).hexdigest())
 
 
+def assembly_flags(node, inherited, where):
+    """Validate local flags before combining them with this sheet instance."""
+    flags = inherited.copy() if node[0] == "sheet" else {}
+    for key, exclusion in (("in_bom", "no"), ("on_board", "no"), ("dnp", "yes")):
+        rows = children(node, key)
+        if any(len(row) != 2 or row[1] not in ("yes", "no", "?") for row in rows):
+            raise ValueError(f"{where}. Некорректный признак {key}")
+        values = {row[1] for row in rows}
+        if len(values) > 1:
+            raise ValueError(f"{where}. Разные значения {key} {', '.join(sorted(values))}")
+        # Older sheets omit overrides. Missing symbol flags remain unknown.
+        if not values and node[0] == "sheet":
+            continue
+        local = next(iter(values), "?")
+        parent = inherited.get(key)
+        if exclusion in (parent, local):
+            flags[key] = exclusion
+        else:
+            flags[key] = "?" if parent == "?" else local
+    return flags
+
+
 def hierarchy(root):
     """Use actual instance paths. Reject recursion, out-of-project paths and ambiguous copies."""
     base = root.parent
     sheets, parts, files, paths = [], {}, {}, set()
     unbound = set()
-    def visit(path, trail, root_id, page, stack, skipped, excluded, dnp):
+    projects = set()
+    def visit(path, trail, root_id, page, stack, inherited):
         path = path.resolve()
         if path in stack or not path.is_relative_to(base):
             raise ValueError(f"Цикл или путь за пределами каталога проекта. {path.name}")
@@ -196,8 +261,10 @@ def hierarchy(root):
         sheet.update(path=full, page=page, parts=[])
         sheets.append(sheet)
         for sym in children(doc, "symbol"):
-            p = props(sym)
-            branch = instance(sym, root.stem, full)
+            p = props(sym, checked=PART_FIELDS)
+            branch = instance(sym, root.stem, full, projects=projects)
+            if branch and len(children(branch, "reference")) != 1:
+                raise ValueError(f"{fn}, {full}. Требуется одна позиция в аннотации экземпляра")
             ref = field(branch, "reference", p.get("reference", ""))
             if ref.startswith("#"):
                 continue
@@ -206,11 +273,7 @@ def hierarchy(root):
             if not re.fullmatch(r"[A-Za-z_]+[0-9]+", ref):
                 raise ValueError(f"{fn}. Проверь позицию {ref!r}")
             unit = field(branch, "unit", field(sym, "unit", "1"))
-            flags = {"in_bom": "no" if excluded else field(sym, "in_bom", "?"),
-                   "on_board": "no" if skipped else field(sym, "on_board", "?"),
-                   "dnp": "yes" if dnp else field(sym, "dnp", "?")}
-            if any(v not in ("yes", "no", "?") for v in flags.values()):
-                raise ValueError(f"{fn}. Некорректный признак у {ref}")
+            flags = assembly_flags(sym, inherited, f"{fn}, {full}, {ref}")
             attrs = {k:p.get(k, "").strip() for k in ("value", "footprint")}
             attrs.update(identifiers(p, ref))
             attrs.update(flags, library=field(sym, "lib_id"))
@@ -224,15 +287,14 @@ def hierarchy(root):
             sheet["parts"].append(ref)
         sheet["parts"] = sorted(set(sheet["parts"]), key=natural)
         for child in children(doc, "sheet"):
-            filename = props(child).get("sheetfile")
+            filename = props(child, checked=("sheetfile",)).get("sheetfile")
             uid = field(child, "uuid")
             if not filename or not uid:
                 raise ValueError(f"{fn}. У подлиста нет имени файла или UUID")
-            branch = instance(child, root.stem, full)
-            visit(path.parent / filename, trail + "/" + uid, root_id, field(branch, "page"), stack | {path},
-                  skipped or field(child, "on_board") == "no", excluded or field(child, "in_bom") == "no",
-                  dnp or field(child, "dnp") == "yes")
-    visit(root, "", None, "", set(), False, False, False)
+            branch = instance(child, root.stem, full, projects=projects)
+            flags = assembly_flags(child, inherited, f"{fn}, {full}/{uid}")
+            visit(path.parent / filename, trail + "/" + uid, root_id, field(branch, "page"), stack | {path}, flags)
+    visit(root, "", None, "", set(), {})
     if not parts:
         raise ValueError("Нет элементов для проверки")
     return sheets, parts
@@ -254,7 +316,7 @@ def board_data(path):
     title = describe(path, doc, path.name)
     footprints = {}
     for fp in children(doc, "footprint"):
-        p = props(fp)
+        p = props(fp, checked=PART_FIELDS)
         ref = p.get("reference", "")
         if not ref or ref in footprints:
             raise ValueError(f"{path.name}. Дубль или пустая позиция {ref!r} на плате")
@@ -273,6 +335,7 @@ def audit(root, board=None, bom=None, revision=None, fitted=False, comment_mpn=F
     sheets, parts = hierarchy(root.resolve())
     pcb, footprints = board_data(board) if board else (None, {})
     table, columns = bom_rows(bom, comment_mpn) if bom else ({}, [])
+    assigned = named_values(table)
     findings = defaultdict(list)
     checks = Counter()
     def add(level, code, ref, message):
@@ -287,18 +350,32 @@ def audit(root, board=None, bom=None, revision=None, fitted=False, comment_mpn=F
             if key not in other:
                 continue
             left, right = part[key], other[key]
+            if key == "value" and source == "BOM" and ref in assigned:
+                values = assigned[ref]
+                if len(values) != 1:
+                    ratings = {value_si(ref, v) for v in [left, *values]} - {None}
+                    level = "conflict" if len(ratings) > 1 else "review"
+                    add(level, "value_group", ref,
+                        f"Строка BOM {other['line']}. Неоднозначное соответствие позиций и значений в записи «{right}»")
+                    continue
+                right = values[0]
+                if left == right:
+                    add("info", "value_named", ref, "Значение позиции явно указано в общей строке BOM")
             if key in ("in_bom", "dnp"):
                 if left == "?":
                     continue
                 if right == "?":
-                    if left == "yes" and key == "dnp":
-                        add("review", "dnp_blank", ref, "В схеме DNP, в BOM графа монтажа пуста")
+                    if key == "dnp":
+                        add("review", "dnp_blank", ref,
+                            f"В схеме dnp «{left}», в BOM графа «{other['dnp_column']}» пуста. Сверь монтаж")
                     continue
             if left and right:
                 checks[source + "." + key] += 1
             if left == right:
                 continue
             label = f"{NAMES[key]}, {source}. Схема «{left or '—'}», {source} «{right or '—'}»"
+            if key == "dnp" and source == "BOM":
+                label += f" (графа «{other['dnp_column']}», запись «{other['dnp_raw']}»)"
             level, code = "conflict", key
             if not left or not right:
                 level, code = "review", "missing_" + key
@@ -308,10 +385,6 @@ def audit(root, board=None, bom=None, revision=None, fitted=False, comment_mpn=F
                     add("info", "value_format", ref, label + ". Совпадает после пересчёта единиц")
                     continue
                 if source == "BOM" and other["group_size"] > 1:
-                    explicit = rf"(?:^|\.\s+){re.escape(ref)}\s+[—–-]\s+{re.escape(left)}\.(?=\s|$)"
-                    if re.search(explicit, right):
-                        add("info", "value_named", ref, "Функция явно указана для каждой позиции в общей строке BOM")
-                        continue
                     if f" / {left} / " in f" / {right} / ":
                         add("review", "value_group", ref,
                             f"Строка BOM {other['line']}. Значение входит в общую запись «{right}». Сверь исполнение каждой позиции")
@@ -360,7 +433,7 @@ def audit(root, board=None, bom=None, revision=None, fitted=False, comment_mpn=F
         if part["dnp"] == "yes":
             add("info", "dnp", ref, "DNP в схеме. Не включай в количество к установке без выбора исполнения")
         elif part["dnp"] == "?":
-            add("review", "dnp_unknown", ref, "В схеме нет отдельного признака dnp. Проверь исполнение и статус монтажа")
+            add("review", "dnp_unknown", ref, "В схеме не определён признак dnp. Проверь исполнение и статус монтажа")
         if part["in_bom"] == "no":
             add("info", "out_bom", ref, "Исключено из BOM схемы. Сверь отражение в ПЭ3")
         if part["on_board"] == "no":
@@ -373,6 +446,7 @@ def audit(root, board=None, bom=None, revision=None, fitted=False, comment_mpn=F
             add("review", "no_mpn", ref, "В схеме нет MPN. Проверь возможность однозначно определить исполнение")
         if part["in_bom"] == "?" and bom:
             add("review", "unknown_in_bom", ref, "В схеме не указан in_bom")
+        board_dnp = None
         if board:
             fp = footprints.get(ref)
             if part["on_board"] == "?":
@@ -392,6 +466,9 @@ def audit(root, board=None, bom=None, revision=None, fitted=False, comment_mpn=F
                         add("review", "instance_path", ref, "У позиции на плате другой путь UUID. Проверь повторяемые узлы и синхронизацию")
                 elif not fp["board_only"]:
                     add("review", "no_path", ref, "Связь по UUID не подтверждена, доступно сравнение по позиции")
+                if (not fp["board_only"] and part["on_board"] != "no"
+                        and (not fp["path"] or not paths or fp["path"] in paths)):
+                    board_dnp = fp["dnp"]
                 ps, bs = set(part["pins"]), set(fp["pins"])
                 if ps:
                     checks["Плата.pins"] += 1
@@ -405,10 +482,19 @@ def audit(root, board=None, bom=None, revision=None, fitted=False, comment_mpn=F
             if wanted and row is None:
                 level = "review" if fitted and part["dnp"] == "?" else "conflict"
                 add(level, "absent_bom", ref, "Отсутствует в выбранном BOM. Сверь границы и исполнение")
-            elif not wanted and row is not None and part["in_bom"] != "?":
+            elif row is not None and (part["in_bom"] == "no" or fitted and part["dnp"] == "yes"):
                 add("conflict", "unexpected_bom", ref, "Присутствует в BOM вопреки выбранному составу или исполнению")
             if row:
+                if not fitted and wanted and part["dnp"] == "yes" and "dnp" not in row:
+                    add("review", "dnp_missing", ref, "В схеме DNP, в полной BOM не распознана графа монтажа. Сверь условие установки")
                 compare(ref, part, row, "BOM")
+                # When an old schematic lacks DNP, the two explicit sources can still disagree.
+                if part["dnp"] == "?" and row.get("dnp") in ("yes", "no") and board_dnp is not None:
+                    checks["Плата-BOM.dnp"] += 1
+                    if board_dnp != row["dnp"]:
+                        add("conflict", "board_bom_dnp", ref,
+                            f"DNP на плате «{board_dnp}», в BOM «{row['dnp']}» "
+                            f"(графа «{row['dnp_column']}», запись «{row['dnp_raw']}»). Сверь исполнение и монтаж")
     for ref in footprints.keys()-parts.keys():
         if footprints[ref]["board_only"]:
             add("info", "board_only", ref, "Самостоятельный объект платы с board_only. Сверь механическую часть")
@@ -420,6 +506,10 @@ def audit(root, board=None, bom=None, revision=None, fitted=False, comment_mpn=F
         else:
             add("conflict", "extra_bom", ref, "Есть в BOM, отсутствует в схеме")
     for ref, row in table.items():
+        # With a known schematic DNP the row already conflicts with either
+        # the schematic flag or the set of positions selected by --fitted.
+        if fitted and row.get("dnp") == "yes" and parts.get(ref, {}).get("dnp", "?") == "?":
+            add("conflict", "fitted_dnp", ref, "В ведомости только к установке явно указан DNP")
         if row.get("quantity") == 0 and row.get("dnp") == "yes":
             add("info", "dnp_zero", ref, "В строке BOM с DNP указано ноль к установке")
         elif "quantity" in row and row["quantity"] != row["group_size"]:
@@ -470,6 +560,10 @@ def markdown(doc):
     if doc["bom"]:
         mode = "к установке" if doc["bom"]["fitted"] else "полный состав"
         labels = dict(NAMES, reference="позиция", quantity="количество", note="примечание")
+        if "dnp" in doc["bom"]["columns"]:
+            column = next(iter(doc["bom_rows"].values()), {}).get("dnp_column", "DNP")
+            if column.casefold() != "dnp":
+                labels["dnp"] = f"DNP по графе «{safe(column)}»"
         fields = ", ".join(labels[k] for k in doc["bom"]["columns"])
         lines.append(f"BOM {safe(doc['bom']['file'])}, {mode}. Позиций {counts['bom_refs']}. "
                      f"Распознаны поля {fields}.")

@@ -7,7 +7,7 @@ word. No number, PDF destination or nearby dark pixel selects a net.
 from functools import lru_cache
 import json
 
-import fitz
+import pymupdf as fitz
 
 from outlineprofile import ASSET, density
 from visualaudit import Label, MM, _union, printed_outlines

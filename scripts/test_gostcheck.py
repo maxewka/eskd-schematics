@@ -4,10 +4,29 @@ from unittest.mock import patch
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from fontpaths import drawing_font
-from gostcheck import suspect, verify_metrics
+from gostcheck import suspect, verify_metrics, visibility_note
 
 
 class FontTests(unittest.TestCase):
+    def test_search_only_masked_and_partial_text(self):
+        import pymupdf as fitz
+        for mode,mask,extra,expected in ((0,False,False,None),(2,False,False,None),
+                (3,False,False,"0 из 2"),(0,True,False,"0 из 2"),
+                (0,True,True,"2 из 4"),(3,False,True,"2 из 4")):
+            with self.subTest(mode=mode,mask=mask,extra=extra),fitz.open() as doc:
+                page=doc.new_page(width=185,height=120)
+                page.insert_text((30,55),"R1",render_mode=mode)
+                if mask:
+                    page.draw_rect((25,32,63,59),color=None,fill=(1,1,1))
+                if extra:
+                    page.insert_text((90,55),"R1")
+                self.assertIn("R1",page.get_text())
+                note=visibility_note(page)
+                if expected is None:
+                    self.assertIsNone(note)
+                else:
+                    self.assertIn(expected,note)
+
     def test_words(self):
         self.assertEqual(suspect("РеЗистор Тран3истор раZъём реzистор"),
                          ["РеЗистор", "Тран3истор", "раZъём", "реzистор"])

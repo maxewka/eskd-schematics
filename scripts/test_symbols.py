@@ -49,13 +49,13 @@ class SymbolTests(unittest.TestCase):
             folder = Path(work) / "assets"
             bad = Path(work) / "bad.ttf"
             bad.write_bytes(b"not GOST")
-            if all(importlib.util.find_spec(m) for m in ("fitz", "fontTools")):
+            if all(importlib.util.find_spec(m) for m in ("pymupdf", "fontTools")):
                 with self.assertRaisesRegex(ValueError, "TTF"):
                     export(folder, font=bad)
             with self.assertRaisesRegex(ValueError, "draft"):
                 export(folder, font=bad, draft=True)
             with patch.dict(os.environ, ESKD_GOST_FONT=""), patch("ensure_gost.ensure", side_effect=OSError("offline")):
-                if all(importlib.util.find_spec(m) for m in ("fitz", "fontTools")):
+                if all(importlib.util.find_spec(m) for m in ("pymupdf", "fontTools")):
                     with self.assertRaisesRegex(OSError, "offline"):
                         export(folder)
                 self.assertFalse(folder.exists())
@@ -67,12 +67,12 @@ class SymbolTests(unittest.TestCase):
             font = ensure(offline=True)
         except (ValueError, OSError) as error:
             self.skipTest(str(error))
-        if not all(importlib.util.find_spec(m) for m in ("fitz", "fontTools")):
+        if not all(importlib.util.find_spec(m) for m in ("pymupdf", "fontTools")):
             self.skipTest("Для проверки PDF нужны fontTools и PyMuPDF")
         if not all(shutil.which(exe) for exe in ("inkscape", "pdfunite")):
             self.skipTest("Для сборки PDF нужны Inkscape и pdfunite")
         from gostcheck import audit, describe, height_audit
-        import fitz
+        import pymupdf as fitz
         with tempfile.TemporaryDirectory() as work:
             folder = Path(work) / "release"
             export(folder, pdf=True, font=font)
@@ -301,7 +301,7 @@ class SymbolTests(unittest.TestCase):
 
 def raster_gaps(library, px_per_mm=24):
     """Estimate white gaps between disconnected ink components. Excludes all text."""
-    import fitz
+    import pymupdf as fitz
     import numpy as np
     from scipy import ndimage
     from scipy.spatial import cKDTree

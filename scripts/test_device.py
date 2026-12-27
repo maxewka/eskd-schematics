@@ -134,7 +134,7 @@ class DeviceTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("inkscape"), "нужен Inkscape")
     def test_pdf(self):
-        import fitz
+        import pymupdf as fitz
         panel = self.dest.with_suffix(".csv")
         panel.write_text(PANEL,encoding="utf-8")
         from printfont import check_face

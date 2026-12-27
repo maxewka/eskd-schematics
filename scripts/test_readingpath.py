@@ -6,7 +6,7 @@ import sys
 import tempfile
 import unittest
 
-import fitz
+import pymupdf as fitz
 import leafplan
 import readingpath as rp
 

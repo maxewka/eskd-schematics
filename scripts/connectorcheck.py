@@ -295,7 +295,7 @@ def _check_text(labels, xs, ys, cells):
 
 def check_print(page, xs, ys, cells, *, double=False, pins=()):
     """Sample actual ink in each grid cell, including stroked text in KiCad PDFs."""
-    import fitz
+    import pymupdf as fitz
     unit, scale = 72/25.4, 12
     # A standalone UGO has 7 mm leads outside its table. Terminals drawn
     # directly on a circuit instead have pin centres on the frame itself.
@@ -449,7 +449,7 @@ if __name__=="__main__":
             from connectivity import read_pins
             pins = read_pins(args.pin_map)
         if args.pdf:
-            import fitz
+            import pymupdf as fitz
             with fitz.open(args.pdf) as doc:
                 if not 1<=args.page<=len(doc):
                     raise ValueError("Укажи существующий лист PDF")

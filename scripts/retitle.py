@@ -7,7 +7,7 @@ import shutil
 import tempfile
 import xml.etree.ElementTree as ET
 
-from bundle import audit
+from bundle import audit, list_settings, read_settings
 from circuit import Circuit
 from connectivity import layout
 import stamp
@@ -60,18 +60,22 @@ def _change_frame(svg, old, new):
 
 
 def _settings(old, fields):
-    if not isinstance(fields, dict) or set(fields)-{"code","version","organization","stamp"}:
-        raise ValueError("Допустимы только code, version, organization, stamp")
-    code = fields.get("code")
-    if (not isinstance(code, str) or not code.isprintable() or code != code.strip()
-            or not code.endswith("Э3") or code.endswith("ПЭ3") or not code[:-2].strip()):
-        raise ValueError("Задай полное обозначение с кодом Э3")
+    if not isinstance(fields, dict) or set(fields)-{"code","version","pe3_code","pe3_version","organization","stamp"}:
+        raise ValueError("Допустимы только code, version, pe3_code, pe3_version, organization, stamp")
+    if "code" not in fields:
+        raise ValueError("Задай полное обозначение code с кодом Э3")
     if stamp.validate(old.get("stamp")):
         raise ValueError("В исходнике уже есть реквизиты stamp. Используй чистый образец")
     if "version" in fields and (not old.get("version") or not isinstance(fields["version"], str)
                                 or not fields["version"].isprintable() or not fields["version"].strip()):
         raise ValueError("Можно только заменить заполненную версию в графе 35")
     cfg = dict(old, **fields)
+    if cfg["code"] != old["code"] and "pe3_code" in old and "pe3_code" not in fields:
+        raise ValueError("При смене обозначения Э3 подтверди или замени прежнее pe3_code")
+    pe_cfg = list_settings(cfg)
+    if ("pe3_version" in old and "pe3_version" not in fields
+            and pe_cfg["pe3_code"] != list_settings(old)["pe3_code"]):
+        raise ValueError("При смене обозначения ПЭ3 подтверди или замени прежнюю pe3_version")
     if "stamp" in cfg:
         cfg["stamp"] = stamp.validate(cfg["stamp"])
     cfg["organization"] = stamp.clean_organization(cfg.get("organization", ""))
@@ -82,8 +86,8 @@ def build(project, fields_path, destination, *, font=None):
     project, fields_path, destination = map(Path, (project, fields_path, destination))
     if destination.exists() or destination.is_symlink() or project.resolve() in destination.resolve().parents:
         raise ValueError("Выбери новый каталог вне исходного проекта")
-    old = json.loads((project/"project.json").read_text(encoding="utf-8-sig"))
-    cfg = _settings(old, json.loads(fields_path.read_text(encoding="utf-8-sig")))
+    old = read_settings(project/"project.json")
+    cfg = _settings(old, read_settings(fields_path))
     destination.parent.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
         stage = Path(tmp)/"source"

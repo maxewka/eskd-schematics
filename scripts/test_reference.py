@@ -5,7 +5,7 @@ import re
 import tempfile
 import unittest
 from pathlib import Path
-import fitz
+import pymupdf as fitz
 import plot
 import codes
 import lookup

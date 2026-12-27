@@ -7,9 +7,9 @@ import sys
 import tempfile
 import unittest
 
-import fitz
+import pymupdf as fitz
 
-from visualaudit import MM, audit, inspect
+from visualaudit import MM, audit, inspect, visible_labels
 
 
 class ReviewTests(unittest.TestCase):
@@ -63,6 +63,72 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(counts["visible_labels"], 0)
         self.assertEqual([i["kind"] for i in findings], ["no_text"])
 
+    def test_conflicting_glyph_cannot_supply_a_digit(self):
+        p = self.page
+        x = 60 + fitz.get_text_length("CLK (", fontsize=12)
+        for y in (65, 110, 155):
+            p.insert_text((60, y), "CLK (2, 4B)", fontsize=12)
+            if y == 110:
+                # The white patch stops just short of the entire digit box.
+                p.draw_rect((x-1, y-10, x+6, y+5), color=None, fill=(1, 1, 1))
+            if y == 155:
+                p.draw_oval((x-5, y-15, x+11, y+7), color=None, fill=(1, 1, 1))
+            p.insert_text((x, y), "8", fontsize=12)
+        self.assertFalse(visible_labels(p))
+        # The full visual report must still show the conflicting readings.
+        self.assertEqual(sum(f["kind"] == "overlap" for f in inspect(p)[1]), 3)
+
+    def test_address_delimiters_polarity_and_decimal_comma(self):
+        p = self.page
+        for y, line, mark in ((40, "CLK (2, 4B)", "("), (90, "CLK (2, 4B)", ","),
+                              (140, "CLK (2, 4B)", ")"), (190, "0,25", ","), (210, "+5V", "+")):
+            p.insert_text((60, y), line, fontsize=12)
+            x = 60 + fitz.get_text_length(line[:line.index(mark)], fontsize=12)
+            w = fitz.get_text_length(mark, fontsize=12)
+            p.draw_rect((x, y-10, x+w, y+4), color=None, fill=(1, 1, 1))
+        p.insert_text((60, 240), "CLK (2, 4B)", fontsize=12)
+        label, = visible_labels(p)
+        self.assertGreater(label.rect.y0, 220)
+        self.assertEqual(inspect(p)[0]["missing_chars"], 5)
+
+    def test_annotation_can_hide_but_cannot_supply_a_label(self):
+        p = self.page
+        p.insert_text((60, 65), "CLK (2, 4B)", fontsize=12)
+        mask = p.add_circle_annot((22, 32, 180, 90))
+        mask.set_colors(stroke=(1, 1, 1), fill=(1, 1, 1))
+        mask.set_flags(fitz.PDF_ANNOT_IS_PRINT)
+        mask.update()
+        p.add_freetext_annot((60, 120, 180, 160), "CLK (8, 4B)", fontsize=12)
+        p.insert_text((60, 200), "R12", fontsize=12)
+        self.assertEqual([l.text for l in visible_labels(p)], ["R12"])
+
+    def test_search_layer_and_real_whitespace_do_not_compete(self):
+        p = self.page
+        p.insert_text((60, 65), "CLK (2, 4B)", fontsize=12, render_mode=2)
+        p.insert_text((60, 65), "CLK (8, 4B)", fontsize=12, render_mode=3)
+        p.insert_text((60, 65), "CLK (7, 4B)", fontsize=12, fill_opacity=0)
+        p.insert_text((60, 110), "X1          X2", fontsize=12)
+        p.insert_text((83, 110), "R1", fontsize=12)
+        self.assertEqual([l.text for l in visible_labels(p)], ["CLK (2, 4B)", "X1 X2", "R1"])
+
+    def test_wire_cannot_attest_white_text(self):
+        p = self.page
+        p.insert_text((60, 65), "CLK (2)", fontsize=12, color=(1, 1, 1))
+        p.draw_line((50, 61), (150, 61), width=.9)
+        p.insert_text((60, 100), "CLK (2)", fontsize=12)
+        p.draw_line((50, 96), (60, 96), width=.9)
+        p.draw_line((60, 101), (105, 101), width=.5)
+        p.draw_line((60, 90), (85, 90), width=.5)
+        p.insert_text((60, 125), "A1", fontsize=5)
+        p.draw_line((60, 120), (78, 120), width=.4)
+        p.draw_line((60, 126), (78, 126), width=.4)
+        labels = visible_labels(p)
+        self.assertEqual([label.text for label in labels], ["CLK (2)", "A1"])
+        self.assertGreater(labels[0].rect.y0, 90)
+        crossing, = inspect(p)[1]
+        self.assertEqual(crossing["kind"], "crossing")
+        self.assertAlmostEqual(crossing["contact_mm"][1], 61*MM, places=2)
+
     def test_no_whitespace_collisions(self):
         p = self.page
         p.insert_text((30, 85), "R1       R2")
@@ -108,12 +174,19 @@ class ReviewTests(unittest.TestCase):
         self.doc.save(self.root/"cropped.pdf")
         audit(self.root/"cropped.pdf", self.root/"marked")
         with fitz.open(self.root/"marked"/"review.pdf") as doc:
+            index_faces = {f[3].split("+")[-1] for f in doc[0].get_fonts()}
+            self.assertTrue(index_faces)
             for index in range(1, 5):
                 p = doc[index]
                 self.assertEqual(p.rotation, (index-1)*90)
                 boxes = [o["rect"] for o in p.get_drawings() if o["rect"].height > .1]
                 self.assertTrue(any(r.contains(fitz.Point(75, 60)) for r in boxes))
-                self.assertIn(str(index), p.get_text().split())
+                word, = [w for w in p.get_text("words") if w[4] == str(index)]
+                center = fitz.Point((word[0] + word[2])/2, (word[1] + word[3])/2)
+                self.assertTrue(any(o["fill"] and o["rect"].contains(center) for o in p.get_drawings()))
+                marked_faces = {f[3].split("+")[-1] for f in p.get_fonts()}
+                self.assertTrue(index_faces <= marked_faces)
+                self.assertNotIn("Helvetica-Bold", marked_faces)
 
     def test_atomic_output_hash_and_links(self):
         p = self.page

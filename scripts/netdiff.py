@@ -2,38 +2,14 @@
 import argparse
 import xml.etree.ElementTree as ET
 
+from compare_xml import read_export
 
-def snapshot(path):
-    doc = ET.parse(path).getroot()
-    parts, nets = {}, {}
-    if doc.tag != "export":
-        raise ValueError(f"{path}: нужен экспорт kicadxml")
-    for comp in doc.findall("./components/comp"):
-        ref = comp.attrib["ref"]
-        if not ref or ref in parts:
-            raise ValueError(f"{path}: повтор или пустая позиция {ref}")
-        lib = comp.find("libsource")
-        parts[ref] = (
-            comp.findtext("value"), comp.findtext("footprint"),
-            None if lib is None else (lib.get("lib"), lib.get("part")),
-            tuple(sorted(x.get("name") for x in comp.findall("property")
-                         if x.get("name") in {"dnp", "exclude_from_bom", "exclude_from_board"}))
-        )
-    seen = set()
-    for net in doc.findall("./nets/net"):
-        name = net.attrib["name"]
-        if not name or name in seen:
-            raise ValueError(f"{path}: пустое или неоднозначное имя цепи {name}")
-        seen.add(name)
-        for node in net.findall("node"):
-            ref, pin = node.attrib["ref"], node.attrib["pin"]
-            key = (ref, pin)
-            if ref not in parts or not pin or key in nets:
-                raise ValueError(f"{path}: неизвестная позиция или неоднозначный вывод {key}")
-            nets[key] = (name, node.get("pinfunction"), node.get("pintype"))
-    if not parts or not nets:
-        raise ValueError(f"{path}: нет элементов или цепей")
-    return parts, nets
+
+def snapshot(path, *, allow_minimal=True):
+    """Keep exact net names. Only the contact-table API accepts reduced XML."""
+    data = read_export(path, allow_minimal=allow_minimal)
+    nets = {key: (name, *data.pins[key]) for group, name in data.groups.items() for key in group}
+    return data.parts, nets
 
 
 def compare(before, after):
@@ -48,8 +24,11 @@ if __name__ == "__main__":
     cli.add_argument("before")
     cli.add_argument("after")
     args = cli.parse_args()
-    base = snapshot(args.before)
-    diff = list(compare(base, snapshot(args.after)))
+    try:
+        base = snapshot(args.before, allow_minimal=False)
+        diff = list(compare(base, snapshot(args.after, allow_minimal=False)))
+    except (ValueError, ET.ParseError, OSError) as exc:
+        cli.error(str(exc))
     print(f"Исходно {len(base[0])} позиций, {len(base[1])} выводов в цепях. Отличий {len(diff)}")
     if diff:
         raise SystemExit("\n".join(diff))

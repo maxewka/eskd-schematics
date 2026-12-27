@@ -8,17 +8,19 @@ from hashlib import sha256
 from io import BytesIO
 import json
 import math
+import os
 from pathlib import Path
 import re
 import sys
 import tempfile
 
-import fitz
+import pymupdf as fitz
 
 
 MM = 25.4 / 72
 # These are conservative detection thresholds, not dimensional requirements.
 MARGIN = .5
+GLYPH_OVERLAP = .33
 KINDS = {
     "overlap": ("Наложение надписей", "Разнеси надписи и сверь соседние позиции."),
     "overprint": ("Повторная печать подписи", "Проверь, не дублирует ли слой ту же подпись."),
@@ -72,7 +74,7 @@ def _ink_box(ch, span):
         return None
     low = -.15 if letter in "gjpqyруфдцщ" else .015
     high = .54 if letter.islower() and letter not in "бфbdfhklt" else .705
-    if letter in "-–—=+":
+    if letter in "-−–—=+":
         low, high = .17, .49
     elif letter in ".,":
         low, high = -.05, .2
@@ -178,22 +180,31 @@ class _Proof:
     def __init__(self, page):
         self.rotation = page.rotation_matrix
         self.scale = min(3., 3600 / max(page.rect.width, page.rect.height))
-        self.image = page.get_pixmap(matrix=fitz.Matrix(self.scale, self.scale),
-                                     colorspace=fitz.csGRAY, annots=False)
+        matrix = fitz.Matrix(self.scale, self.scale)
+        self.image = page.get_pixmap(matrix=matrix, colorspace=fitz.csGRAY, annots=True)
         self.samples = self.image.samples_mv
+        # A comment can obscure a real number or supply all of its apparent
+        # ink. Check both the sheet itself and its annotated appearance.
+        self.renders = [self.samples]
+        if page.annot_xrefs():
+            self.base = page.get_pixmap(matrix=matrix, colorspace=fitz.csGRAY, annots=False)
+            self.renders.append(self.base.samples_mv)
 
     def has_contrast(self, box):
         r = (box * self.rotation * self.scale).irect & self.image.irect
         if r.is_empty:
             return False
-        lo, hi = 255, 0
-        for y in range(r.y0, r.y1):
-            start = y * self.image.stride + r.x0
-            row = self.samples[start:start+r.width]
-            lo, hi = min(lo, min(row)), max(hi, max(row))
-            if hi-lo >= 24:
-                return True
-        return False
+        for samples in self.renders:
+            lo, hi = 255, 0
+            for y in range(r.y0, r.y1):
+                start = y * self.image.stride + r.x0
+                row = samples[start:start+r.width]
+                lo, hi = min(lo, min(row)), max(hi, max(row))
+                if hi-lo >= 24:
+                    break
+            else:
+                return False
+        return True
 
     def stroke(self, point, unit):
         hits = 0
@@ -241,7 +252,7 @@ def _overlap(a, b):
             continue
         for y in b.glyphs:
             overlap = x & y
-            if overlap.get_area() > .33 * min(x.get_area(), y.get_area()):
+            if overlap.get_area() > GLYPH_OVERLAP * min(x.get_area(), y.get_area()):
                 return True
     return False
 
@@ -267,27 +278,81 @@ def _visible(page, candidates, counts, masks, proof):
 
 
 def _lost_glyphs(label, proof, masks):
-    """Count substantial letters and digits that leave no contrast in their own box."""
+    """Include polarity, decimal and address delimiters in contrast checks."""
     missing = 0
+    nearby = [r for order, r in masks if order > label.order and r.intersects(label.rect)]
     for ch, box in zip("".join(label.text.split()), label.glyphs):
-        if not ch.isalnum() or min(box.width, box.height) * proof.scale < 2:
-            continue
-        if any(z > label.order and m.contains(box) for z, m in masks) or not proof.has_contrast(box):
+        # A replacement glyph can restore contrast under a partial mask.
+        # Use the same substantial overlap threshold as for competing text.
+        if any((m & box).get_area() > GLYPH_OVERLAP * box.get_area() for m in nearby):
+            missing += 1
+        elif ((ch.isalnum() or ch in "(),.+-−")
+              and min(box.width, box.height) * proof.scale >= 2 and not proof.has_contrast(box)):
             missing += 1
     return missing
 
 
+def _conflicting_text(labels):
+    """Reject both readings when different painted glyphs share the same space."""
+    conflict = set()
+    active = []
+    for i in sorted(range(len(labels)), key=lambda k: labels[k].rect.y0):
+        label = labels[i]
+        r = label.rect
+        active = [j for j in active if labels[j].rect.y1 > r.y0]
+        for j in active:
+            other = labels[j]
+            # Keep each occurrence of an identical string. The caller needs
+            # both placements to distinguish exact redraws from shifted ones.
+            if (other.rect.x1 > r.x0 and other.rect.x0 < r.x1
+                    and other.text != label.text and _overlap(other, label)):
+                conflict.update((i, j))
+        active.append(i)
+    return conflict
+
+
+def _crossings(labels, segments, masks, proof):
+    """Find visible strokes in glyph interiors, sweeping both lists in Y."""
+    ordered = sorted(segments, key=lambda v: min(v[0].y, v[1].y))
+    i, nearby = 0, []
+    for k in sorted(range(len(labels)), key=lambda j: labels[j].rect.y0):
+        label = labels[k]
+        r = label.rect
+        while i < len(ordered) and min(ordered[i][0].y, ordered[i][1].y) <= r.y1:
+            nearby.append(ordered[i])
+            i += 1
+        nearby = [s for s in nearby if max(s[0].y, s[1].y) >= r.y0]
+        for a, b, order in nearby:
+            if max(a.x,b.x) < r.x0 or min(a.x,b.x) > r.x1 or min(a.y,b.y) > r.y1:
+                continue
+            for box in label.glyphs:
+                q = _hit(a, b, box)
+                if q is None or _mask(order, q, masks):
+                    continue
+                if proof.stroke(q, (b-a) / abs(b-a)):
+                    yield k, q
+                    break
+            else:
+                continue
+            break
+
+
 def visible_labels(page):
-    """For preflight, exclude cropped, masked and non-painting text from expected tokens."""
+    """Only unambiguous printed labels may attest an expected token."""
     counts = Counter()
     candidates = _labels(page, counts)
     if not candidates:
         return []
-    _, masks = _paths(page)
+    segments, masks = _paths(page)
     proof = _Proof(page)
     area = page.rect * page.derotation_matrix
-    return [label for label in _visible(page, candidates, counts, masks, proof)
-            if area.contains(label.rect) and not _lost_glyphs(label, proof, masks)]
+    labels = _visible(page, candidates, counts, masks, proof)
+    conflict = _conflicting_text(labels)
+    # A wire through a blank white inscription can provide contrast in every
+    # glyph. The same geometry is a crossing in the full visual report.
+    conflict.update(i for i, _ in _crossings(labels, segments, masks, proof))
+    return [label for i, label in enumerate(labels)
+            if i not in conflict and area.contains(label.rect) and not _lost_glyphs(label, proof, masks)]
 
 
 def printed_outlines(display, area, paths, height):
@@ -420,30 +485,10 @@ def inspect(page, positions=False, *, frame=False, layers=False):
                 if first is not label:
                     issue("position", r, label.text,
                           first_box_mm=[round(v*MM, 2) for v in first.rect * rotation])
-        # Sweep by upper bound in Y to avoid comparing all segments against all glyphs.
-        ordered = sorted(segments, key=lambda v: min(v[0].y, v[1].y))
-        i, nearby = 0, []
-        for label in unique:
-            r = label.rect
-            while i < len(ordered) and min(ordered[i][0].y, ordered[i][1].y) <= r.y1:
-                nearby.append(ordered[i])
-                i += 1
-            nearby = [s for s in nearby if max(s[0].y, s[1].y) >= r.y0]
-            for a, b, order in nearby:
-                if max(a.x,b.x) < r.x0 or min(a.x,b.x) > r.x1 or min(a.y,b.y) > r.y1:
-                    continue
-                contact = None
-                for box in label.glyphs:
-                    q = _hit(a, b, box)
-                    if q is None or _mask(order, q, masks):
-                        continue
-                    if proof.stroke(q, (b-a) / abs(b-a)):
-                        contact = q
-                        break
-                if contact is not None:
-                    issue("crossing", r, label.text,
-                          contact_mm=[round(v*MM, 2) for v in contact * rotation])
-                    break
+        for k, contact in _crossings(unique, segments, masks, proof):
+            label = unique[k]
+            issue("crossing", label.rect, label.text,
+                  contact_mm=[round(v*MM, 2) for v in contact * rotation])
     if counts["outside_labels"]:
         # Report the count only. Do not copy unprinted outside text into the index.
         issue("outside", text=f'Фрагментов вне видимого листа — {counts["outside_labels"]}')
@@ -470,6 +515,19 @@ def _accent(kind):
     return "#496174"
 
 
+def _review_font(font):
+    """Prefer the selected drawing face. Offline inspection needs no download."""
+    import ensure_gost
+    from plot import font_path
+    if font is not None or os.environ.get("ESKD_GOST_FONT"):
+        return font_path(Path(font) if font is not None else None)
+    try:
+        return ensure_gost.ensure(offline=True)
+    except FileNotFoundError:
+        # A separate diagnostic index can still be created without a print face.
+        return font_path(None, draft=True)
+
+
 def _summary(source, report, font):
     """Compose clickable index pages with excerpts of the unchanged source."""
     from reportlab.lib.colors import HexColor
@@ -478,12 +536,7 @@ def _summary(source, report, font):
     from reportlab.pdfbase import pdfmetrics
     from reportlab.pdfbase.ttfonts import TTFont
     from reportlab.pdfgen.canvas import Canvas
-    from plot import font_path
-    if font is None:
-        candidates = [Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
-                      Path("/usr/share/fonts/truetype/open-sans/OpenSans-Regular.ttf")]
-        font = next((p for p in candidates if p.exists()), None)
-    font = font_path(Path(font) if font else None)
+    font = _review_font(font)
     face = "Audit-" + sha256(font.read_bytes()).hexdigest()[:16]
     pdfmetrics.registerFont(TTFont(face, str(font)))
     result = BytesIO()
@@ -542,7 +595,7 @@ def _summary(source, report, font):
                 top = max(0, min(page.rect.height-ch, cy/MM-ch/2))
                 clip = fitz.Rect(left,top,left+cw,top+ch)
                 scale = min(7, 640/cw, 330/ch)
-                pix = page.get_pixmap(matrix=fitz.Matrix(scale,scale), clip=clip, annots=False)
+                pix = page.get_pixmap(matrix=fitz.Matrix(scale,scale), clip=clip, annots=True)
                 aspect = min(154/pix.width,62/pix.height)
                 wi, he = aspect*pix.width, aspect*pix.height
                 box(392,y+9,169,68,pale)
@@ -559,15 +612,22 @@ def _summary(source, report, font):
         label(34,822,"Копия для проверки. Изменения в исходный документ не вносились.",9,gray,530)
         canvas.showPage()
     canvas.save()
-    return result.getvalue(), links
+    return result.getvalue(), links, face
 
 
-def _mark(page, issues):
+def _mark(page, issues, face):
     """Draw the review overlays in visible sheet coordinates, on the copied page only."""
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfgen.canvas import Canvas
     used = []
     inverse = page.derotation_matrix
     area = page.rect
     proof = _Proof(page)
+    data = BytesIO()
+    overlay = Canvas(data, pagesize=(area.width, area.height), initialFontName=face, invariant=1)
+    size = 9
+    overlay.setFont(face, size)
+    overlay.setFillColorRGB(1,1,1)
 
     def cost(rect):
         if not area.contains(rect) or any(t.intersects(rect) for t in used):
@@ -603,7 +663,7 @@ def _mark(page, issues):
         color = tuple(int(_accent(issue["kind"])[k:k+2],16)/255 for k in (1,3,5))
         page.draw_rect(r * inverse, color=color, width=1.15, overlay=True)
         number = str(issue["id"])
-        width = max(14,6+len(number)*4.7)
+        width = max(14,6+pdfmetrics.stringWidth(number, face, size))
         points = [(r.x1+2,r.y0), (r.x0-width-2,r.y0), (r.x0,r.y0-15),
                   (r.x1-width,r.y1+2), (r.x0,r.y1+2), (r.x1-width,r.y0-15)]
         candidates = [fitz.Rect(x,y,x+width,y+13) for x,y in points]
@@ -612,9 +672,14 @@ def _mark(page, issues):
             continue
         used.append(badge)
         page.draw_rect(badge * inverse, color=color, fill=color, width=.1, overlay=True)
-        start = fitz.Point(badge.x0+width/2-2.22*len(number),badge.y0+9.3) * inverse
-        page.insert_text(start, number, fontname="hebo", fontsize=8, rotate=angle,
-                         color=(1,1,1), overlay=True)
+        overlay.drawCentredString(badge.x0+width/2,area.height-badge.y0-9.3,number)
+    if used:
+        # Embed only a subset for the digits. Keep the annotated original's
+        # font resources and coordinate system independent of this overlay.
+        overlay.showPage()
+        overlay.save()
+        with fitz.open(stream=data.getvalue(),filetype="pdf") as layer:
+            page.show_pdf_page(page.rect, layer, 0, rotate=angle, overlay=True)
     if angle:
         page.set_rotation(angle)
 
@@ -643,7 +708,7 @@ def audit(source, destination, *, positions=False, font=None, frame=False, layer
                 report["findings"].append(issue)
                 by_page[page.number].append(issue)
         report["counts"] = dict(Counter(i["kind"] for i in report["findings"]))
-        front, links = _summary(doc,report,font)
+        front, links, face = _summary(doc,report,font)
         destination.parent.mkdir(exist_ok=True,parents=True)
         with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
             stage = Path(tmp)/"output"
@@ -653,7 +718,7 @@ def audit(source, destination, *, positions=False, font=None, frame=False, layer
                 report["index_pages"] = start
                 review.insert_pdf(doc, links=False, annots=False)
                 for i, issues in by_page.items():
-                    _mark(review[start+i],issues)
+                    _mark(review[start+i],issues,face)
                 for num,rect,index in links:
                     review[num].insert_link(dict(kind=fitz.LINK_GOTO,page=index,
                                                  to=fitz.Point(0,0),**{"from":rect}))

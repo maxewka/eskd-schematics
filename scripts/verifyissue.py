@@ -4,7 +4,9 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import re
+import shutil
 import sys
+import tempfile
 import zipfile
 
 
@@ -23,6 +25,15 @@ def _unique(items):
 
 def _read(path):
     return json.loads(path.read_text(encoding="utf-8-sig"),object_pairs_hook=_unique)
+
+
+def checked_json(folder, report, filename):
+    """Hash and parse the same bytes, even if an editor saves during a check."""
+    expected=report["files"][filename]
+    data=(folder/filename).read_bytes()
+    if sha256(data).hexdigest()!=expected:
+        raise ValueError(f"{filename} изменён в ходе сравнения")
+    return json.loads(data.decode("utf-8-sig"),object_pairs_hook=_unique)
 
 
 def _digest(path):
@@ -51,10 +62,11 @@ def manifest(folder):
             raise ValueError(f"Необычный тип файла · {rel}")
     if folders!={"Audit","E3.review","PE3.review"}:
         raise ValueError("Неожиданный состав подкаталогов")
-    expected=_digest(folder/"checks.json")
+    snapshot=(folder/"checks.json").read_bytes()
+    expected=sha256(snapshot).hexdigest()
     if (folder/"checks.sha256").read_text(encoding="ascii").strip()!=expected+"  checks.json":
         raise ValueError("Изменён checks.json или checks.sha256")
-    report=_read(folder/"checks.json")
+    report=json.loads(snapshot.decode("utf-8-sig"),object_pairs_hook=_unique)
     if report["schema"]!=2 or report["status"]!="Черновик" or not report["positions"]:
         raise ValueError("Неизвестный формат или статус комплекта")
     if report.get("fixed_frame",False) not in (True,False):
@@ -88,10 +100,10 @@ def manifest(folder):
     if modified:
         raise ValueError("После сборки изменены файлы · "+", ".join(sorted(modified)))
     for name in ("E3","PE3"):
-        log=_read(folder/f"{name}.review/report.json")
+        log=checked_json(folder,report,f"{name}.review/report.json")
         if log["sha256"]!=report["files"][name+".pdf"]:
             raise ValueError(f"{name}. Пометки относятся к другой печати")
-    audit=_read(folder/"Audit/audit.json")
+    audit=checked_json(folder,report,"Audit/audit.json")
     if (audit["sheets"][0]["sha256"]!=report["source_sha256"] or
         set(report["positions"])!=set(audit["parts"]) or
         set(report["positions"])!={r["reference"] for r in report["trace"]} or
@@ -109,7 +121,7 @@ def manifest(folder):
 
 def deep_check(folder,report,font=None):
     """Independent content checks from recorded audit data. No CAD or network needed."""
-    import fitz
+    import pymupdf as fitz
     import gostcheck
     import issueprint
     import issuereport
@@ -137,13 +149,13 @@ def deep_check(folder,report,font=None):
     if info!=report["font"]:
         raise ValueError("Изменились сведения о шрифте")
     table=folder/"PE3.csv"
-    audit=_read(folder/"Audit/audit.json")
+    audit=checked_json(folder,report,"Audit/audit.json")
     check=partproof.assess(audit["parts"],pe3pdf.read_items(table))
     pages=issueprint.locate(table,font,report["compact"],check)
     if pages!=len(report["lists"]) or check!=report["trace"]:
         raise ValueError("ПЭ3 расходится с таблицей соответствия при повторной сверке")
-    cad=_read(folder/"CAD.json")
-    norm=_read(folder/"NORM.json")
+    cad=checked_json(folder,report,"CAD.json")
+    norm=checked_json(folder,report,"NORM.json")
     if norm["summary"]!=report["norms"]:
         raise ValueError("Расхождение итогов нормативной проверки")
     if (folder/"NORM.md").read_text(encoding="utf-8")!=normscope.markdown(norm):
@@ -186,7 +198,10 @@ def deep_check(folder,report,font=None):
     listcheck.check(table,folder/"PE3.xlsx")
     listpdf.check(table,folder/"PE3.pdf",compact=report["compact"],font_path=font)
     cfg=dict(report["list_identity"])
-    cfg["code"]=cfg["code"][:-3]+"Э3"
+    if cfg["code"] == "ПЭ3":
+        cfg["code"]="Э3"
+    else:
+        cfg["pe3_code"]=cfg["code"]
     readback.check_workbook(folder/"PE3.xlsx",cfg,len(report["lists"]),font)
     for form,key in [("E3","drawings"),("PE3","lists")]:
         path=folder/(form+".pdf")
@@ -291,7 +306,7 @@ def portable(folder,out):
     if out.exists() or out.is_symlink():
         raise FileExistsError(out)
     report=manifest(folder)
-    body=issuereport.index(report,_read(folder/"CAD.json"),_read(folder/"NORM.json"))
+    body=issuereport.index(report,checked_json(folder,report,"CAD.json"),checked_json(folder,report,"NORM.json"))
     if body!=(folder/"CHECK.html").read_text(encoding="utf-8"):
         raise ValueError("Для переноса нужен отчёт той же версии генератора")
     included={}
@@ -344,31 +359,101 @@ for(const link of document.querySelectorAll('a[data-file]')){
         file.write(body)
 
 
-def main():
+def _deliver(args, report, summary, watch):
+    """Stage both outputs until the source, reference and draft have been rechecked."""
+    jobs = []
+    for dst,ext,field,write in ((args.html, ".html", "html", portable),
+                                (args.archive, ".zip", "archived", archive)):
+        if not dst:
+            continue
+        if dst.suffix.lower()!=ext or dst.resolve().is_relative_to(args.folder.resolve()):
+            raise ValueError(f"Нужен новый файл {ext} вне проверяемой папки")
+        if dst.exists() or dst.is_symlink():
+            raise FileExistsError(dst)
+        jobs.append((dst,field,write))
+    with tempfile.TemporaryDirectory() as work:
+        for dst,field,write in jobs:
+            write(args.folder, Path(work)/dst.name)
+        if manifest(args.folder)!=report:
+            raise ValueError("Комплект изменился во время проверки")
+        if watch is not None:
+            watch.confirm(summary["source_check"])
+            if not summary["source_check"]["ok"]:
+                return
+        for dst,field,write in jobs:
+            with (Path(work)/dst.name).open("rb") as src:
+                target=dst.open("xb")
+                try:
+                    with target:
+                        shutil.copyfileobj(src,target)
+                except BaseException:
+                    dst.unlink(missing_ok=True)
+                    raise
+            summary[field]=True
+
+
+def main(argv=None):
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument('folder',type=Path)
     cli.add_argument('--deep',action='store_true',help='Перечитать содержимое ведомости и печатных листов')
     cli.add_argument('--font',type=Path)
+    cli.add_argument('--source',type=Path,help='Сверить отпечатки входов с исходной схемой и подлистами')
+    cli.add_argument('--baseline',type=Path,help='Корень эталона, если его использовали при выпуске')
+    cli.add_argument('--input',dest='inputs',metavar='ROLE=FILE',action='append',default=[],
+                     help='Путь к внешнему входу сверки, например bom=parts.csv')
     cli.add_argument('--against',type=Path,help='Сравнить с предыдущей папкой этого формата')
     cli.add_argument('--html',type=Path,help='Один автономный HTML с приложенными PDF и таблицами')
     cli.add_argument('--archive',type=Path,help='Упаковать проверенную папку без посторонних файлов')
     cli.add_argument('--strict',action='store_true',help='Вернуть 1 при оставшихся замечаниях')
-    args=cli.parse_args()
+    cli.add_argument('--json',action='store_true',help='Одна сводка с охватом проверки в stdout')
+    args=cli.parse_args(argv)
+    if not args.source and (args.baseline or args.inputs):
+        cli.error("--baseline и --input требуют --source")
+    summary = dict(status="Черновик", manifest=False, deep=False, source_check=None,
+                   changes=None, findings=None, archived=False, html=False)
+    def finish(code, error=None):
+        if args.json:
+            print(json.dumps(dict(summary,exit_code=code,error=error),ensure_ascii=False))
+        elif error:
+            print(error,file=sys.stderr)
+        return code
     try:
         report=manifest(args.folder)
+        summary.update(manifest=True, findings=len(report["findings"]))
         if args.deep:
             deep_check(args.folder,report,args.font)
+            summary["deep"]=True
         if args.against:
-            print(json.dumps(changes(manifest(args.against),report),ensure_ascii=False,indent=2))
-        if args.html:
-            portable(args.folder,args.html)
-        if args.archive:
-            archive(args.folder,args.archive)
-        print("Контроль комплекта пройден · черновик · замечаний",len(report["findings"]))
-        return int(args.strict and bool(report["findings"]))
+            import issuedelta
+            previous=manifest(args.against)
+            summary["changes"]=changes(previous,report)
+            summary["changes"]["changed_baseline"]=issuedelta.baseline_changes(
+                checked_json(args.against,previous,"CAD.json"),
+                checked_json(args.folder,report,"CAD.json"))
+            if not args.json:
+                print(json.dumps(summary["changes"],ensure_ascii=False,indent=2))
+        watch=None
+        if args.source:
+            import sourceproof
+            watch=sourceproof.SourceWatch()
+            checked=sourceproof.compare(args.folder,report,args.source,inputs=args.inputs,
+                                        baseline=args.baseline,font=args.font,watch=watch)
+            summary["source_check"]=checked
+        if (args.html or args.archive) and (watch is None or checked["ok"]):
+            _deliver(args,report,summary,watch)
+        if args.source:
+            if not args.json:
+                print(json.dumps({"source_check":checked},ensure_ascii=False))
+            if not checked["ok"]:
+                return finish(1,"Соответствие комплекта исходным файлам не подтверждено. "
+                                "Уточни входы или повтори выпуск.")
+        if not args.json:
+            print("Контроль комплекта пройден · черновик · замечаний",len(report["findings"]))
+            if not args.source:
+                print("Актуальность относительно исходных файлов не проверена. Для сверки укажи --source.")
+        return finish(int(args.strict and bool(report["findings"])))
     except (ValueError,OSError,KeyError,AttributeError,TypeError,ImportError,IndexError,RuntimeError,zipfile.BadZipFile) as exc:
-        print(f"Ошибка проверки · {exc}",file=sys.stderr)
-        return 2
+        return finish(2,f"Ошибка проверки · {exc}")
 
 
 if __name__=="__main__":

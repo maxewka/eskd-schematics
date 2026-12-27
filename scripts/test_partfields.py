@@ -21,6 +21,17 @@ def statuses(*args, **kw):
 
 
 class Fields(unittest.TestCase):
+    def test_brief_preserves_why_identical_fragments_need_review(self):
+        # A visible value in a range is not the same evidence as an isolated rating.
+        findings = []
+        for ref, text in [('C1', '35 В'), ('C2', '16–35 В'), ('C3', '35 В')]:
+            value, = observations('10n', text, Voltage='50 V', ref=ref)
+            findings.append(dict(code='component_field', **value))
+        groups = brief(dict(review=findings))['fields_to_review']
+        self.assertEqual([(i['result'], i['refs']) for i in groups],
+                         [('different', ['C1', 'C3']), ('ambiguous', ['C2'])])
+        self.assertTrue(all(i['detected'] == ['35 В'] for i in groups))
+
     def test_clues_never_treat_an_absent_or_longer_number_as_a_suffix(self):
         entry = dict(value="IC72", mpn="IC720", note="", issues=[])
         self.assertEqual(value_clue(entry), "compare_text")
@@ -70,6 +81,71 @@ class Fields(unittest.TestCase):
             ctx.prec = 3
             self.assertEqual(statuses('1k', '1 кОм, 0,20000000000001 Вт', Power='200 mW'), ['different'])
 
+    def test_signed_deviation_does_not_hide_an_adjacent_voltage(self):
+        for sign in ('+', '−', '-'):
+            for gap in ('', ' '):
+                deviation = sign + gap + '5 %'
+                for tail in ('35 В ' + deviation, deviation + ' 35 В'):
+                    with self.subTest(tail=tail):
+                        voltage, tolerance = observations(
+                            '2u2', 'QX-103 2,2 мкФ ' + tail, ref='C3', mpn='QX-103',
+                            Voltage='50V', Tolerance='5%',
+                        )
+                        self.assertEqual((voltage['result'], voltage['detected']), ('different', ['35 В']))
+                        self.assertEqual((tolerance['result'], tolerance['detected']), ('ambiguous', [deviation]))
+                absolute = sign + gap + '0,25 пФ'
+                voltage, tolerance = observations('4p7', '4,7 пФ 50 В ' + absolute, ref='C1',
+                                                  Voltage='50V', Tolerance='±0.25pF')
+                self.assertEqual(voltage['result'], 'same')
+                self.assertEqual((tolerance['result'], tolerance['detected']), ('ambiguous', [absolute]))
+
+    def test_signed_deviations_never_certify_ranges_or_asymmetric_limits(self):
+        for voltage in ('−50 В', '- 50 В', '+50 В', '35-50 В', '35 − 50 В',
+                        '35 В - 50 В', '50 В, −50 В', '50 В − 50 В'):
+            with self.subTest(voltage=voltage):
+                self.assertNotIn('same', statuses('2u2', '2,2 мкФ ' + voltage + ' +5 %',
+                                                  ref='C3', Voltage='50 V'))
+        for limits in ('+5/−10 %', '+10 %/-5 %', '+5 % −5 %', '− 5 % + 10 %',
+                       '1-5 %', '1 % - 5 %', '5 % − 5 %', '±5 % + 5 %'):
+            with self.subTest(limits=limits):
+                self.assertNotIn('same', statuses('2u2', '2,2 мкФ 35 В ' + limits,
+                                                  ref='C3', Tolerance='5%'))
+        self.assertFalse(partfields._value_specs('C3', '2u2 35 V +5 %'))
+        self.assertEqual(statuses('2u2', '2,2 мкФ 35 В +/-5 %', ref='C3',
+                                  Voltage='35V', Tolerance='5%'), ['same', 'same'])
+
+    def test_symmetric_tolerance_has_a_dimension(self):
+        for ref, value, source, printed in (
+            ('C1', '4.7pF', '+/- 0.25 pF', '4,7 пФ ±0,00025 нФ'),
+            ('R1', '5mΩ', '±0.001 ohm', '5 мОм±1 мОм'),
+            ('L1', '2u2', '±100nH', '2,2 мкГн ±0,1 мкГн'),
+            ('R1', '10k', '+/- 1%', '10 кОм ±1 %'),
+        ):
+            with self.subTest(source=source):
+                result = observations(value + ' ' + source, printed, ref=ref, Tolerance=source)
+                self.assertEqual([r['result'] for r in result], ['same', 'same'])
+                self.assertEqual(result[0]['field'], 'Tolerance')
+        for printed in ('±0,25 %', '±0,25 пФ/°C', '±0,25 пФ и ±0,1 пФ', '±0,25 нФ',
+                        '±0,25 пГн', '0,25 пФ', '+0,25 пФ', '−0,25 пФ', '±0,25 пФ при 25 °С'):
+            with self.subTest(printed=printed):
+                self.assertNotEqual(statuses('4p7', '4,7 пФ, ' + printed, ref='C1',
+                                             Tolerance='±0.25 pF'), ['same'])
+        self.assertEqual(statuses('4p7', '4,7 пФ ±0,25 нГн', ref='C1',
+                                  Tolerance='±0.25 nH'), ['unsupported'])
+        self.assertEqual(statuses('1k', '1 кОм ±1 Ом', Tolerance='1%'), ['condition'])
+        self.assertFalse(partfields._value_specs('R1', '1/8 W'))
+
+    def test_absolute_tolerance_conflict_preserves_both_sources(self):
+        source, value = observations('4.7pF±0.5pF', '4,7 пФ ±0,25 пФ',
+                                     ref='C1', Tolerance='±0.25pF')
+        self.assertEqual(source['result'], 'same')
+        self.assertEqual(value['result'], 'different')
+        self.assertEqual(value['other_source'], '±0.25pF')
+
+    def test_comma_between_fields_is_distinct_from_the_decimal_comma(self):
+        self.assertEqual(statuses('100n/25V X7R', '0,1 мкФ,25 В,X7R', ref='C1'), ['same', 'same'])
+        self.assertEqual(statuses('100n/25V', '0,1 мкФ,2,5 В', ref='C1'), ['different'])
+
     def test_no_silent_prefix_or_material_substitution(self):
         for key, source, bad in [
             ('Voltage', '100 mV', '100 В'),
@@ -98,11 +174,55 @@ class Fields(unittest.TestCase):
         self.assertNotIn('same', statuses('1k', '2 Вт при 40 °С', Power='2 W'))
         self.assertNotIn('same', statuses('1k', '2 Вт', Power='2 W at ambient'))
         self.assertEqual(statuses('1k', '1 %', Tolerance='±1%'), ['condition'])
+        self.assertEqual(statuses('1k', '±1 % при 40 °С, 1 %', Tolerance='1%'), ['condition'])
+        self.assertEqual(statuses('4p7', '4,7 пФ ±0,25 пФ при 25 °С', ref='C1',
+                                  Tolerance='±0.25pF at 25 °C'), ['same'])
 
     def test_id_is_not_a_publication_of_the_parameters(self):
         for code in ('SAMPLE-25V-X5R', '25V', 'ORDER 25 В X5R'):
             findings = observations('10n', code, Voltage='25 V', Dielectric='X5R', mpn=code, ref='C1')
             self.assertEqual([f['result'] for f in findings], ['missing', 'missing'])
+        self.assertFalse(observations('10n/25V', '10 нФ, 25 В', mpn='10n/25V', ref='C1'))
+
+    def test_group_sum_uses_only_the_nominal(self):
+        with tempfile.TemporaryDirectory() as folder:
+            xml, table = [Path(folder) / f for f in ('bank.xml', 'pe.csv')]
+            xml.write_text("""<export><components>
+            <comp ref="C1"><value>4p7/50V</value>
+              <units><unit><pins><pin num="1"/><pin num="2"/></pins></unit></units></comp>
+            <comp ref="C2"><value>4.7pF ±0.25pF</value>
+              <units><unit><pins><pin num="1"/><pin num="2"/></pins></unit></units></comp>
+            </components><nets>
+            <net name="A" code="1"><node ref="C1" pin="1"/><node ref="C2" pin="1"/></net>
+            <net name="B" code="2"><node ref="C1" pin="2"/><node ref="C2" pin="2"/></net>
+            </nets></export>""", encoding='utf-8')
+
+            def read(name):
+                with table.open('w', encoding='utf-8', newline='') as fp:
+                    csv.writer(fp).writerows([
+                        ['Поз. обозначение', 'Наименование', 'Кол.', 'Примечание'],
+                        ['C1', '4,7 пФ, 50 В', 1, 'Сумма 9,4 пФ'],
+                        ['C2', name, 1, 'Сумма 9,4 пФ'],
+                    ])
+                return review(xml, table=table)
+
+            good = read('4,7 пФ ±0,25 пФ')
+            self.assertFalse(good['conflicts'] or good['review'])
+            self.assertEqual(good['qualified_values'], ['C1', 'C2'])
+            group, = good['candidates_to_review']
+            self.assertEqual(group['total_notes'][0]['result'], 'same')
+            self.assertEqual(group['equivalent_si'], '9.4E-12')
+            bad = read('4,7 пФ ±0,5 пФ')
+            self.assertEqual(bad['review'][0]['result'], 'different')
+            self.assertEqual(bad['qualified_values'], ['C1'])
+            wrong = read('47 пФ ±4,7 пФ')
+            self.assertEqual(wrong['conflicts'][0]['code'], 'rating')
+            xml.write_text(xml.read_text(encoding='utf-8').replace(
+                '<value>4p7/50V</value>', '<value>4p7/50V</value><property name="MPN" value="4p7/50V"/>'
+            ), encoding='utf-8')
+            group, = read('4,7 пФ ±0,25 пФ')['candidates_to_review']
+            self.assertIsNone(group['equivalent_si'])
+            self.assertEqual(group['total_notes'][0]['result'], 'unknown')
 
     def test_no_substring_match_for_fractions_ranges_and_modifiers(self):
         values = [

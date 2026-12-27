@@ -22,7 +22,7 @@ def near(a, b):
 
 def _bookmarks(doc):
     """Order and destinations survive a rebuild even if PDF object ids change."""
-    import fitz
+    import pymupdf as fitz
     from linkview import checked_view
     for level, title, page, action in doc.get_toc(simple=False):
         if action.get('kind') == fitz.LINK_NONE and page == -1:
@@ -55,7 +55,7 @@ def _reprint_index(src, dst):
 
 
 def check(merged, sources, dpi=216, extra=(), *, reprint=False):
-    import fitz
+    import pymupdf as fitz
     if not sources or not 144 <= dpi <= 300:
         raise ValueError("Нужны исходные PDF и разрешение от 144 до 300 dpi")
     expected = Counter(extra)

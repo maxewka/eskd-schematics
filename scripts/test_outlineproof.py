@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-import fitz
+import pymupdf as fitz
 from fontTools.pens.basePen import BasePen
 from fontTools.ttLib import TTFont
 

@@ -17,6 +17,18 @@ SKILL = (ROOT / 'SKILL.md').read_text(encoding='utf-8')
 
 
 class AgentGuideTests(unittest.TestCase):
+    def test_version_matches_entry_points_and_change_log(self):
+        title=re.search(r'^# ЕСКД · Электроника · (\S+)$', SKILL, re.M)
+        self.assertIsNotNone(title)
+        version=title[1]
+        self.assertRegex(version,r'^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$')
+        readme=(ROOT/'README.md').read_text(encoding='utf-8')
+        changes=(ROOT/'CHANGELOG.md').read_text(encoding='utf-8')
+        self.assertIn(f'Версия навыка — **{version}**',readme)
+        self.assertEqual(re.search(r'^## (\S+)',changes,re.M)[1],version)
+        if '-' not in version:
+            self.assertIn(f'/releases/tag/v{version})',readme)
+
     def test_routes_bijective_and_in_order(self):
         routes = SKILL.split(handbook.MAP_START)[1].split(handbook.MAP_END)[0]
         body = SKILL.split(handbook.START)[1].split(handbook.END)[0]
@@ -154,8 +166,28 @@ class AgentGuideTests(unittest.TestCase):
         # prescribing document builders or report generation to every task.
         tools = set(re.findall(r'\bscripts/([\w.-]+\.py)\b', SKILL))
         self.assertFalse(tools - {'standardwatch.py', 'norms.py', 'ensure_gost.py'})
-        self.assertIn('## Перед выдачей', SKILL.split(handbook.END)[1])
         self.assertIn('## Сначала определи результат', SKILL.split(handbook.MAP_START)[0])
+
+    def test_scoped_reading_includes_delivery_and_recovery(self):
+        lead, body = SKILL.split(handbook.START)
+        self.assertEqual(SKILL.count('## Перед выдачей'), 1)
+        # A narrowly scoped audit must not require loading the entire reference.
+        self.assertLess(len(lead.encode('utf-8')), 24_000)
+        for key in ('После сокращения истории', '## Перед выдачей', 'сколько из скольких',
+                    'references/projectpick.md', 'references/multisheet.md#сверка-зон-э3-и-пэ3'):
+            self.assertIn(key, lead)
+        self.assertLess(lead.index(handbook.MAP_END), lead.index('## Перед выдачей'))
+        self.assertIn('## 01 Документ и редакция', body)
+        self.assertIn('## 14 Основания по видам КД', body)
+        parts = body.split('## 06 Перечень элементов')[1].split('## 07 ')[0]
+        self.assertIn('references/pe3-print.md#сверка-по-цепям', parts)
+
+    def test_short_read_still_includes_delivery_checklist(self):
+        lead = SKILL.split(handbook.START)[0]
+        limit = int(re.search(r'-TotalCount (\d+)', lead).group(1))
+        self.assertLessEqual(len(lead.splitlines()), limit)
+        self.assertIn("sed -n '1,/^## 01 /p' SKILL.md", lead)
+        self.assertEqual(len(re.findall('^## 01 ', SKILL, re.M)), 1)
 
 
 if __name__ == '__main__':

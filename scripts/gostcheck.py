@@ -1,8 +1,9 @@
 """Проверка шрифта и подозрительных подмен буквы з в печатной КД."""
 import argparse
+from collections import Counter
 from pathlib import Path
 import re
-import fitz
+import pymupdf as fitz
 from fontpaths import drawing_font
 from printfont import describe, check_face
 
@@ -16,7 +17,7 @@ def heights(page, cap_ratio, type_b=False, tolerance=.025):
     allowed=((1.8,)+HEIGHTS) if type_b else HEIGHTS
     used={}
     for span in page.get_texttrace():
-        if span["type"] not in (0,1) or span.get("opacity",1)<.01:
+        if span["type"] not in (0,1) or span.get("opacity",1)<=.01:
             continue
         chars="".join(chr(c[0]) for c in span["chars"] if 0<=c[0]<=0x10ffff).strip()
         if not chars:
@@ -42,7 +43,10 @@ def height_audit(path,font,*,type_b=False):
     face=Lettering(font)
     with fitz.open(path) as doc:
         for i,page in enumerate(doc,1):
-            for problem in height_notes(heights(page,face.cap/face.em,type_b)):
+            records=heights(page,face.cap/face.em,type_b)
+            if not records:
+                yield f"{path.name}, лист {i}. Нет текстовых операций для оценки высоты"
+            for problem in height_notes(records):
                 yield f"{path.name}, лист {i}. {problem}"
 
 
@@ -60,6 +64,28 @@ def verify_metrics(info):
         raise ValueError(f"Проверь высоту строчной з при h=3,5 мм. {heights}")
 
 
+def visibility_note(page):
+    """A search layer, a mask or a clipped label cannot prove visible lettering."""
+    from visualaudit import visible_labels
+    expected=Counter()
+    seen=set()
+    for span in page.get_texttrace():
+        for code,_,origin,_ in span["chars"]:
+            if not 0 <= code <= 0x10ffff or chr(code).isspace():
+                continue
+            # Fill+stroke lettering has two consecutive text operations.
+            point=(code,tuple(origin))
+            if span["type"]==1 and point in seen:
+                continue
+            if span["type"]==0:
+                seen.add(point)
+            expected[chr(code)]+=1
+    actual=Counter(ch for label in visible_labels(page) for ch in label.text if not ch.isspace())
+    if not actual or expected-actual:
+        return (f"Не подтверждена видимость текста. Сверено {sum((expected & actual).values())} "
+                f"из {sum(expected.values())} знаков без пробелов. Проверь слои, перекрытия и обрезку")
+
+
 def audit(path, info):
     with fitz.open(path) as doc:
         check_face(doc, info["postscript"])
@@ -67,6 +93,9 @@ def audit(path, info):
             text = page.get_text()
             if not text.strip():
                 raise ValueError(f"{path}, лист {i}. Нет извлекаемого текста")
+            note=visibility_note(page)
+            if note:
+                yield f"{path}, лист {i}. {note}"
             for word in suspect(text):
                 yield f"{path}, лист {i}. Проверь «{word}»"
 

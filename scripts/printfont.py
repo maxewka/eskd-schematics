@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
 
-import fitz
+import pymupdf as fitz
 from fontTools.ttLib import TTFont, TTLibError
 
 

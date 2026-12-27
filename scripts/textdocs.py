@@ -5,7 +5,7 @@ from hashlib import sha256
 from pathlib import Path
 import tempfile
 
-import fitz
+import pymupdf as fitz
 from fontTools.ttLib import TTFont, TTLibError
 from reportlab.pdfbase.ttfonts import TTFError
 

@@ -15,7 +15,7 @@ from drawing_print import (PrintCircuit, check_print,
 import printfont
 from pdfcheck import MM, check_frame, inspect, read_version
 from visualaudit import visible_labels
-import fitz
+import pymupdf as fitz
 
 HEADER = ["Проводник", "Поз.", "Откуда идет", "Куда поступает", "Длина", "Примечание"]
 TYPE = "Электромонтажный чертеж"

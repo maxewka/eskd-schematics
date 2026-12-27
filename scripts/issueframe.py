@@ -28,12 +28,20 @@ def read(path):
     data=json.loads(path.read_text(encoding="utf-8-sig"),object_pairs_hook=_unique)
     if not isinstance(data,dict):
         raise ValueError("--title. Нужен объект JSON")
-    unexpected=set(data)-{"code","version","name","organization","stamp"}
+    unexpected=set(data)-{"code","version","name","organization","stamp","pe3_code","pe3_version"}
     if unexpected:
         raise ValueError("--title. Неизвестные реквизиты "+", ".join(sorted(unexpected)))
     values={k:_literal(data.get(k,"")) for k in ("name","code","organization","version")}
     if not re.fullmatch(r".+(?<!П)Э3",values["code"]):
         raise ValueError("--title. Укажи полное обозначение с суффиксом Э3")
+    if "pe3_code" in data:
+        values["pe3_code"] = _literal(data["pe3_code"])
+        if not re.fullmatch(r".+(?<!П)ПЭ3",values["pe3_code"]):
+            raise ValueError("--title. Проверь полное обозначение pe3_code с суффиксом ПЭ3")
+    if "pe3_version" in data:
+        values["pe3_version"] = _literal(data["pe3_version"])
+        if bool(values["pe3_version"]) != bool(values["version"]):
+            raise ValueError("--title. Для разных носителей задай реквизиты Э3 и ПЭ3 раздельно")
     fields=stamp.validate(data.get("stamp"))
     values["stamp"]={k:_literal(v) for k,v in fields.items()}
     return values

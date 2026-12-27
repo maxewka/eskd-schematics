@@ -44,7 +44,8 @@ def database():
     cards = {}
     for r in rows('rules.csv'):
         key, doc = r['id'], r['standard']
-        if (key in cards or r['kind'] not in KINDS or not all(r.values()) or doc not in index
+        if (key in cards or r['kind'] not in KINDS or None in r or doc not in index
+                or not all(v and v.strip() for v in r.values())
                 or r['sha256'] != docs[doc]['SHA-256 PDF'] or r['sha256'] != index[doc]['sha256']
                 or not all(1 <= int(p) <= index[doc]['pages'] for p in r['pages'].split())):
             raise ValueError('Проверь источник или поля '+key)

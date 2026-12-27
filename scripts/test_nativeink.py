@@ -1,6 +1,6 @@
 """Only synthetic paths. No installed KiCad or fonts needed."""
 import unittest
-import fitz
+import pymupdf as fitz
 import nativeink
 
 

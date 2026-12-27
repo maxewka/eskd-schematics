@@ -4,7 +4,7 @@ import math
 import re
 from typing import Optional
 
-import fitz
+import pymupdf as fitz
 
 
 @dataclass(frozen=True)

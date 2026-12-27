@@ -9,7 +9,7 @@ import tempfile
 
 from drawing_print import check_print, print_arguments, print_settings
 
-import fitz
+import pymupdf as fitz
 import mountcheck
 import pcba
 import pcb_drawing

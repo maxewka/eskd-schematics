@@ -28,9 +28,40 @@ python -B scripts/doctor.py --require-system-font
 | GOST в Fontconfig | Команда `fc-match` выбрала именно проверенный файл для семейства GOST 2.304-81 и курсива | Выбор внешнего редактора на целевом компьютере |
 | OSIFont Italic для черновиков | Семейство, начертание, контуры контрольных символов ЭПНзЗ3 и ограничения встраивания поднабора | Отсутствие подмены начертания в конкретном PDF и визуальная различимость надписей |
 
+В Linux у KiCad 9.0.2 встречается сообщение `Environment variable HOME is empty` даже при заданном `HOME` с кириллицей в пути. Проверь переменную. Для пробы задай только на время запуска `kicad-cli version` отдельный домашний каталог с путём из символов ASCII. В проверенном окружении путь к самому проекту мог содержать кириллицу. Диагностика не меняет `HOME`.
+
 Штатный TTF проверяется без загрузки. Если копии нет, запусти `python -B scripts/ensure_gost.py`. Для согласованного проектного шрифта из `ESKD_GOST_FONT` с другой суммой штатный профиль останется неподтверждённым. Укажи такой TTF явно в генераторе и проверь печать. На компьютере без Fontconfig системный выбор имеет статус `unverified`. Если файл GOST есть у генератора, он может встроить его в PDF даже при подмене в офисном редакторе. Отдельно открой XLSX и SVG на целевом компьютере.
 
 `doctor.inspect_environment()` возвращает словарь с полями `python`, `packages`, `tools` и `limitations`. У каждой записи есть `name`, `version`, `status`, у пакетов дополнительно `minimum`, у инструментов `detail`. Статус `missing` означает отсутствие, `outdated` — версию ниже минимума, `unsupported` — неподдерживаемый вариант, `unverified` — недостаток данных, `error` — сбой проверки. Неизвестная версия записывается как `null`.
+
+## Проверить шрифт в Linux без установки в систему
+
+Для Fontconfig дефис внутри имени гарнитуры экранируется. Сравни вывод `fc-match 'GOST 2.304\-81:style=Italic'` и результат `doctor.py --require-system-font`. Одна лишь выдача имени не гарантирует выбор нужной версии. Если проверенный [файл уже получен](printfont.md), а система подставляет другой шрифт, можно открыть временный профиль только для запускаемых команд. Пример для Bash на системе с `/etc/fonts/fonts.conf` из каталога навыка.
+
+~~~bash
+(
+  set -eu
+  work="$(mktemp -d)"
+  trap 'rm -rf -- "$work"' EXIT
+  mkdir "$work/fonts"
+  cp -- "$(python -B scripts/ensure_gost.py --offline)" "$work/fonts/GOST.ttf"
+  export FONTCONFIG_FILE="$work/fonts.conf"
+  python - "$work" <<'PY'
+from pathlib import Path
+import sys
+import xml.etree.ElementTree as ET
+work = Path(sys.argv[1]).resolve()
+root = ET.Element('fontconfig')
+ET.SubElement(root, 'include').text = '/etc/fonts/fonts.conf'
+ET.SubElement(root, 'dir').text = str(work / 'fonts')
+ET.ElementTree(root).write(work / 'fonts.conf', encoding='utf-8')
+PY
+  python -B scripts/doctor.py --require-system-font
+  # Здесь запускай нужный экспорт. Результат сохраняй вне "$work".
+)
+~~~
+
+Этот способ не меняет выбранный шрифт в исходном документе. Уже открытый редактор не получит новое окружение. Для LibreOffice используй отдельный профиль процесса. Проверь видимую кириллицу, строчную «з», прописную «З» и цифру «3» на самом отпечатке. Не включай временный каталог или TTF в передаваемый проект без отдельного основания.
 
 ## Ограничения
 

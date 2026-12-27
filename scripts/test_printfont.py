@@ -7,7 +7,7 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 
-import fitz
+import pymupdf as fitz
 from fontTools.ttLib import TTFont
 from pe3pdf import FONTS
 from printfont import _check, _prepare, render

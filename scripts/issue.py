@@ -62,7 +62,14 @@ def identities(root,args,add):
                 add("review","override","Реквизиты",f"Печатный бланк меняет {key} с «{source}» на «{cfg[key]}». Подтверди по заданию")
         if not cfg["organization"]:
             add("review","organization","Э3 и ПЭ3","Уточни организацию по заданию")
-        return cfg,dict(cfg,code=cfg["code"][:-2]+"ПЭ3")
+        derived=cfg["code"][:-2]+"ПЭ3"
+        code=cfg.pop("pe3_code",derived)
+        version=cfg.pop("pe3_version",cfg["version"])
+        if code!=derived:
+            add("review","code","ПЭ3",f"Сверь применяемость схемы «{cfg['code']}» и перечня «{code}» по исполнениям")
+        if version!=cfg["version"]:
+            add("review","version","ПЭ3",f"Подтверди совместимость версий Э3 «{cfg['version']}» и ПЭ3 «{version}»")
+        return cfg,dict(cfg,code=code,version=version)
     source_code=args.e3_code or comment('1')
     derived=source_code[:-2]+'ПЭ3' if re.fullmatch(r'.+(?<!П)Э3',source_code) else ''
     code=args.code or derived or 'ПЭ3'
@@ -143,12 +150,8 @@ def build(args):
     audit=prepare(root,args,add)
     parts=audit["parts"]
     sheets=audit["sheets"]
-    profile=args.grounds
-    if profile is None and (root.parent/'grounds.csv').is_file():
-        profile=root.parent/'grounds.csv'
-    circuits=args.contacts
-    if circuits is None and (root.parent/'eskd-contacts.csv').is_file():
-        circuits=root.parent/'eskd-contacts.csv'
+    profile=issuecad.profile_input(root,"grounds",args.grounds)
+    circuits=issuecad.profile_input(root,"contacts",args.contacts)
     inputs=dict(font=font,board=args.board,bom=args.bom,stamp=args.stamp,grounds=profile,contacts=circuits,
                 mapping=args.mapping,pe3=args.list,title=args.title)
     if args.board:
@@ -156,9 +159,13 @@ def build(args):
             candidate=args.board.resolve().with_suffix(ext)
             if candidate.exists():
                 inputs["board_"+ext[1:]]=candidate
-    def snapshot():
-        return issuecad.sources(root,sheets,frame=args.frame,extra=inputs)
-    initial=snapshot()
+    def snapshot(locations=None):
+        for role in issuecad.AUTO_PROFILES:
+            if issuecad.profile_input(root,role,getattr(args,role)) != inputs[role]:
+                raise ValueError(f"Изменился профиль {role} во время сборки")
+        return issuecad.sources(root,sheets,frame=args.frame,extra=inputs,locations=locations)
+    locations={}
+    initial=snapshot(locations)
     for k in ("board","bom"):
         if audit[k] and initial[k+'/'+audit[k]['file']]!=audit[k]['sha256']:
             raise ValueError(f"{k}. Источник изменился при чтении")
@@ -229,8 +236,10 @@ def build(args):
         ids=['E-List','E-Symbol','E-Pin','P-A4','F-Frame','F-Size','N-Date','E-Code','P-Blank']
         findings=[f"{e['where']} — {e['message']}" for e in events if e['level']!='info']
         report=dict(schema=2,status='Черновик',source_sha256=sheets[0]['sha256'],sources=initial,
+                    source_locations=locations,
+                    profile_overrides=[r for r in issuecad.AUTO_PROFILES if getattr(args,r) is not None],
                     positions=sorted(parts,key=projectaudit.natural),identity=identity,list_identity=list_cfg,
-                    fixed_frame=bool(args.title),
+                    fixed_frame=bool(args.title),frame_override=bool(args.frame),
                     trace=trace,drawings=drawings,lists=lists,compact=args.compact,electronic=args.electronic,
                     events=events,findings=findings,manual=manual,rules=[cards[k] for k in ids],
                     font=describe(font),norms=scope["summary"])

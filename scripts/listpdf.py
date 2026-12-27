@@ -8,7 +8,7 @@ from io import BytesIO
 from pathlib import Path
 import sys
 
-import fitz
+import pymupdf as fitz
 from fontTools.ttLib import TTLibError
 from reportlab.lib.units import mm
 from reportlab.pdfbase.ttfonts import TTFError

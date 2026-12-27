@@ -888,7 +888,7 @@ def export(dest, pdf=False, *, draft=False, font=None):
             result = stage / "atlas.pdf"
             subprocess.run(["pdfunite", *sources, str(result)], check=True, timeout=180)
             if not draft:
-                import fitz
+                import pymupdf as fitz
                 from drawing_print import check_print
                 with fitz.open(result) as doc:
                     if len(doc) != len(pages):

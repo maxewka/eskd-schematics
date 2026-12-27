@@ -216,7 +216,8 @@ def build(project, out, *, reference=None, kicad=False, visual=False, strict=Fal
         root = Path(temp)
         source, stage = root / "source", root / "result"
         ref = snapshot(project, source, reference, kicad)
-        cfg = read(source / "project.json")
+        cfg = bundle.read_settings(source / "project.json")
+        pe_cfg = bundle.list_settings(cfg)
         if font is not None:
             # One immutable font snapshot for SVG, both PDFs and the workbook.
             # Do not distribute TTFs in a release or copy the user's home path.
@@ -225,13 +226,16 @@ def build(project, out, *, reference=None, kicad=False, visual=False, strict=Fal
             font = local_font
         result = bundle.build(source, stage, print_font=font)
         from readback import add_workbook
-        add_workbook(source/"PE3.csv", stage/"PE3.xlsx", cfg, result, font)
+        add_workbook(source/"PE3.csv", stage/"PE3.xlsx", pe_cfg, result, font)
         printed, lists = result["pdf_list_checked"], result["xlsx_checked"]
         qty, pages = lists["positions"], lists["pages"]
         result["sha256"]["PE3.xlsx"] = digest(stage/"PE3.xlsx")
         (stage/"checks.json").write_text(json.dumps(result, ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
         notes = list(result["warnings"])
         info = [f'# {cfg["name"]} · {cfg["code"]}', "",
+                f'Э3 «{cfg["code"]}», версия {cfg.get("version") or "—"}. '
+                f'Перечень «{pe_cfg["pe3_code"]}», версия {pe_cfg["version"] or "—"}. '
+                'Применяемость обоих документов сверь по спецификации.',
                 f'Эталон соединений — {ref["name"]}. SHA-256 `{ref["sha256"]}`.',
                 f'Проверено позиций — {qty}, контактов — {result["contacts"]}, цепей — {result["nets"]}. '
                 f'Проверено номиналов по разметке Э3 и перечню — {result["values_checked"]}.',
@@ -306,7 +310,7 @@ def build(project, out, *, reference=None, kicad=False, visual=False, strict=Fal
                          f"Для печати используй E3.pdf. KiCad/native.pdf собран из SVG KiCad. Шрифт {data['lettering']['postscript']}."])
         if visual:
             import visualaudit
-            review = visualaudit.audit(stage / "Review.pdf", stage / "Review", positions=True)
+            review = visualaudit.audit(stage / "Review.pdf", stage / "Review", positions=True, font=font)
             count = len(review["findings"])
             info.extend(["", f"Обзор макета — Review/review.pdf. Возможных дефектов — {count}."])
             if count:

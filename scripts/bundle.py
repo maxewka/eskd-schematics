@@ -15,6 +15,50 @@ from fontpaths import drawing_font
 from connectivity import read_pins, layout, trace, verify
 
 
+def read_settings(path):
+    """Do not silently choose the last of two document designations."""
+    def unique(pairs):
+        data = {}
+        for key, value in pairs:
+            if key in data:
+                raise ValueError(f"{path.name}. Повтор поля {key}")
+            data[key] = value
+        return data
+
+    data = json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=unique)
+    if not isinstance(data, dict):
+        raise ValueError(f"{path.name}. Нужен объект JSON с реквизитами")
+    return data
+
+
+def list_settings(cfg):
+    """Keep the original E3 code and give PDF/XLSX the version of the list."""
+    from readback import list_code
+    code = cfg.get("code")
+    if not isinstance(code, str) or not code.isprintable() or not re.fullmatch(r"\S.*(?<!П)Э3", code):
+        raise ValueError("Нужно полное обозначение code с кириллическим кодом Э3")
+    version = cfg.get("version", "")
+    pe_version = cfg.get("pe3_version", version)
+    for key, value in (("version", version), ("pe3_version", pe_version)):
+        if (not isinstance(value, str) or not value.isprintable() or value != value.strip()
+                or len(value) > 3):
+            raise ValueError(f"Проверь {key}. Для графы 35 нужна строка до трёх символов")
+    if bool(version) != bool(pe_version):
+        raise ValueError("Проверь version и pe3_version. Для разных носителей оформи документы отдельно")
+    return dict(cfg, pe3_code=list_code(cfg), version=pe_version)
+
+
+def check_list_code(page, first, code, electronic):
+    """Match only the designation cell of form 2 or 2a, including continuation pages."""
+    from pdfcheck import MM
+    top = 252 if first else 277
+    right = (205 if first else 195) - (10 if electronic else 0)
+    actual = " ".join(word for a, b, c, d, word, *_ in page.get_text("words")
+                      if 85 < (a+c)*MM/2 < right and top < (b+d)*MM/2 < top+15)
+    if actual != " ".join(code.split()):
+        raise ValueError(f"ПЭ3, лист {page.number+1}. В графе 2 ожидалось «{code}», прочитано «{actual}»")
+
+
 def audit(svg, listing, reference):
     pins = read_pins(reference)
     verify(pins, trace(*layout(svg)))
@@ -68,7 +112,7 @@ def audit(svg, listing, reference):
 
 
 def build(project, output, reference=None, font=None, inkscape="inkscape", *, print_font=None):
-    import fitz
+    import pymupdf as fitz
     import pe3pdf
     from pdfcheck import inspect, check_frame, read_version
     from printcheck import examine
@@ -77,17 +121,15 @@ def build(project, output, reference=None, font=None, inkscape="inkscape", *, pr
         raise ValueError("Выбери один шрифт печати или отдельный шрифт ПЭ3")
     if output.exists() or output.is_symlink():
         raise FileExistsError(f"Выбери новый каталог вместо {output}")
-    cfg = json.loads((project / "project.json").read_text(encoding="utf-8-sig"))
+    cfg = read_settings(project / "project.json")
     import stamp
     from readback import check_pdf_stamp
     fields = stamp.validate(cfg.get("stamp"))
     org = cfg.get("organization", "")
     if not isinstance(org, str):
         raise ValueError("organization должна быть строкой")
-    code = cfg["code"].strip()
-    if not code.endswith("Э3") or code.endswith("ПЭ3") or not code[:-2].strip():
-        raise ValueError("Нужно обозначение документа с кириллическим кодом Э3")
-    pe_code = code[:-2] + "ПЭ3"
+    pe_cfg = list_settings(cfg)
+    code, pe_code = cfg["code"], pe_cfg["pe3_code"]
     svg, csv_path = project / "E3.svg", project / "PE3.csv"
     reference = reference or project / "pins.csv"
     refs, pins = audit(svg, csv_path, reference)
@@ -123,7 +165,7 @@ def build(project, output, reference=None, font=None, inkscape="inkscape", *, pr
             if fields:
                 shutil.copyfile(artwork, stage/"E3-print.svg")
         pages, qty = pe3pdf.generate(csv_path, table, cfg["name"], pe_code,
-                                    version=cfg.get("version",""), organization=cfg.get("organization",""),
+                                    version=pe_cfg["version"], organization=cfg.get("organization",""),
                                     compact=cfg.get("compact",False), groups=cfg.get("groups",{}),
                                     font_path=print_font or font, stamp=fields)
         import listpdf
@@ -137,7 +179,9 @@ def build(project, output, reference=None, font=None, inkscape="inkscape", *, pr
             zones = next(csv.reader(stream))[0] == "Зона"
         notices, tables = [], []
         with fitz.open() as merged:
-            for src, n, expected in [(pdf, 1, code), (table, pages, pe_code)]:
+            for src, n, settings in [(pdf, 1, cfg), (table, pages, pe_cfg)]:
+                version = settings.get("version", "")
+                form = "PE3" if src == table else "E3"
                 with fitz.open(src) as doc:
                     if print_font and src == table:
                         printfont.check_face(doc, metrics["postscript"])
@@ -145,21 +189,22 @@ def build(project, output, reference=None, font=None, inkscape="inkscape", *, pr
                         raise ValueError(f"{src.name}: число листов")
                     for i, page in enumerate(doc, 1):
                         size, found, notes = inspect(page,"A4" if src == table else None)
-                        notes.extend(check_frame(page, "PE3" if src == table else "E3",
-                                                 i == 1, bool(cfg.get("version")), zones))
-                        if cfg.get("version"):
-                            got = read_version(page,"PE3" if src==table else "E3",i==1)
-                            if got != str(cfg["version"]).strip():
+                        notes.extend(check_frame(page, form, i == 1, bool(version), zones))
+                        if version:
+                            got = read_version(page, form, i == 1)
+                            if got != version:
                                 raise ValueError(f"{src.name}: лист {i}, в графе 35 прочитано {got!r}")
                         if size.startswith("?") or (src == table and not size.startswith("A4")):
                             raise ValueError(f"{src.name}: {size}")
                         text = " ".join(page.get_text().split())
-                        if " ".join(expected.split()) not in text:
-                            raise ValueError(f"{src.name}: лист {i}, проверь обозначение {expected}")
+                        if src == table:
+                            check_list_code(page, i == 1, pe_code, bool(version))
+                        elif " ".join(code.split()) not in text:
+                            raise ValueError(f"{src.name}: лист {i}, проверь обозначение {code}")
                         if i == 1 and " ".join(cfg["name"].split()) not in text:
                             raise ValueError(f"{src.name}: не найдено наименование изделия")
                         if i == 1:
-                            check_pdf_stamp(page, "E3" if src == pdf else "PE3", cfg)
+                            check_pdf_stamp(page, form, settings)
                         if src == pdf:
                             notes.extend(examine(artwork, page, connectors=tables))
                             missing = set(refs.values()) - found
@@ -168,8 +213,12 @@ def build(project, output, reference=None, font=None, inkscape="inkscape", *, pr
                         notices.extend(f"{src.name}, лист {i}: {note}" for note in notes)
                     merged.insert_pdf(doc)
             merged.set_metadata({"title": cfg["name"] + ". Схема и перечень для просмотра"})
-            merged.set_toc([[1, code, 1], [1, pe_code, 2]])
+            toc = [[1, code, 1], [1, pe_code, 2]]
+            merged.set_toc(toc)
             merged.save(stage/"Review.pdf", garbage=4, deflate=True)
+        with fitz.open(stage/"Review.pdf") as saved:
+            if saved.get_toc() != toc:
+                raise ValueError("Проверь обозначения и страницы закладок в Review.pdf")
         from mergedcheck import check as check_merged
         check_merged(stage/"Review.pdf", [stage/"E3.pdf", stage/"PE3.pdf"])
         with (stage/"connections.csv").open("x", encoding="utf-8-sig", newline="") as stream:
@@ -181,7 +230,7 @@ def build(project, output, reference=None, font=None, inkscape="inkscape", *, pr
                       pages_E3=1, pages_PE3=pages, warnings=notices, connectors=tables,
                       values_checked=sum("data-value" in elem.attrib and elem.get("data-eskd")=="part"
                                          for elem in ET.parse(svg).iter()),
-                      version_checked=cfg.get("version") or None,
+                      version_checked=cfg.get("version") or None, pe3_code=pe_code, pe3_version=pe_cfg["version"],
                       limitations="Проверены позиции и топология по разметке. Нужна сверка графики, номиналов с первоисточником и реквизитов.",
                       sha256={p.name:hashlib.sha256(p.read_bytes()).hexdigest()
                               for p in (svg, csv_path, project/"project.json", reference, pdf, table,

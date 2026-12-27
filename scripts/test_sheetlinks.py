@@ -9,7 +9,7 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 
-import fitz
+import pymupdf as fitz
 
 import sheetlinks as sl
 

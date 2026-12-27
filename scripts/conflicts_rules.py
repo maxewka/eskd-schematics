@@ -163,6 +163,9 @@ def profile_sizes(text, context):
 def dimensions(text, key=None, *, connector_table=False, scoped=False):
     if EXAMPLE_ERROR.match(text) or text.endswith("?"):
         return
+    if "2.304-81" in text and "предельные отклонения размеров букв и цифр" in text:
+        if not re.search(r"предельные отклонения размеров букв и цифр\s*(?:[—–-]\s*)?±\s*0[.,]50*\s+мм\b", text):
+            yield "F-Deviation", "Сверь ±0,5 мм по п. 2.4 ГОСТ 2.304-81. Порог программы имеет другое назначение"
     if key == "F-Size" or "2.304-81" in text and "основанию строки" in text:
         # A complete height series in the 1981 edition, not a local subset.
         height_row = HEIGHT_SERIES.search(text)
@@ -274,7 +277,9 @@ def documents(s, local, negative):
                 r"формат\w* схемы|\bэ[34] на|на листе схемы", s):
             yield "P-A4", "Для самостоятельного перечня проверь формат А4"
         if re.search(r"при зонировании|при разбиении.{0,30}на зоны|схема разбита на зоны", s) and re.search(
-                r"граф\w* .?зона", s) and re.search(r"не нужн|не обязател|необязател|опусти|не добавляй", s):
+                r"граф\w* .?зона", s) and re.search(
+                r"не нужн|не обязател|необязател|(?<!не )\bопусти|не добавляй|"
+                r"(?:лишь|только) рекоменд|(?:можно|допускается) (?:не (?:добавлять|указывать)|опустить)",s):
             yield "P-Zone", "При разбиении схемы на зоны нужна графа «Зона»"
     if not local and not re.search(r"переч|пэ3|текстов|тэ4|спецификац", s):
         only = re.search(r"(?:только|исключительно|обязательн\w*) (?:форм\w* )?2[аa]|"
@@ -284,9 +289,13 @@ def documents(s, local, negative):
         if only and re.search(r"последующ|втором|второго|следующ\w* лист", s) and not re.search(
                 r"не (?:только|обязательн|исключительн)|не запрещен|также (?:форм\w* )?1\b", s):
             yield "F-Frame", "Для последующих графических листов допустима также форма 1"
-    if "зон" in s and "графическ" in s and REQUIRED.search(s) and not local and re.search(
-            r"(?:больше|крупнее|свыше) [аa]4", s):
-        yield "zones", "Зоны для графических КД крупнее А4 рекомендованы"
+    if "зон" in s and not local and not re.search(
+            r"при (?:разбиении|разбивке|зонировании)|если|граф\w* .?зона|не (?:обязательн|требу)", s):
+        if ("графическ" in s and re.search(r"(?:больше|крупнее|свыше) [аa]4\b",s)
+                and (REQUIRED.search(s) or re.search(r"\bне рекоменд",s))):
+            yield "zones", "Зоны для графических КД крупнее А4 рекомендованы"
+        elif "шаг" in s and re.search(r"отмет\w*|разбивк\w* на зоны",s) and NORM.search(s) and REQUIRED.search(s):
+            yield "zones", "Шаг отметок для разбиения на зоны приведён как рекомендация"
     if re.search(r"на (?:формате |листе )?[аa]4\b", s) and re.search(
             r"прав\w* верхн\w* угол|верхн\w* прав\w* угол", s) and not negative and re.search(
             r"тт\b|техническ\w* требован|6\.3", s):
@@ -353,8 +362,100 @@ def schematic(s, local, negative):
         yield "E-Sum", "Для специально набранного значения укажи общий параметр в примечании"
 
 
-def tables(s, local, norm, negative):
-    if re.search(r"5\.3\.25|взамен уго|вместо уго|для всех разъемов", s) and not local:
+def zone_order(s):
+    """The decision to zone a drawing and the order once zoned have different force."""
+    if NEGATIVE.search(s) or re.search(r"ошибочн|неверн|не (?:веди|начинай|нумеруй|наноси|повторяй)",s):
+        return
+    if re.search(r"\b(?:цифр\w*|номера зон)\b[^,;]{0,40}(?<!не )\bслева направо\b|"
+                 r"\b(?:букв\w*|латинские прописные)\b[^,;]{0,40}(?<!не )\bсверху вниз\b|"
+                 r"\b(?:строчные латинские|кириллические|русские) буквы\b",s):
+        yield "F-ZoneOrder", "Проверь арабские цифры справа налево и прописные латинские буквы снизу вверх"
+    if (re.search(r"нумераци\w* (?:зон|по горизонтали)|номера зон|цифр\w* зон",s)
+            and re.search(r"на каждом листе.{0,28}(?:заново|с единицы|с 1\b)|"
+                          r"(?:заново|с единицы|с 1\b).{0,28}на каждом листе|не сквозн",s)):
+        yield "F-ZoneOrder", "Проверь сквозную нумерацию зон по горизонтали от первого листа"
+
+
+def inset_tables(s, cited):
+    """5.3.29 permits two placements. A chosen table has its own labelling rules."""
+    inside = re.search(r"\b(?:внутри|внутрь|в) прямоугольник[ае]?\b", s)
+    outside = re.search(r"\b(?:вне|снаружи|за ним|за (?:его )?(?:пределами|границами))\b", s)
+    addresses = re.search(r"\bадрес\w* внешн\w* (?:(?:при)?соединени|подключени)", s)
+    table = re.search(r"\bтаблиц(?:а|у|ы|ей|ами)?\b", s)
+    if not (inside or outside or cited and table) or (inside and outside):
+        return
+    # A column, contact label, position or address quality is a different object.
+    if re.search(r"\b(?:граф[аеуы]|графах|столбц\w*|позици\w*|маркировк\w*|однозначн\w*|"
+                 r"номер\w*|дополнительн\w*|не (?!допуск|разреш|долж))", s):
+        return
+    if inside and addresses:
+        # A report of an existing layout is not a general instruction.
+        claim = cited or NORM.search(s) or REQUIRED.search(s) or re.search(
+            r"\b(?:допуска\w*|допустим\w*|разреш\w*|можно|следует|укажи|покажи|помести|размести|"
+            r"(?:помеща|размеща|располага|указыва|показыва|заменя)(?:й|ют))\b", s)
+        if claim and not (NEGATIVE.search(s) or re.search(r"без адрес|в отличие от|из таблиц", s)):
+            yield "E-Inset", ("По п. 5.3.29 внутри прямоугольника допускаются таблицы характеристик цепей, "
+                              "вне его — таблицы с адресами внешних присоединений")
+        return
+    if not (table or cited and outside and addresses):
+        return
+    if not (cited or addresses or re.search(r"\bуго\b|характеристик\w* цеп|вход\w* и выход", s)):
+        return
+    # Bind the modal to using or placing a table, e.g. «должна быть помещена».
+    if re.search(r"\b(?:обязательн[аоы]|требу(?:ет|ется|ются)|предписыва\w*|необходимо|следует|всегда|"
+                 r"долж(?:на|ны|но|ен)|запрещ\w*|нельзя|недопустим\w*|не (?:допуска\w*|разреш\w*)|"
+                 r"только|исключительно)(?: быть)?(?:$| (?:таблиц|внутри|вне|в прямоугольник|вместо уго|"
+                 r"взамен уго|помещ|помест|размещ|размест|располаг|изображ|показ|замен|примен|использ|указ))", s):
+        yield "E-Inset", "Пункт 5.3.29 допускает применение таблиц при изображении устройства прямоугольником"
+
+
+def device_schemes(s):
+    """5.3.7 distinguishes different devices from ones suitable for reuse elsewhere."""
+    scheme = r"(?:самостоятельн|отдельн|собственн)\w* (?:э3|принципиальн\w* схем\w*|схем\w* принципиальн\w*)"
+
+    def governs(mode):
+        return re.search(rf"\b(?:{scheme}(?: на каждое)? {mode}|"
+                         rf"{mode}(?: (?:выполн\w*|разработ\w*))? {scheme})\b", s)
+
+    reuse = re.search(r"\bв друг(?:ом|ой|их) (?:издели|установк)|самостоятельн\w* (?:применени|использовани)|"
+                      r"(?:примен|использ)\w* самостоятельно\b", s)
+    if reuse:
+        if re.search(r"\bнельзя\b|\bне (?!требу|нужн|обязательн|выполня)", s):
+            return
+        if governs(r"(?:не ?обязательн\w*|не требу\w*|не нужн\w*|(?:(?:лишь|только) )?рекоменд\w*|"
+                   r"(?:можно|допускается|разрешается|разрешено) не выполнять)"):
+            yield "S-Reusable", ("На устройство, пригодное для применения в другом изделии или самостоятельно, "
+                                 "следует выполнять самостоятельную принципиальную схему")
+    elif (re.search(r"\bнескольк\w* (?:разн|различн)(?:ых|ым|ыми) устройств", s)
+          and governs(r"(?:обязательн[аоы]|необходимо|требу(?:ет|ется|ются)|должн\w*(?: быть)?|следует|нужна)")
+          and not re.search(r"\bне\b|рекоменд|повторн", s)):
+        yield "S-Different", "Для нескольких разных устройств самостоятельная принципиальная схема на каждое рекомендована"
+
+
+def device_claims(text, scoped):
+    # A clause number may be in the first cell of a Markdown row. Keep the
+    # predicates separate, especially when both tables are in the same sentence.
+    if scoped or LOCAL.search(text.replace("при проектировании", "")) or re.search(
+            r"\b(?:профил\w*|договор\w*|клиент\w*|ошиб\w*|неверн\w*|неправильн\w*|некорректн\w*|"
+            r"будто|антипример|контрпример|пэ3|тэ4|э[124-7]|схем\w* (?:соединений|подключения)|"
+            r"сборочн\w* чертеж\w*)\b", text):
+        return
+    editions = set(re.findall(r"\bгост ((?:р )?\d+\.\d+(?:-\d+)?)", text))
+    sections = set(re.findall(r"\b5\.\d+\.\d+\b", text))
+    cited = "5.3.29" in sections
+    if editions <= {"2.702", "2.702-2011"} and (cited or not sections and re.search(
+            r"\bэ3\b|2\.702\b|прямоугольник[ае] устройства|\bуго\b|таблиц\w* .{0,30}адрес\w* внешн", text)):
+        for phrase in clauses(text):
+            for part in re.split(r", (?:а|но) ", phrase):
+                yield from inset_tables(part, cited)
+    if editions <= {"2.701", "2.701-2008"} and "5.3.7" in sections:
+        for phrase in clauses(text):
+            if "устройств" in phrase:
+                yield from device_schemes(phrase)
+
+
+def tables(s, local, norm, negative, inset=False):
+    if not local and ("5.3.25" in s or not inset and re.search(r"взамен уго|вместо уго|для всех разъемов", s)):
         if re.search(r"таблиц\w*", s) and not negative and (
                 re.search(r"(?<!не )\bобязательн\w* (?:применя\w* )?таблиц|"
                           r"таблиц\w*.{0,45}(?<!не )\bобязательн|(?<!не )требует таблиц|"
@@ -500,12 +601,25 @@ def lettering(s, scoped):
 
 def statements(text, scoped=False):
     multi = False
+    zoned = False
+    inset = "5.3.29" in text or "прямоугольник" in text and "5.3.25" not in text
+    if inset or "5.3.7" in text:
+        yield from device_claims(text, scoped)
     for phrase in clauses(text):
         # A heading such as "5.3.26, рис. 11." can precede the instruction.
         # Stop carrying the scope at the next clause or table type.
         sections = re.findall(r"\b5\.\d+\.\d+\b", phrase)
         if sections:
             multi = sections[-1] == "5.3.26"
+        if re.search(r"полигон|медн\w*|плат[аеыу]\b|зон\w* (?:монтажа|пайки|запрета)|"
+                     r"позиционн\w* обозначен|маркировк\w* контакт",phrase):
+            zoned = False
+        elif re.search(r"\bзон\w*\b",phrase) and re.search(
+                r"графическ|разбиени\w* на зоны|разбивк\w* на зоны|лист|зонирован|"
+                r"(?:цифр\w*|букв\w*|номера|нумераци\w*) зон\b|2\.104-2023",phrase):
+            zoned = True
+        if zoned:
+            yield from zone_order(phrase)
         if (multi and "контакт" in phrase and "5.3.25" not in sections
                 and re.search(r"(?<!не )по убыванию|(?<!не )в (?:обратном|произвольном|любом) порядке|"
                               r"порядок (?:номеров )?контактов (?:любой|произвольн\w*)|"
@@ -523,10 +637,10 @@ def statements(text, scoped=False):
             yield from lettering(phrase, scoped)
         # Keep distinct media, documents and kinds of line breaks apart.
         for s in re.split(r", (?:а )?(?=(?:для )?(?:пэ3|э[1-7]|на бумаге|на другой лист|внутри листа)\b)", phrase):
-            yield from statement(s, scoped)
+            yield from statement(s, scoped, inset)
 
 
-def statement(s, scoped):
+def statement(s, scoped, inset=False):
     norm = NORM.search(s)
     local = scoped or LOCAL.search(s)
     if norm and re.search(r"гост.{0,30}(?:требует|запрещает)|по гост|стандарт предписывает", s):
@@ -535,7 +649,7 @@ def statement(s, scoped):
     yield from list_rules(s, local, norm)
     yield from documents(s, local, negative)
     yield from schematic(s, local, negative)
-    yield from tables(s, local, norm, negative)
+    yield from tables(s, local, norm, negative, inset)
     yield from engineering(s, negative)
     if re.search(r"профил|шаблон", s) and re.search(
             r"(?<!не )выше (?:любых |обязательных )?требований гост|"

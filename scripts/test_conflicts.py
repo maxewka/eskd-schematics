@@ -24,6 +24,124 @@ class ConflictsTests(unittest.TestCase):
     def test_published(self):
         self.assertEqual(conflicts.scan(), [])
 
+    def test_shared_designs_keep_scope_and_force(self):
+        rows={row["id"]:row for _,row in conflicts.cards_from(self.cards)}
+        for key,field,invalid in (
+            ("S-Reusable","kind","~"), ("S-Different","kind","!"),
+            ("S-Serial","rule","Нумерация с первого листа через точку."),
+            ("E-Within","rule","Всегда нумеруй в пределах листа."),
+            ("E-DevicePath","clause","5.3.16"), ("E-GroupPath","clause","5.3.15"),
+            ("E-Inset","rule","Внутри прямоугольника допускается таблица адресов внешних присоединений."),
+            ("F-Deviation","rule","Предельные отклонения размеров букв и цифр ±0,025 мм."),
+            ("F-Deviation","pages","3"),
+            ("V-SpecA","pages","10"), ("V-Shared","kind","!"),
+            ("V-Part","rule","Укажи общее обозначение для любой части."),
+            ("V-Continue","rule","Начинай нумерацию с единицы.")):
+            with self.subTest(key=key):
+                row = dict(rows[key],**{field:invalid})
+                self.assertIn(field,[name for name,_ in conflicts.card_checks(row)])
+
+    def test_transition_kind_is_distinct_from_shared_number_and_url(self):
+        from conflicts_bindings import transition_bindings
+        from conflicts_text import markdown
+        ref = self.root / "references"
+        shutil.copyfile(conflicts.ROOT / "references/official.json", ref / "official.json")
+        page = ref / "transitions.md"
+        original = (conflicts.ROOT / "references/transitions.md").read_text(encoding="utf-8")
+
+        def issues(text):
+            page.write_text(text, encoding="utf-8")
+            return [x[1] for x in transition_bindings(self.root, list(markdown(page, self.root)))]
+
+        self.assertEqual(issues(original), [])
+        for label, wrong in [('Прямая замена', 'Применение в РФ'),
+                             ('Применение в РФ', 'Прямая замена'),
+                             ('Совпадение номера', 'Прямая замена')]:
+            with self.subTest(label=label):
+                damaged = original.replace(f'| {label} |', f'| {wrong} |', 1)
+                self.assertEqual(issues(damaged), ['transition-kind'])
+        row = next(s for s in original.splitlines() if s.startswith('| [ГОСТ 2.605-68]'))
+        self.assertEqual(issues(original.replace(row, '')), ['transition'])
+        self.assertEqual(issues(original + '\n' + row), ['transition'])
+        self.assertEqual(issues(original.replace('/gost/details/', '/wrong/', 1)), ['transition-url'])
+        self.assertIn('transition', issues(original.replace('[ГОСТ 2.605-68]', '[ГОСТ 2.301-68]')))
+
+    def test_inverted_modality_and_lost_exceptions_with_unchanged_kind(self):
+        rows={row["id"]:row for _,row in conflicts.cards_from(self.cards)}
+        changes=[
+            ("S-Sheets","рекомендуется","не рекомендуется"),
+            ("S-Sheets","рекомендуется","рекомендуется не"),
+            ("P-Extra","рекомендуется","не рекомендуется"),
+            ("E-Reuse","рекомендуется","не рекомендуется"),
+            ("E-Port","рекомендована","не рекомендована"),
+            ("B-Series","предпочтителен","обязателен"),
+            ("P-Blank","допускает","не допускает"),
+            ("S-Break","допускается","не допускается"),
+            ("S-Break","затрудняет","не затрудняет"),
+            ("P-Line","разрешена","запрещена"),
+            ("P-Line","и последовательными","или последовательными"),
+            ("P-Heading","примечанию 3","примечанию 2"),
+            ("P-Heading","допускается","обязательно"),
+            ("P-Zone","укажи зоны","не указывай зоны"),
+            ("P-Separate","возможен","невозможен"),
+            ("P-Separate","выполняют","не выполняют"),
+            ("F-Zones","рекомендуется разбивка","не рекомендуется разбивка"),
+            ("F-Zones","Рекомендуемый шаг","Обязательный шаг"),
+            ("F-ZoneOrder","наносите","не наносите"),
+            ("F-ZoneOrder","справа налево","слева направо"),
+            ("F-ZoneOrder","снизу вверх","сверху вниз"),
+            ("F-ZoneOrder","сквозная","не сквозная"),
+            ("E-ShortValue","допускается","обязательна"),
+            ("E-ShortValue","510 Ом","510 кОм"),
+            ("E-ShortValue","уточни спорный верхний предел","верхний предел установлен"),
+            ("E-Pin","допускаются","не допускаются"),
+            ("E-Pin","поясни","не поясняй"),
+            ("E-Pin","повторяй","не повторяй"),
+            ("E-PartNote","либо на поле","только на поле"),
+            ("E-IO","Рекомендуется","Не рекомендуется"),
+            ("E-IO","рекомендованы","не рекомендованы"),
+            ("E-External","работает только","работает"),
+            ("E-External","Адрес должен","Адрес может"),
+            ("E-External","допускаются","обязательны"),
+            ("E-Sum","укажи","не указывай"),
+            ("D-Main","рекомендован","обязателен"),
+            ("D-Use","2.601","2.610"),
+            ("D-Family","2.113","2.114"),
+            ("V-Size","Не выравнивай","Выравнивай"),
+            ("V-SpecA","под его заголовком","в конце раздела"),
+            ("V-SpecA","нет ни у одного исполнения","нет у одного исполнения"),
+            ("V-Continue","Для базовой спецификации","Для спецификации исполнения"),
+            ("V-Continue","нескольких номеров позиций","одного номера позиции"),
+            ("M-Dim","Есть исключения","Нет исключения"),
+            ("M-Dim","б и ж","б"),
+        ]
+        for key,before,after in changes:
+            with self.subTest(key=key,after=after):
+                row=rows[key]
+                self.assertIn(before,row["rule"])
+                changed=dict(row,rule=row["rule"].replace(before,after))
+                self.assertIn("rule",{field for field,_ in conflicts.card_checks(changed)})
+        for key,extra in [("P-Extra"," Это не обязательно."),("E-Port"," Это не требуется."),
+                          ("P-Line"," Применение не обязательно."),("E-Reuse"," Иные варианты не запрещены.")]:
+            with self.subTest(valid=key):
+                row=rows[key]
+                self.assertEqual(list(conflicts.card_checks(dict(row,rule=row["rule"]+extra))),[])
+
+    def test_scope_and_empty_source_fields(self):
+        rows={row["id"]:row for _,row in conflicts.cards_from(self.cards)}
+        for key,scope in [("E-ShortValue","ПЭ3"),("E-External","Э5"),("S-One","Э3"),
+                          ("E-Sum","Э3"),("F-ZoneOrder","Графические КД")]:
+            with self.subTest(key=key):
+                field,reason=next(conflicts.card_checks(dict(rows[key],scope=scope)))
+                self.assertEqual(field,"scope")
+                self.assertIn(rows[key]["scope"],reason)
+        original=self.cards.read_text(encoding="utf-8-sig")
+        for altered in [original.replace(",pages,",",pages,pages,",1),
+                        original.replace(",5.3.20,11 12,",",5.3.20,   ,")]:
+            self.cards.write_text(altered,encoding="utf-8")
+            with self.assertRaisesRegex(ValueError,"rules.csv"):
+                conflicts.scan(self.root)
+
     def test_changed_cards(self):
         with self.cards.open(encoding="utf-8-sig", newline="") as stream:
             rows = list(csv.DictReader(stream))

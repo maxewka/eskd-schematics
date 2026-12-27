@@ -22,13 +22,31 @@ def sample(**changes):
     return dict(w.parse(DOC,DATA),checked=TODAY.isoformat(),url=URL,**changes)
 
 
-def listing(number, labels):
-    header = f'« {number} » — найдено {len(labels)} по всей базе Стр. 1 из 1 '
-    return header + ''.join(f'<a href="/gost/details/{i:036x}">{label}</a>'
+def listing(number, labels, path='gost'):
+    header = f'''<form action="/{path}" id="searchForm"><input name="search" value="{number}"></form>
+    Результаты поиска по всей базе Найдено: {len(labels)}
+    « {number} » — найдено {len(labels)} по всей базе Стр. 1 из 1 • Всего: {len(labels)} '''
+    return header + ''.join(f'<a href="/{path}/details/{i:036x}">{label}</a>'
                             for i,label in enumerate(labels))
 
 
 class Monitor(TestCase):
+    def test_missing_card_does_not_inherit_the_status_of_its_successor(self):
+        old='ГОСТ 2.319-81'
+        item=dict(name=old,card={},indirect={'Р 50-77-88':{'status':'Действует'}})
+        for phrase in ('действует', 'не действует', 'введён в действие 01.01.1989'):
+            issue,=w.claims(f'{old} {phrase}.',item)
+            self.assertIn('Нет собственной карточки',issue)
+        for phrase in ('отменён?', 'в РФ не подтверждён', 'упомянут в другой карточке'):
+            self.assertFalse(list(w.claims(f'{old} {phrase}',item)))
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder)
+            (root/'SKILL.md').write_text(f'{old} действует.',encoding='utf8')
+            with patch.object(w,'ROOT',root),patch.object(w,'REF',root/'references'):
+                hit,=w.impact([item])
+            self.assertIsNone(hit['source'])
+            self.assertIsNone(hit['checked'])
+
     def test_each_local_claim_is_checked(self):
         limited = dict(name=DOC, card=sample(partial='п. 5'))
         text = f'{DOC} действует. ГОСТ 2.701-2008 действует без исключений.'
@@ -76,6 +94,7 @@ class Monitor(TestCase):
 
     def test_strict_identity(self):
         for changed in [DATA+DATA, DATA.replace(DOC,'ГОСТ Р 2.702-2011'), DATA.replace('Действует','Не Принят'),
+                        DATA.replace('Полное обозначение '+DOC,'Полное обозначение ГОСТ 2.702-75'),
                         DATA.replace('Дата принятия в МГС',''), '<html>Авторизация</html>',
                         DATA.replace('Документы не найдены','ИУС 4-2022')]:
             with self.assertRaises(ValueError):
@@ -87,12 +106,122 @@ class Monitor(TestCase):
             with self.assertRaises(ValueError):
                 w.download(DOC,'')
 
+    def test_incomplete_positive_search_is_neither_success_nor_zero(self):
+        query=w.family(DOC)
+        candidate='ГОСТ Р 2.702-2027'
+        first=listing('2.702',[DOC,candidate])
+        page=listing('2.702',[DOC])
+        for bad in (page.replace('Всего: 1','Всего: 10'),page.replace('Найдено: 1','Найдено: 3'),
+                    page.replace('value="2.702"','value="2.701"'),page.replace('action="/gost"','action="/rst"'),
+                    page.replace('href="/gost/','href="/rst/'),page.replace('id="searchForm"',''),
+                    first.replace(candidate,candidate+' (новая редакция)'),
+                    first.replace(candidate,'ГОСТ Р 2.702-202'),first.replace(candidate,''),
+                    page+' Документы не найдены',page.split('«')[0]+page):
+            with self.subTest(page=bad),patch.object(w,'search',side_effect=[first,bad]):
+                state={}
+                w._discover([query],state,TODAY)
+                w._discover([query],state,date(2026,12,26))
+                observation=state['families'][query]
+                self.assertIn(candidate,observation['results'])
+                self.assertEqual(observation['checked'],str(TODAY))
+                self.assertIn('error',observation)
+                self.assertNotIn('empty_results',state)
+        rec='Р 50-77-88'
+        with patch.object(w,'search',return_value=listing('50-77',[rec],'rst')):
+            self.assertIn(rec,w._search_results(w.family(rec)))
+
     def test_records(self):
         card=DATA.replace('Документы не найдены',CHANGE)
         self.assertEqual(w.parse(DOC,card)['amendments'],['Поправка · ИУС 3-91'])
         with self.assertRaises(ValueError):
             w.parse(DOC,card.replace(CHANGE,CHANGE+' ИУС 3-22 ИУС 4-22'))
         self.assertIn('ИУС не указан',w.parse(DOC,card.replace('ИУС 3-91',''))['amendments'][0])
+
+    def test_amendment_identity_survives_cache_validation(self):
+        record=DATA.replace('Документы не найдены',CHANGE)
+        with self.assertRaises(ValueError):
+            w.parse(DOC,record.replace('/gost/changesdetails/','/rst/changesdetails/'))
+        card=dict(w.parse(DOC,record),checked=str(TODAY),url=URL)
+        url,label=next(iter(card['sources'].items()))
+        w._check_state({'observations':{DOC:card}},{})
+        for uri,text in [(url.replace('/gost/','/rst/'),label),
+                         (url,label.replace('Поправка','Поправка к ГОСТ 2.702-75')),
+                         (url,label.replace('ИУС','неизвестно'))]:
+            bad=dict(card,sources={uri:text},amendments=[text])
+            with self.subTest(text=text),self.assertRaises(ValueError):
+                w._check_state({'observations':{DOC:bad}},{})
+
+    def test_incomplete_response_does_not_replace_search(self):
+        with patch.object(w,'build_opener') as opener:
+            response=opener.return_value.open.return_value.__enter__.return_value
+            response.read.return_value=b'<html>partial'
+            response.length=12
+            with self.assertRaises(w.IncompleteRead):
+                w.fetch('/gost/?search=2.702')
+            self.assertEqual(opener.return_value.open.call_count,2)
+            response.length=None
+            with self.assertRaisesRegex(ValueError,'Оборванная'):
+                w.fetch('/gost/?search=2.702')
+        query=w.family(DOC)
+        candidate='ГОСТ Р 2.702-2030'
+        page=listing('2.702',[DOC,candidate])
+        extra=page[page.index('<a '):]
+        with patch.object(w,'search',return_value=page+extra):
+            self.assertEqual(set(w._search_results(query)),{DOC,candidate})
+        for bad in (page+extra.split('</a>')[0]+'</a>',page+'<a href="/gost/details/short">x</a>'):
+            with patch.object(w,'search',return_value=bad), self.assertRaises(ValueError):
+                w._search_results(query)
+
+    def test_card_and_search_must_match_by_address_and_edition(self):
+        query=w.family(DOC)
+        baseline={DOC:sample()}
+        for url in (URL,URL.replace('a'*36,'b'*36)):
+            history=dict(checked=str(TODAY),attempted=str(TODAY),header_checked=True,results={DOC:url})
+            state={'families':{query:history}}
+            rows=w.inspect_cards(baseline,{},baseline,state,TODAY)
+            w._attach_discoveries(rows,state,TODAY)
+            row,=rows
+            self.assertTrue(row['card_fresh'] and row['search']['fresh'] and row['search']['listed'])
+            self.assertEqual(row['search']['url'],url)
+            self.assertEqual(row['search']['url_match'],url==URL)
+            self.assertEqual(row['matched'],url==URL)
+            self.assertEqual('Адрес в выдаче' in ' '.join(row['alerts']),url!=URL)
+            self.assertEqual(row['card']['url'],URL)
+        # A local duplicate with the same fields and a changed locator must still be reviewed.
+        changed=dict(baseline[DOC],url=URL.replace('a'*36,'d'*36))
+        self.assertIn('url',w.compare(baseline[DOC],changed))
+
+    def test_future_snapshot_cannot_hide_a_current_observation_or_the_reverse(self):
+        future='2026-12-26'
+        baseline={DOC:dict(sample(),checked=future)}
+        state={}
+        row,=w.inspect_cards(baseline,{},baseline,state,TODAY,[DOC],lambda *a:sample(status='Заменен'))
+        self.assertEqual(row['card']['status'],'Заменен')
+        self.assertIn('status',row['changes'])
+        self.assertEqual(row['future'],{'snapshot':future})
+        self.assertFalse(row['card_fresh'])
+        baseline={DOC:sample()}
+        state={'observations':{DOC:dict(sample(status='Отменен'),checked=future)}}
+        row,=w.inspect_cards(baseline,{},baseline,state,TODAY)
+        self.assertEqual(row['card']['status'],'Действует')
+        self.assertEqual(row['future'],{'observation':future})
+        self.assertEqual(w.due(baseline,baseline,state,TODAY,2),[DOC])
+        query=w.family(DOC)
+        state['families']={query:dict(checked=str(TODAY),attempted=future,header_checked=True,results={DOC:URL})}
+        w._attach_discoveries([row],state,TODAY)
+        self.assertTrue(row['search']['future'])
+        self.assertFalse(row['search']['fresh'] or row['matched'])
+        self.assertEqual(w._search_plan([DOC],[],state,TODAY,'auto',2),[query])
+
+    def test_typographic_hyphen_does_not_hide_a_transition(self):
+        successor='ГОСТ Р 2.702-2027'
+        first='ГОСТ Р 2.702‑2027'
+        start=date(2026,12,26)
+        docs={DOC:sample(rf=first),successor:sample(status='Принят',effective=str(start))}
+        self.assertTrue(w._crossed(docs[DOC],docs,{},start))
+        query=w.family(DOC)
+        with patch.object(w,'search',return_value=listing('2.702',[DOC,first])):
+            self.assertIn(successor,w._search_results(query))
 
     def test_cache_survives_timeout(self):
         base={DOC:sample()}
@@ -231,6 +360,54 @@ class Monitor(TestCase):
         self.assertIn('TimeoutError',rows[0]['search']['error'])
         self.assertEqual(w._search_plan([DOC],[],state,date(2026,12,26),'auto',1),[query])
 
+    def test_family_hit_does_not_confirm_a_missing_edition(self):
+        state={}
+        query=w.family(DOC)
+        base={DOC:sample()}
+        for labels,listed in ((['ГОСТ 2.702-75'],False),([DOC],True)):
+            with patch.object(w,'search',return_value=listing('2.702',labels)):
+                w._discover([query],state,TODAY)
+            rows=w.inspect_cards(base,{},base,state,TODAY)
+            w._attach_discoveries(rows,state,TODAY)
+            row,=rows
+            self.assertIs(row['search']['listed'],listed)
+            self.assertEqual('нет этой редакции' in ' '.join(row['alerts']),not listed)
+            self.assertFalse(row['search'].get('empty') or row['search'].get('error'))
+            self.assertEqual(row['card']['status'],'Действует')
+
+    def test_cache_requires_evidence_for_positive_search(self):
+        valid=dict(checked=str(TODAY),attempted=str(TODAY),results={DOC:URL})
+        for change in (dict(results={},error='timeout'),dict(checked='20261225'),dict(header_checked=1),
+                       dict(results={DOC:URL,'ГОСТ 2.702-75':URL}),
+                       dict(results={DOC:URL.replace('/gost/','/rst/')})):
+            with self.subTest(change=change),self.assertRaises(ValueError):
+                w._check_state({'families':{w.family(DOC):dict(valid,**change)}},{})
+        w._check_state({'families':{w.family(DOC):valid}},{})
+        with self.assertRaisesRegex(ValueError,'разным обозначениям'):
+            w._check_state({'observations':{'ГОСТ 2.701-2008':sample()}},{DOC:sample()})
+
+    def test_old_positive_results_are_retained_but_queued_for_recheck(self):
+        query=w.family(DOC)
+        candidate='ГОСТ Р 2.702-2027'
+        stored=dict(checked=str(TODAY),attempted=str(TODAY),results={candidate:URL})
+        state={'families':{query:stored}}
+        def replay():
+            rows=w.inspect_cards([DOC],{},{DOC:sample()},state,TODAY)
+            w._attach_discoveries(rows,state,TODAY)
+            return rows[0]
+        self.assertEqual(w._search_plan([DOC],[],state,TODAY,'auto',1),[query])
+        self.assertFalse(replay()['search']['header_checked'])
+        self.assertIn(candidate,replay()['candidates'])
+        with patch.object(w,'search',side_effect=TimeoutError()):
+            w._discover([query],state,TODAY)
+        self.assertFalse(w._search_plan([DOC],[],state,TODAY,'auto',1))
+        self.assertIn(candidate,replay()['candidates'])
+        with patch.object(w,'search',return_value=listing('2.702',[DOC])):
+            w._discover([query],state,TODAY)
+        self.assertTrue(replay()['search']['header_checked'])
+        self.assertFalse(replay()['candidates'])
+        self.assertFalse(w._search_plan([DOC],[],state,TODAY,'auto',1))
+
     def test_atomic_write_and_busy_store(self):
         with tempfile.TemporaryDirectory() as folder:
             store = Path(folder)
@@ -311,6 +488,10 @@ class Monitor(TestCase):
         with tempfile.TemporaryDirectory() as folder, patch.object(w,'fetch',side_effect=AssertionError):
             result=w.run(Path(folder),'local')
             self.assertEqual(len(result['standards']),len(w.database()[0]))
+            counts=result['counts']
+            self.assertEqual(counts['search_total'],len(set(map(w.family,w.database()[0]))))
+            self.assertEqual(counts['search_missing'],counts['search_total'])
+            self.assertEqual((counts['search_fresh'],counts['matched']),(0,0))
             for row in result['standards']:
                 card=row['card']
                 if card:

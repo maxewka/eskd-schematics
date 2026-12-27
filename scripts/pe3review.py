@@ -12,7 +12,7 @@ import xml.etree.ElementTree as ET
 
 import compare_xml
 from inventory import order
-from listdata import read_items
+from listdata import read_sequence
 from partproof import assess, part_number, ratings, value_si
 import partfields
 
@@ -150,7 +150,8 @@ def candidates(parts, groups, rows):
     def describe(refs, mode, nets):
         refs = sorted(refs, key=order)
         k = refs[0][0]
-        values = [ratings(r, parts[r]["value"]) for r in refs]
+        values = [ratings(r, partfields.without_code(parts[r]["value"], part_number(parts[r]["MPN"])))
+                  for r in refs]
         total = None
         if all(len(x) == 1 for x in values):
             numbers = [Fraction(next(iter(v))) for v in values]
@@ -176,7 +177,7 @@ def candidates(parts, groups, rows):
         # as subgroups, with no assertion about which parts form one bank.
         repeated = defaultdict(list)
         for ref in refs:
-            if parts[ref]["MPN"]:
+            if part_number(parts[ref]["MPN"]):
                 repeated[parts[ref]["MPN"]].append(ref)
         emitted = set()
         for subset in repeated.values():
@@ -350,8 +351,48 @@ def check_order_codes(entries, report, strict):
     return missing
 
 
+def check_order(sequence, report, required):
+    """Flag neighbouring inversions in the input, never in the re-sorted working copy."""
+    findings = []
+    for (prev, start), (key, end) in zip(sequence, sequence[1:]):
+        if prev <= key:
+            continue
+        issue = dict(previous='%s%d' % prev, ref='%s%d' % key,
+                     previous_line_end=start, line_end=end)
+        findings.append(issue)
+        if required:
+            report["review"].append(dict(code="list_order", **issue,
+                message="Сверь порядок групп и номеров в ПЭ3 по ГОСТ 2.701-2008, п. 5.7.6"))
+    report["input_order"] = dict(checked=len(sequence), required=required, inversions=findings)
+
+
+def check_origin(original, exported, names, report):
+    """Prevent a stale netlist and its own stale list from confirming one another."""
+    count = 0
+    for ref, source in original.items():
+        xml = exported[ref]
+        for field in ("value", "footprint", "MPN", "LCSC", "dnp", "in_bom", "on_board"):
+            before = source[field.lower()]
+            if field in ("dnp", "in_bom", "on_board"):
+                if before == "?":
+                    continue
+                flag = {"dnp": xml["dnp"], "in_bom": not xml["exclude_from_bom"],
+                        "on_board": not xml["exclude_from_board"]}[field]
+                after = "yes" if flag else "no"
+            else:
+                after = xml[field].strip()
+            if before == after:
+                continue
+            count += 1
+            report["review"].append(dict(code="source_xml", ref=names[ref], original=ref,
+                field=field, source=before, xml=after,
+                message="Сверь исполнение, переменные и поля исходника. Повтори экспорт XML"))
+    report["source_check"] = dict(positions=len(original), differences=count)
+
+
 def review(xml, *, aliases=None, table=None, root=None, position_field="Reference", pdf=None,
-           contacts=None, svgs=(), quantity_basis=None, expected_dnp=None, require_mpn=False):
+           contacts=None, svgs=(), quantity_basis=None, expected_dnp=None, require_mpn=False,
+           check_list_order=False):
     raw, pins, nets = compare_xml.load(xml, component_fields=partfields.FIELDS if table is not None else ())
     names, starts = numbering(raw, aliases or {})
     parts = {names[r]: part for r, part in raw.items()}
@@ -362,8 +403,11 @@ def review(xml, *, aliases=None, table=None, root=None, position_field="Referenc
     rows = {}
     if require_mpn and table is None:
         raise ValueError("--require-mpn требует --list")
+    if check_list_order and table is None:
+        raise ValueError("--check-order требует --list")
     if table is not None:
-        items = read_items(table)
+        items, sequence = read_sequence(table)
+        check_order(sequence, report, check_list_order)
         rows = {r.label.rstrip("*"):r for r in items}
         data = {k:dict(value=p["value"], mpn=p["MPN"], units={},
                        dnp="yes" if p["dnp"] else "no",
@@ -413,9 +457,13 @@ def review(xml, *, aliases=None, table=None, root=None, position_field="Referenc
         raise ValueError("--contacts требует --root и --pdf")
     if root is not None:
         import papertrace
+        from sheetlinks import source_pins
+        sheets, original, _, _ = source_pins(root, xml, check_source=True)
+        check_origin(original, raw, names, report)
         ink, rescued = {}, []
         checked, findings = papertrace.printed_aliases(root.resolve(), names, position_field, pdf,
-                                                       table_ink=ink, svgs=svgs, via_svg=rescued)
+                                                       table_ink=ink, svgs=svgs, via_svg=rescued,
+                                                       bound=(sheets, original))
         if svgs:
             report["svg_anchors"] = rescued
         if pdf is not None:
@@ -424,7 +472,28 @@ def review(xml, *, aliases=None, table=None, root=None, position_field="Referenc
         report["review"].extend(findings)
     elif pdf is not None or position_field != "Reference":
         raise ValueError("--pdf и --field требуют --root")
-    return report
+    # Keep the conclusion ahead of potentially long per-part results in both
+    # output modes. Stale XML invalidates even a perfectly matching CSV.
+    mismatches = report.get("source_check", {}).get("differences")
+    result = ("source_mismatch" if mismatches else
+              "conflict" if report["conflicts"] else
+              "review" if report["review"] or starts or report["candidates_to_review"] else
+              "no_findings")
+    # fit_check.non_dnp follows the selected quantity policy. Show the other
+    # observations next to it, especially when an order and an old XML agree.
+    by_source = dict(schematic=None, xml=len(parts)-len(report["dnp"]),
+                     order=report["fit_check"]["non_dnp"] if expected_dnp is not None else None)
+    if root is not None:
+        flags = [c["dnp"] for c in original.values()]
+        if all(flag in ("yes", "no") for flag in flags):
+            by_source["schematic"] = flags.count("no")
+    assessment = dict(result=result, source_differences=mismatches,
+                      non_dnp_by_source=by_source, quantity_column=report.get("quantity_column"),
+                      conflicts=len(report["conflicts"]), review_items=len(report["review"]),
+                      group_starts=len(starts), candidate_groups=len(report["candidates_to_review"]),
+                      list_checked=table is not None, order_required=check_list_order,
+                      dnp_against_order=expected_dnp is not None, quantity_basis=quantity_basis)
+    return dict(assessment=assessment, **report)
 
 
 def brief(report):
@@ -435,7 +504,7 @@ def brief(report):
         if finding.get("code") in ("value", "qualifier", "family", "unit", "in_bom"):
             refs[finding["code"]].append(finding["ref"])
         elif finding.get("code") == "component_field":
-            key = finding["field"], finding["source"], tuple(finding["detected"])
+            key = (finding["field"], finding["source"], tuple(finding["detected"]), finding["result"])
             fields[key].append(finding["ref"])
         elif finding.get("code") == "print_anchor" and len(finding["other_pages"]) == 1:
             moves[finding["sheet"], finding["other_pages"][0]].append(
@@ -444,8 +513,8 @@ def brief(report):
                 rest.append(finding)
         else:
             rest.append(finding)
-    grouped = [dict(field=k, source=v, detected=list(found), refs=items)
-               for (k, v, found), items in fields.items()]
+    grouped = [dict(field=k, source=v, detected=list(found), result=result, refs=items)
+               for (k, v, found, result), items in fields.items()]
     pages = [dict(sheet=sheet, pdf_page=page, sections=refs)
              for (sheet, page), refs in moves.items()]
     reduced = {key:v for key,v in report.items() if key != "contact_rows"}
@@ -469,7 +538,7 @@ def main():
     cli.add_argument("--old", default="old")
     cli.add_argument("--new", default="new")
     cli.add_argument("--brief", action="store_true", help="Сгруппировать однотипные замечания")
-    cli.add_argument("--root", type=Path, help="Корень той же схемы для проверки печатного поля")
+    cli.add_argument("--root", type=Path, help="Корень схемы для сверки с XML и проверки печатного поля")
     cli.add_argument("--field", default="Reference", help="Поле позиции на Э3, например Позиция")
     cli.add_argument("--svg", type=Path, action="append", default=[],
                      help="Свежий прямой экспорт SVG KiCad, повтори параметр для каждого листа")
@@ -481,6 +550,8 @@ def main():
                      help="Полный список DNP заказа в обозначениях Э3 через запятую, дефис для пустого")
     cli.add_argument("--require-mpn", action="store_true",
                      help="В этом проекте точный артикул MPN обязателен в наименовании каждой позиции")
+    cli.add_argument("--check-order", action="store_true",
+                     help="Требовать порядок групп и номеров в передаваемом плоском ПЭ3 CSV")
     args = cli.parse_args()
     try:
         aliases = compare_xml.mapping(args.map, args.old, args.new)
@@ -491,13 +562,13 @@ def main():
             expected = [] if expected == "-" else [r.strip() for r in expected.split(",")]
         report = review(args.xml, aliases=aliases, table=args.table, root=args.root,
                         position_field=args.field, pdf=args.pdf, contacts=args.contacts, svgs=args.svg,
-                        quantity_basis=args.quantity_basis, expected_dnp=expected, require_mpn=args.require_mpn)
-    except (ValueError, KeyError, OSError, csv.Error, ET.ParseError, ImportError) as err:
+                        quantity_basis=args.quantity_basis, expected_dnp=expected,
+                        require_mpn=args.require_mpn, check_list_order=args.check_order)
+    except (ValueError, KeyError, IndexError, TypeError, OSError, csv.Error, ET.ParseError, ImportError) as err:
         cli.error(str(err))
     print(json.dumps(brief(report) if args.brief else report, ensure_ascii=False,
                      indent=None if args.brief else 2))
-    return int(bool(report["conflicts"] or report["review"] or report["group_starts_to_review"]
-                    or report["candidates_to_review"]))
+    return int(report["assessment"]["result"] != "no_findings")
 
 
 if __name__ == "__main__":

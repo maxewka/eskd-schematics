@@ -8,7 +8,7 @@ from pe3 import grouped_rows
 from pe3pdf import Block, FONTS, HEADER, Heading, Lettering, generate, paginate, read_items
 
 try:
-    import fitz
+    import pymupdf as fitz
 except ImportError:
     fitz = None
 

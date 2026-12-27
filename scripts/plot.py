@@ -336,7 +336,7 @@ class Figure:
         self.pdf.save()
         data = self.stream.getvalue()
         if not self.draft:
-            import fitz
+            import pymupdf as fitz
             from drawing_print import check_print
             with fitz.open(stream=data, filetype="pdf") as doc:
                 check_print(doc, self.font_file, self.settings)

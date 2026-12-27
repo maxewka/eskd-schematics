@@ -50,9 +50,17 @@ def property_pair(prop):
     return pair[0], pair[1]
 
 
-def props(node):
-    pairs = (property_pair(p) for p in children(node, "property"))
-    return {name.lower(): value for name, value in pairs}
+def props(node, *, checked=()):
+    """Optionally reject conflicting repeated fields before folding names to lowercase."""
+    values = {}
+    for prop in children(node, "property"):
+        name, value = property_pair(prop)
+        key = name.lower()
+        if key in checked and key in values and values[key].strip() != value.strip():
+            ref = values.get("reference") or field(node, "uuid") or node[0]
+            raise ValueError(f"{ref}. Разные значения свойства KiCad «{name}» — «{values[key]}» и «{value}»")
+        values[key] = value
+    return values
 
 
 def collect(root):

@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-import fitz
+import pymupdf as fitz
 import connectivity
 import compare_xml
 import mergedcheck

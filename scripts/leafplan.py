@@ -16,7 +16,7 @@ def _fit(pages, pdf, fit_mm):
         raise ValueError('Нужны два положительных размера печатного поля')
     actual = {}
     if pdf is not None:
-        import fitz
+        import pymupdf as fitz
         with fitz.open(pdf) as doc:
             if len(doc) != len(pages):
                 raise ValueError('Нужен отдельный PDF Э3 с тем же числом листов')

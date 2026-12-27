@@ -109,6 +109,131 @@ class ProjectTests(unittest.TestCase):
         self.assertFalse(codes(doc, "conflict"))
         self.assertIn("absent_bom", codes(audit(self.root, bom=self.bom), "conflict"))
 
+    def test_explicit_board_and_bom_still_compared_without_schematic_dnp(self):
+        self.write(self.root.name, schematic(symbol(flags="(in_bom yes)(on_board yes)")))
+        for attr, heading, value, fitted in (("dnp", "Монтаж", "Да", True), ("", "DNP", "1", False)):
+            with self.subTest(attr=attr, heading=heading):
+                self.write(self.pcb.name, board(flags=attr))
+                self.write(self.bom.name, f"Reference,Qty,{heading}\nR1,1,{value}\n")
+                doc = audit(self.root, self.pcb, self.bom, fitted=fitted)
+                self.assertEqual(codes(doc, "review"), {"dnp_unknown"})
+                self.assertEqual(codes(doc, "conflict"), {"board_bom_dnp"})
+                self.assertIn(f"графа «{heading}», запись «{value}»", markdown(doc))
+                self.assertEqual(doc["summary"]["checks"]["Плата-BOM.dnp"], 1)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(main([str(self.root), str(self.dir/"mismatch"), "--board", str(self.pcb),
+                                   "--bom", str(self.bom)]), 1)
+        self.write(self.bom.name, "Reference,Qty,Монтаж\nR1,1,Да\n")
+        doc = audit(self.root, self.pcb, self.bom)
+        self.assertEqual(codes(doc, "review"), {"dnp_unknown"})
+        self.assertFalse(codes(doc, "conflict"))
+        for text, value in ((board(flags="dnp"), ""), (board(flags="dnp board_only"), "Да"),
+                            (board(flags="dnp").replace("/R1-id", "/other"), "Да")):
+            with self.subTest(value=value, board=text):
+                self.write(self.pcb.name, text)
+                self.write(self.bom.name, f"Reference,Qty,Монтаж\nR1,1,{value}\n")
+                doc = audit(self.root, self.pcb, self.bom)
+                self.assertIn("dnp_unknown", codes(doc, "review"))
+                self.assertNotIn("Плата-BOM.dnp", doc["summary"]["checks"])
+                self.assertFalse(codes(doc, "conflict"))
+
+    def test_assembly_flags_must_agree_before_inheritance(self):
+        self.write("child.kicad_sch", schematic(symbol()))
+        for key in ("dnp", "in_bom", "on_board"):
+            for values in ("(K no)(K yes)", "(K yes)(K no)", "(K wrong)", "(K yes no)", "(K)"):
+                flags = values.replace("K", key)
+                with self.subTest(key=key, flags=flags):
+                    self.write(self.root.name, schematic(symbol(flags=flags)))
+                    with self.assertRaisesRegex(ValueError, "R1.*" + key):
+                        audit(self.root, self.pcb, self.bom, fitted=True)
+                    self.write(self.root.name, schematic(child("A", 2, flags=flags)))
+                    with self.assertRaisesRegex(ValueError, "/root-id/A.*" + key):
+                        audit(self.root)
+        self.write(self.root.name, schematic(symbol(extra="(dnp no)(in_bom yes)(on_board yes)")))
+        self.assertFalse(codes(audit(self.root, self.pcb, self.bom), "review"))
+
+    def test_nested_exclusions_and_unknown_sheet_flags(self):
+        def nested(parent, middle="", leaf=None):
+            self.write(self.root.name, schematic(child("A", 2, flags=parent)))
+            inner = child("B", 3, name="leaf.kicad_sch", flags=middle).replace("/root-id", "/root-id/A")
+            self.write("child.kicad_sch", schematic(inner))
+            self.write("leaf.kicad_sch", schematic(leaf or symbol()))
+            return audit(self.root)
+        excluded = "(dnp yes)(on_board no)(in_bom no)"
+        included = "(dnp no)(on_board yes)(in_bom yes)"
+        for middle in ("", included):
+            part = nested(excluded, middle)["parts"]["R1"]
+            self.assertEqual((part["dnp"], part["on_board"], part["in_bom"]), ("yes", "no", "no"))
+        self.assertEqual(codes(nested("", leaf=symbol(flags="")), "review"), {"dnp_unknown"})
+        self.assertEqual(codes(nested("(dnp ?)", included), "review"), {"dnp_unknown"})
+        self.assertEqual(nested("(dnp ?)", excluded)["parts"]["R1"]["dnp"], "yes")
+        with self.assertRaisesRegex(ValueError, "/root-id/A/B.*dnp"):
+            nested(excluded, "(dnp yes)(dnp no)")
+        with self.assertRaisesRegex(ValueError, "R1.*on_board"):
+            nested(excluded, leaf=symbol(extra="(on_board no)"))
+
+    def test_mounting_flag_depends_on_heading(self):
+        for heading, fit, omit in (("Монтаж", "да", "нет"), ("Монтаж", "yes", "no"),
+                                   ("Fitted", "true", "false"), ("Populate", "1", "0"),
+                                   ("Installed", "y", "n"), ("DNP", "no", "yes"),
+                                   ("DNI", "0", "1"), ("DNF", "нет", "да"),
+                                   ("Монтаж", "Установить", "DNP")):
+            with self.subTest(heading=heading, fit=fit):
+                header = f"Reference,MPN,Quantity,{heading}\nR1,ABC,1,"
+                self.write(self.bom.name, header + fit)
+                doc = audit(self.root, self.pcb, self.bom)
+                self.assertFalse(codes(doc, "conflict") | codes(doc, "review"))
+                self.assertEqual(doc["bom_rows"]["R1"]["dnp"], "no")
+                self.write(self.bom.name, header + omit)
+                doc = audit(self.root, self.pcb, self.bom)
+                self.assertEqual(codes(doc, "conflict"), {"dnp"})
+                row = doc["bom_rows"]["R1"]
+                self.assertEqual((row["dnp_column"], row["dnp_raw"], row["dnp"]), (heading, omit, "yes"))
+                self.assertIn(f"графа «{heading}», запись «{omit}»", markdown(doc))
+        with self.assertRaisesRegex(ValueError, "Несколько вариантов"):
+            bom_rows(self.write(self.bom.name, "Reference,DNP,Fitted\nR1,no,no\n"))
+
+    def test_blank_mounting_value_does_not_confirm_installation(self):
+        self.write(self.bom.name, "Reference,Quantity,Монтаж\nR1,1,\n")
+        doc = audit(self.root, self.pcb, self.bom)
+        self.assertEqual(doc["bom_rows"]["R1"]["dnp"], "?")
+        self.assertEqual(codes(doc, "review"), {"dnp_blank"})
+        self.assertNotIn("BOM.dnp", doc["summary"]["checks"])
+        self.assertIn("«Монтаж» пуста", markdown(doc))
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(main([str(self.root), str(self.dir/"strict"), "--strict", "--bom", str(self.bom)]), 1)
+
+    def test_dnp_in_full_and_fitted_bom(self):
+        self.write(self.root.name, schematic(symbol() + symbol("R2", flags="(in_bom yes)(on_board yes)(dnp yes)")))
+        self.write(self.bom.name, "Reference,MPN,Qty\nR1-R2,ABC,2\n")
+        doc = audit(self.root, bom=self.bom)
+        self.assertEqual(codes(doc, "review"), {"dnp_missing"})
+        self.assertEqual(next(x for x in doc["issues"] if x["code"] == "dnp_missing")["refs"], ["R2"])
+        self.assertFalse(codes(doc, "conflict"))
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(main([str(self.root), str(self.dir/"strict"), "--strict", "--bom", str(self.bom)]), 1)
+        self.write(self.bom.name, "Reference,MPN,Qty\nR1,ABC,1\n")
+        doc = audit(self.root, bom=self.bom, fitted=True)
+        self.assertFalse(codes(doc, "conflict") | codes(doc, "review"))
+        self.write(self.root.name, schematic(symbol(flags="(in_bom yes)(on_board yes)")))
+        self.write(self.bom.name, "Reference,Fitted,Qty\nR1,no,0\n")
+        self.assertEqual(codes(audit(self.root, bom=self.bom, fitted=True), "conflict"), {"fitted_dnp"})
+        self.write(self.root.name, schematic(symbol(flags="(on_board yes)(dnp yes)")))
+        self.assertEqual(codes(audit(self.root, bom=self.bom, fitted=True), "conflict"), {"unexpected_bom"})
+
+    def test_reports_without_dnp_column_remain_readable(self):
+        from variants import read_audit
+        doc = audit(self.root, self.pcb, self.bom)
+        current = self.write("current.json", json.dumps(doc))
+        old_markdown = markdown(doc)
+        del doc["bom_rows"]["R1"]["dnp_column"]
+        previous = self.write("previous.json", json.dumps(doc))
+        self.assertEqual(markdown(doc), old_markdown)
+        for path in (current, previous):
+            reports, _, levels, fitted = read_audit(path)
+            self.assertEqual(reports["bom_rows"]["R1"]["dnp"], "no")
+            self.assertFalse(levels["conflict"] or levels["review"] or fitted)
+
     def test_substitution(self):
         header = "Обозначения;MPN;LCSC;Монтаж;Примечание\nR1;ALT;C555;Установить;"
         self.write(self.bom.name, header + "Вариант закупки для этой сборки.")
@@ -137,10 +262,44 @@ class ProjectTests(unittest.TestCase):
         self.write(self.bom.name, "Обозначения;Номинал / функция\nJ1,J2;X / Y\n")
         self.assertEqual(codes(audit(self.root, bom=self.bom), "review"), {"value_group"})
 
+    def test_named_group_assignments_are_checked_as_a_whole(self):
+        self.write(self.root.name, schematic(symbol(value="4k7") + symbol("R2", value="47k")))
+        def compare(value):
+            self.write(self.bom.name, f"Reference;Value;Qty\nR1-R2;{value};2\n")
+            return audit(self.root, bom=self.bom)
+        doc = compare("R2 — 47k. R1 — 4.7 кОм.")
+        self.assertEqual(codes(doc, "info"), {"value_named", "value_format"})
+        self.assertFalse(codes(doc, "conflict") | codes(doc, "review"))
+        self.assertEqual(doc["summary"]["checks"]["BOM.value"], 2)
+        self.assertEqual(codes(compare("R1 — 47k. R2 — 4,7 кОм."), "conflict"), {"value"})
+        for first, last in (("4k7", "47k"), ("47k", "4k7")):
+            doc = compare(f"R1 — {first}. R1 — {last}. R2 — 47k.")
+            bad, = [issue for issue in doc["issues"] if issue["level"] == "conflict"]
+            self.assertEqual((bad["code"], bad["refs"]), ("value_group", ["R1"]))
+            self.assertEqual(doc["summary"]["checks"]["BOM.value"], 1)
+        for invalid in ("R1 — 4k7.", "R1 — 4k7. R2 — 47k. R3 — 1k.",
+                        "R1 — 4k7. R1 — 4700 Ом. R2 — 47k.", "R1 — 4k7. R2 — 47k"):
+            with self.subTest(invalid=invalid):
+                self.assertEqual(codes(compare(invalid), "review"), {"value_group"})
+
     def test_alias_collision(self):
         self.write(self.root.name, schematic(symbol(extra='(property "LCSC Part Number" "C999")')))
         with self.assertRaises(ValueError):
             audit(self.root)
+
+    def test_case_collisions_cannot_overwrite_component_fields(self):
+        self.write(self.root.name, schematic(symbol(extra='(property private "mpn" " ABC ")')))
+        self.assertFalse(codes(audit(self.root, self.pcb, self.bom), "conflict"))
+        for key in ("mpn", "MPN", "lcsc", "VALUE", "footprint", "reference"):
+            with self.subTest(key=key):
+                extra = f'(property private "{key}" "DIFFERENT")'
+                self.write(self.root.name, schematic(symbol(extra=extra)))
+                with self.assertRaisesRegex(ValueError, "R1.*DIFFERENT"):
+                    audit(self.root)
+        self.write(self.root.name, schematic(symbol()))
+        self.write(self.pcb.name, board().replace("(attr smd", '(property "mpn" "OTHER") (attr smd'))
+        with self.assertRaisesRegex(ValueError, "R1.*ABC.*OTHER"):
+            audit(self.root, self.pcb)
 
     def test_board_only_bom(self):
         self.write(self.bom.name, "Reference,MPN\nR1,ABC\nH1,SCREW\n")
@@ -199,6 +358,26 @@ class ProjectTests(unittest.TestCase):
                      symbol(extra='(instances (project "main" (path "/other" (reference "R2"))))')):
             with self.subTest(body=body), self.assertRaises(ValueError):
                 audit(self.write(self.root.name, schematic(body)))
+
+    def test_instance_annotations_belong_to_one_project(self):
+        self.write(self.root.name, schematic(child("A", 2) + child("B", 3)))
+        a = '(path "/root-id/A" (reference "R1") (unit 1))'
+        b = '(path "/root-id/B" (reference "R2") (unit 1))'
+        other = '(path "/root-id/B" (reference "R9") (unit 1))'
+        def leaf(main, second):
+            branches = f'(instances (project "main" {main}) (project "other" {second}))'
+            self.write("child.kicad_sch", schematic(symbol("R2", extra=branches)))
+        leaf(a + b, other)
+        self.assertEqual(set(audit(self.root)["parts"]), {"R1", "R2"})
+        leaf(a, b)
+        with self.assertRaisesRegex(ValueError, "/root-id/B.*разных проектов"):
+            audit(self.root)
+        leaf(a + '(path "/root-id/B" (unit 1))', other)
+        with self.assertRaisesRegex(ValueError, "/root-id/B.*позиция"):
+            audit(self.root)
+        leaf(a + b, "")
+        renamed = self.write("copy.kicad_sch", self.root.read_text(encoding="utf-8"))
+        self.assertEqual(set(audit(renamed)["parts"]), {"R1", "R2"})
 
     def test_multiunit_and_power(self):
         self.write(self.root.name, schematic(symbol(extra="(unit 1)") + symbol(extra="(unit 2)") +

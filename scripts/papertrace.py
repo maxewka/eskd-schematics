@@ -33,7 +33,7 @@ def anchor(sym, key):
 
 def _ink_positions(pdf, count, table_ink):
     """Visible text operators only. A matching label still needs visual review."""
-    import fitz
+    import pymupdf as fitz
     from visualaudit import visible_labels
     data = {}
     with fitz.open(str(pdf)) as doc:
@@ -109,10 +109,10 @@ def _stroke_match(boxes, x, y, ink, suffix, literal):
 
 
 def printed_aliases(root, names, key="Reference", pdf=None, *, table_ink=None, svgs=(),
-                    via_svg=None):
+                    via_svg=None, bound=None):
     """Compare the independently supplied position map to every sheet occurrence."""
     from projectaudit import hierarchy
-    sheets, parts = hierarchy(root)
+    sheets, parts = hierarchy(root) if bound is None else bound
     if set(parts) != set(names):
         raise ValueError("Разные множества позиций в корневой схеме и XML")
     ink = _ink_positions(pdf, len(sheets), table_ink) if pdf is not None else None
@@ -178,7 +178,7 @@ def printed_aliases(root, names, key="Reference", pdf=None, *, table_ink=None, s
 
 def cross_marks(pdf, page):
     """Pairs of opposite stroked diagonals. Candidates, not proof of DNP or visibility."""
-    import fitz
+    import pymupdf as fitz
     marks = defaultdict(set)
     with fitz.open(str(pdf)) as doc:
         for path in doc[int(page)-1].get_drawings():

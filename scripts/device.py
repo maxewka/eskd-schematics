@@ -445,7 +445,7 @@ def assembly(d, check, font=None):
 
 
 def verify_pdf(path,code,data,kind):
-    import fitz
+    import pymupdf as fitz
     from pdfcheck import inspect, check_frame, read_version
     with fitz.open(path) as doc:
         require(len(doc)==1, "Нужен один лист А3")
@@ -517,7 +517,7 @@ def build(source, destination, check_only=False, panel=None, *, font_path=None, 
         "проверка доступа к XP1, спецификация и нормоконтроль."]
     if check_only:
         return report
-    import fitz
+    import pymupdf as fitz
     font_path, settings = print_settings(font_path, draft_osifont)
     font = Lettering(font_path)
     report.update(settings)

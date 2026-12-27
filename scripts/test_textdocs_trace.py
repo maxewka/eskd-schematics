@@ -8,7 +8,7 @@ import sys
 import tempfile
 import unittest
 
-import fitz
+import pymupdf as fitz
 from docx import Document
 from openpyxl import load_workbook
 

@@ -23,7 +23,7 @@ class DiagramOutput:
         self.font = Lettering(self.path)
 
     def verify(self, pdf, fmt, version, labels):
-        import fitz
+        import pymupdf as fitz
         from pdfcheck import inspect, check_frame, read_version
 
         with fitz.open(pdf) as doc:

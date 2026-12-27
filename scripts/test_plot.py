@@ -144,14 +144,14 @@ class PlotTests(unittest.TestCase):
         with patch.dict(os.environ, ESKD_GOST_FONT="relative.ttf"):
             with self.assertRaisesRegex(ValueError, "ГОСТ"):
                 self.build("--log-x", draft=False)
-        if all(importlib.util.find_spec(m) for m in ("reportlab", "fontTools", "fitz")):
+        if all(importlib.util.find_spec(m) for m in ("reportlab", "fontTools", "pymupdf")):
             with self.assertRaisesRegex(ValueError, "TTF"):
                 self.build("--log-x", "--font", str(self.source), draft=False)
         self.assertEqual(list(self.root.iterdir()), [self.source])
 
     def test_project_font(self):
         font = Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")
-        if not font.is_file() or not all(importlib.util.find_spec(m) for m in ("reportlab", "fontTools", "fitz")):
+        if not font.is_file() or not all(importlib.util.find_spec(m) for m in ("reportlab", "fontTools", "pymupdf")):
             self.skipTest("Требуются DejaVu Sans и библиотеки для PDF")
         with patch.dict(os.environ, ESKD_GOST_FONT=str(font)), self.assertWarnsRegex(UserWarning, "Проектный"):
             self.build("--log-x", "--height", "100", draft=False)
@@ -164,7 +164,7 @@ class PlotTests(unittest.TestCase):
             font = ensure(offline=True)
         except (OSError, ValueError) as error:
             self.skipTest(str(error))
-        if not all(importlib.util.find_spec(m) for m in ("reportlab", "fontTools", "fitz")):
+        if not all(importlib.util.find_spec(m) for m in ("reportlab", "fontTools", "pymupdf")):
             self.skipTest("Для проверки PDF нужны ReportLab, fontTools и PyMuPDF")
         from gostcheck import audit, describe, height_audit
         with patch.dict(os.environ, ESKD_GOST_FONT=""), patch("ensure_gost.ensure", return_value=font) as lookup:
@@ -229,8 +229,8 @@ class PlotTests(unittest.TestCase):
         self.assertTrue(pdf.read_bytes().startswith(b"%PDF-"))
         with self.assertRaises(ValueError):
             self.build("--log-x")
-        if importlib.util.find_spec("fitz"):
-            import fitz
+        if importlib.util.find_spec("pymupdf"):
+            import pymupdf as fitz
             with fitz.open(pdf) as doc:
                 page = doc[0]
                 self.assertEqual(len(doc), 1)
@@ -322,8 +322,8 @@ class PlotTests(unittest.TestCase):
             x2, y2 = map(float, b.split())
             self.assertEqual(x1, x2)
             self.assertAlmostEqual(y2 - y1, expected, places=5)
-        if importlib.util.find_spec("fitz"):
-            import fitz
+        if importlib.util.find_spec("pymupdf"):
+            import pymupdf as fitz
             with fitz.open(self.root/"sample.pdf") as doc:
                 page = doc[0]
                 self.assertFalse(page.get_images())

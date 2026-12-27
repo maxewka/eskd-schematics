@@ -32,7 +32,7 @@ def relationships(wires, junctions):
 
 def examine(svg, page, *, connectors=None):
     """Assumes 1 SVG unit per mm, plain black 0.35 mm lines and ø1.84 mm dots."""
-    import fitz
+    import pymupdf as fitz
     mm = 25.4/72
     root = ET.parse(svg).getroot()
     width,height = page.rect.width*mm,page.rect.height*mm
@@ -100,7 +100,7 @@ def examine(svg, page, *, connectors=None):
 
 
 if __name__ == "__main__":
-    import fitz
+    import pymupdf as fitz
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("svg",type=Path)
     cli.add_argument("pdf",type=Path)

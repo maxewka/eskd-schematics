@@ -1,5 +1,6 @@
 from hashlib import sha256
-from io import BytesIO
+from contextlib import redirect_stderr
+from io import BytesIO, StringIO
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -54,6 +55,41 @@ class PrepareFont(unittest.TestCase):
     def test_offline(self):
         with self.assertRaises(FileNotFoundError):
             g.ensure(True)
+        self.request.assert_not_called()
+
+    def test_selfcheck_missing_font_stops_before_output_or_network(self):
+        import selfcheck
+        out = Path.home()/"Проверка"
+        with patch.object(selfcheck.subprocess, "run") as child:
+            for font in (None, Path.home()/"absent.ttf"):
+                with self.assertRaises(FileNotFoundError if font is None else ValueError):
+                    selfcheck.run(out, font=font)
+                self.assertFalse(out.exists())
+            child.assert_not_called()
+        self.request.assert_not_called()
+
+    def test_selfcheck_errors_only_refer_to_a_current_log(self):
+        import selfcheck
+        out = Path.home()/"Проверка"
+        log = out/"commands.log"
+
+        def fail_after_start(*args):
+            out.mkdir()
+            log.write_text("test", encoding="utf-8")
+            raise ValueError("Печать")
+
+        def failure():
+            with redirect_stderr(StringIO()) as err:
+                self.assertEqual(selfcheck.main([str(out)]), 1)
+            return err.getvalue()
+
+        early = failure()
+        self.assertIn("ensure_gost.py", early)
+        self.assertNotIn("commands.log", early)
+        with patch.object(selfcheck, "run", side_effect=fail_after_start):
+            self.assertIn(str(log), failure())
+        self.assertNotIn("commands.log", failure())
+        self.assertEqual(log.read_text(encoding="utf-8"), "test")
         self.request.assert_not_called()
 
     def test_explicit(self):

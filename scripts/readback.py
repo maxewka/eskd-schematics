@@ -7,6 +7,17 @@ def _match(form, field, expected, actual):
         raise ValueError(f"{form}, {field}. Ожидалось {expected!r}, прочитано {actual!r}")
 
 
+def list_code(cfg):
+    """A shared E3 can refer to an individual PE3 with a different designation."""
+    if "pe3_code" in cfg:
+        code = cfg["pe3_code"]
+        if (not isinstance(code, str) or not code.isprintable() or code != code.strip()
+                or not code.endswith("ПЭ3") or not code[:-3].strip() or code.endswith("ППЭ3")):
+            raise ValueError("Проверь полное обозначение pe3_code с суффиксом ПЭ3")
+        return code
+    return cfg["code"].strip()[:-2] + "ПЭ3"
+
+
 def check_pdf_stamp(page, form, cfg):
     """Use baselines instead of PDF font boxes, which can span several rows."""
     fields = stamp.validate(cfg.get("stamp"))
@@ -14,7 +25,7 @@ def check_pdf_stamp(page, form, cfg):
     version = str(cfg.get("version") or "").strip()
     code = cfg["code"].strip()
     if form == "PE3":
-        code = code[:-2] + "ПЭ3"
+        code = list_code(cfg)
     mm = 25.4 / 72
     x = round(page.rect.width * mm) - 190
     y = round(page.rect.height * mm) - (60 if form == "E3" else 45)
@@ -81,7 +92,7 @@ def check_workbook(path, cfg, pages, font_path=None):
                         raise ValueError(f"Подмена шрифта в ПЭ3, лист {i}, {c.coordinate}")
                     values[xs[c.column],round(y*2)/2] = str(c.value)
                 y += sheet.row_dimensions[row[0].row].height * 25.4 / 72
-            _match("XLSX", f"обозначение на листе {i}", cfg["code"].strip()[:-2]+"ПЭ3",
+            _match("XLSX", f"обозначение на листе {i}", list_code(cfg),
                    values.get((85, 252 if i == 1 else 277), ""))
             version = str(cfg.get("version") or "").strip()
             _match("XLSX", f"версия на листе {i}", version,
@@ -103,7 +114,7 @@ def add_workbook(source, destination, cfg, result, font=None):
     import pe3xlsx
     import listcheck
     pages, qty = pe3xlsx.generate(
-        source, destination, cfg["name"], cfg["code"].strip()[:-2] + "ПЭ3",
+        source, destination, cfg["name"], list_code(cfg),
         organization=cfg.get("organization", ""), version=cfg.get("version", ""),
         compact=cfg.get("compact", False), groups=cfg.get("groups", {}),
         stamp=cfg.get("stamp"), font_path=font)

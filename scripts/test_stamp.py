@@ -5,7 +5,7 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 
-import fitz
+import pymupdf as fitz
 from openpyxl import load_workbook
 
 from circuit import Circuit

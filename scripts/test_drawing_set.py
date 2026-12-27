@@ -5,7 +5,7 @@ import shutil
 import tempfile
 import unittest
 
-import fitz
+import pymupdf as fitz
 import drawing_set as ds
 from fontpaths import osifont_paths
 from printfont import check_face

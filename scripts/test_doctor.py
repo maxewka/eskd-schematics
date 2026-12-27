@@ -112,6 +112,46 @@ class DoctorTests(unittest.TestCase):
                     self.assertEqual(run.call_args.kwargs["cwd"], self.work)
                     self.assertEqual(run.call_args.kwargs["timeout"], 15)
 
+    def test_linux_kicad_home_error_sanitized(self):
+        private_home = str(self.work / "Личные данные")
+        message = "Error: Environment variable HOME is empty. Unable to continue."
+        report = self.report()
+        for line in (message, "16:18:08: " + message.replace(". Unable", ".  Unable") + " "):
+            output = f"{private_home}\n{line}\nprivate log\n"
+            with self.subTest(line=line), patch("doctor.sys.platform", "linux"), \
+                    patch.dict("os.environ", {"HOME": private_home}), \
+                    patch("doctor.shutil.which", return_value=str(self.work / "custom-cli")), \
+                    patch("doctor.subprocess.run", return_value=subprocess.CompletedProcess(
+                        "mock", 255, output)) as run:
+                row = doctor._command("KiCad CLI", ["custom-cli"], ["version"], "", self.work)
+                self.assertEqual(run.call_args.kwargs["env"]["HOME"], private_home)
+                self.assertEqual(row["status"], "error")
+                self.assertIsNone(row["version"])
+                report["tools"][0] = row
+                for args in (("--strict",), ("--strict", "--json")):
+                    code, text = self.cli(report, *args)
+                    self.assertEqual(code, 1)
+                    self.assertIn("HOME", text)
+                    self.assertIn("ASCII", text)
+                    for sensitive in (str(self.work), "Личные данные", "private log", "Environment variable"):
+                        self.assertNotIn(sensitive, text)
+
+    def test_home_hint_requires_exact_linux_kicad_failure(self):
+        message = "Error: Environment variable HOME is empty. Unable to continue."
+        for platform, name, output in (("win32", "KiCad CLI", message),
+                                       ("darwin", "KiCad CLI", message),
+                                       ("linux", "Inkscape", message),
+                                       ("linux", "KiCad CLI", "Error: Environment variable HOME is empty."),
+                                       ("linux", "KiCad CLI", message.replace("HOME", "PATH"))):
+            with self.subTest(platform=platform, name=name, output=output), \
+                    patch("doctor.sys.platform", platform), \
+                    patch("doctor.shutil.which", return_value=str(self.work / "tool")), \
+                    patch("doctor.subprocess.run", return_value=subprocess.CompletedProcess("mock", 1, output)):
+                row = doctor._command(name, ["tool"], ["version"], "", self.work)
+                self.assertEqual(row["status"], "error")
+                self.assertNotIn("HOME", row["detail"])
+                self.assertNotIn("ASCII", row["detail"])
+
     def test_unsupported_version_or_strange_output(self):
         for text, expected in (("8.0.0", "unsupported"), ("9.0.3-rc", "unverified"),
                                (str(self.work / "tool"), "unverified")):
@@ -149,6 +189,11 @@ class DoctorTests(unittest.TestCase):
                 result = doctor._system_gost(self.work)
                 self.assertEqual(result["status"], want)
                 self.assertNotIn(str(self.work), str(result))
+
+    def test_family_hyphen_is_not_parsed_as_a_point_size(self):
+        with patch.object(doctor, "_probe", self.fake_probe), patch.object(doctor.ensure_gost, "verify"):
+            self.assertEqual(doctor._system_gost(self.work)["status"], "ok")
+        self.assertEqual(self.probes[-1][1][-1], r"GOST 2.304\-81:style=Italic")
 
     def test_draft_and_fontconfig_independent_of_pdf(self):
         report = self.report()

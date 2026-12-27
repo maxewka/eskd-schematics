@@ -15,7 +15,7 @@ import tempfile
 from drawing_print import (PrintCircuit, centred_span, check_print,
                            print_arguments, print_settings, render_sheet)
 
-import fitz
+import pymupdf as fitz
 from inventory import parse, children, props, field
 from pdfcheck import inspect, check_frame, read_version, MM
 from pe3pdf import Lettering

@@ -1,7 +1,7 @@
 """PDF preflight, not a normative compliance test. Requires PyMuPDF."""
 import argparse
 import re
-import fitz
+import pymupdf as fitz
 
 MM = 25.4 / 72
 FORMATS = {"A4": (210, 297), "A3": (297, 420), "A2": (420, 594),

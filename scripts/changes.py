@@ -10,6 +10,7 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 import release
+from bundle import list_settings, read_settings
 from connectivity import _coordinates, add
 
 
@@ -47,11 +48,17 @@ def _contacts(folder):
     return labels, pins
 
 
+def _documents(cfg):
+    """Resolve defaults just like release.py and keep only the four public fields."""
+    listing = list_settings(cfg)
+    return dict(code=cfg["code"], version=cfg.get("version", ""),
+                pe3_code=listing["pe3_code"], pe3_version=listing["version"])
+
+
 def snapshot(folder):
     release.verify_release(folder)
     source = folder / "source"
-    cfg = release.read(source / "project.json")
-    doc = {"code": cfg["code"], "version": cfg.get("version", "")}
+    doc = _documents(read_settings(source / "project.json"))
     labels, pins = _contacts(folder)
     pin_numbers = defaultdict(set)
     for ref, number in pins:
@@ -137,9 +144,11 @@ def markdown(report):
         return ", ".join(f"{value(ref)}.{value(n)}" for ref,n in items)
 
     lines = ["# Сравнение комплектов Э3 и ПЭ3", ""]
-    for key, title in (("before", "Ранее"), ("after", "Теперь")):
-        doc = report[key]
-        lines.append(f'    {title}  {value(doc["code"])}  Версия {value(doc["version"] or "—")}')
+    # Older saved reports contain only the E3 fields.
+    docs = (("Ранее", _documents(report["before"])), ("Теперь", _documents(report["after"])))
+    for form, code, version in (("Э3", "code", "version"), ("ПЭ3", "pe3_code", "pe3_version")):
+        for title, doc in docs:
+            lines.append(f'    {form:3}  {title:6}  {value(doc[code])}  Версия {value(doc[version] or "—")}')
     lines += ["", "Группы связанных выводов " + ("изменились." if report["topology_changed"]
                                                else "совпадают."), "",
               "Сверь исходные позиции. При перенумерации в САПР соответствие деталей может измениться."]

@@ -9,10 +9,16 @@ from dataclasses import dataclass
 from decimal import Decimal
 import re
 
-from partproof import _ordering_code, _decimal, value_si
-
+_EXPONENTS = {"": 0, "R": 0, "p": -12, "п": -12, "n": -9, "н": -9,
+              "u": -6, "µ": -6, "μ": -6, "мк": -6, "m": -3, "м": -3,
+              "k": 3, "K": 3, "к": 3, "M": 6, "М": 6, "G": 9, "Г": 9}
+_UNITS = {"R": r"(?:[ΩΩ]|(?i:ohms?|ом))", "C": "(?:F|Ф)", "L": "(?:H|Гн)"}
+_PREFIX = r"(?:мк|[пнмкpnuµμmkKMМGГ])"
+# In "100 нФ,25 В" the comma after the unit separates fields.
+_NUMBER = r"(?:[0-9]+(?:[.,][0-9]+)?|(?<![\w%])[.,][0-9]+)"
+_PM = r"(?:±|\+/[-−])"
+_PHYSICAL = '|'.join(_UNITS.values())
 FIELDS = ('Voltage', 'Power', 'Tolerance', 'Dielectric')
-_NUMBER = r'(?:[0-9]+(?:[.,][0-9]+)?|[.,][0-9]+)'
 _SCALE = r'(?:мк|[uµμmмkкMМ])'
 _MATERIALS = {'полипропилен': 'polypropylene', 'полиэстер': 'polyester'}
 _CLASS = (
@@ -21,12 +27,69 @@ _CLASS = (
 )
 _TOKEN = re.compile(
     rf'(?P<class>{_CLASS})|'
-    rf'(?P<pm>±\s*)?(?P<number>{_NUMBER})\s*'
-    rf'(?P<scale>{_SCALE})?(?P<unit>Вт|В|V|W|%)'
+    rf'(?P<pm>{_PM}\s*)?(?P<number>{_NUMBER})\s*'
+    rf'(?:(?P<scale>{_SCALE})?(?P<unit>Вт|В|V|W|%)|'
+    rf'(?P<delta_scale>{_PREFIX})?(?P<delta_unit>{_PHYSICAL}))'
     rf'(?:\s*(?:при|at|@)\s*(?P<temp>[+−-]?{_NUMBER})\s*°\s*[CС])?'
+)
+# A single signed deviation is evidence to retain, not a scalar tolerance.
+# Only recognize it in printed text. Keep signs on voltages and ranges out
+# of this rule and leave the grammar for source values unchanged.
+_PRINTED_TOKEN = re.compile(
+    rf'(?P<deviation>[+−-]\s*{_NUMBER}\s*(?:%|{_PREFIX}?(?:{_PHYSICAL}))(?!\w))|{_TOKEN.pattern}'
 )
 # These are observations in a document, not instructions to change units.
 _FIELDS = {'В': 'Voltage', 'V': 'Voltage', 'W': 'Power', 'Вт': 'Power', '%': 'Tolerance'}
+_EMPTY_MPN = re.compile(r"[-—–?~]+|n/?a|none|null|нет|не\s+(?:задан|указан)|TBD|TODO", re.I)
+
+
+def _ordering_code(token):
+    # Keep every ordering suffix. A final full stop can punctuate a sentence.
+    edge = r"\w/+#@\\‐‑‒–—−-"
+    return re.compile(rf"(?<![.{edge}])" + re.escape(" ".join(token.split())) +
+                      rf"(?![{edge}]|\.\w|,[0-9])")
+
+
+def part_number(token):
+    """Only exact, unambiguous source order codes are suitable for cross-checks."""
+    token = token.strip()
+    if not token or _EMPTY_MPN.fullmatch(token):
+        return None
+    return _ordering_code(token)
+
+
+def without_code(text, order):
+    clean = " ".join(text.split())
+    return order.sub(" ", clean).strip() if order else clean
+
+
+def _decimal(value, prefix):
+    # Avoid rounding different ratings into equality under a short decimal context.
+    sign, digits, exponent = Decimal(value.replace(",", ".")).as_tuple()
+    return Decimal((sign, digits, exponent + _EXPONENTS[prefix]))
+
+
+def value_si(ref, text):
+    """Only one unqualified R/C/L rating. Keep the case of m and M significant."""
+    if not re.fullmatch(r"[RCL][0-9]+", ref) or not text or len(text) > 96:
+        return None
+    kind = ref[0]
+    unit = _UNITS[kind]
+    token = text.strip()
+    match = re.fullmatch(rf"({_NUMBER})\s*({_PREFIX})?({unit})?", token)
+    if match:
+        number, prefix, suffix = match.groups()
+        if kind != "R" and not suffix and not prefix:
+            return None
+        return _decimal(number, prefix or "")
+    # Embedded decimal markers. Do not guess whether 4M7 on a capacitor means µF.
+    marker = r"[RmkKкMМGГ]" if kind == "R" else r"(?:мк|[пнмpnuµμm])"
+    match = re.fullmatch(rf"([0-9]*)({marker})([0-9]+)(?:\s*{unit})?", token)
+    if match and (match[1] or match[2] == "R"):
+        return _decimal((match[1] or "0") + "." + match[3], match[2])
+    if kind == "R" and re.fullmatch(r"[0-9]+R", token):
+        return _decimal(token[:-1], "")
+    return None
 
 
 @dataclass(frozen=True)
@@ -36,6 +99,7 @@ class Spec:
     amount: object
     temp: object = None
     explicit_pm: bool = False
+    absolute: str = ''
 
 
 def _spec(m):
@@ -44,39 +108,61 @@ def _spec(m):
         if label.lower() in _MATERIALS or label.lower() in _MATERIALS.values():
             label = _MATERIALS.get(label.lower(), label.lower())
         return Spec('Dielectric', m[0], label)
+    temp = Decimal(m['temp'].replace(',', '.').replace('−', '-')) if m['temp'] else None
+    if m['delta_unit']:
+        if not m['pm']:
+            return None
+        kind = next(k for k, unit in _UNITS.items() if re.fullmatch(unit, m['delta_unit']))
+        return Spec('Tolerance', m[0], _decimal(m['number'], m['delta_scale'] or ''),
+                    temp, explicit_pm=True, absolute=kind)
     kind = _FIELDS[m['unit']]
-    if kind == 'Tolerance' and (m['scale'] or m['temp']):
+    if kind == 'Tolerance' and m['scale']:
         return None
     if kind != 'Tolerance' and m['pm']:
         return None
-    temp = Decimal(m['temp'].replace(',', '.').replace('−', '-')) if m['temp'] else None
     return Spec(kind, m[0], _decimal(m['number'], m['scale'] or ''), temp, bool(m['pm']))
 
 
-def _value_specs(ref, value):
+def qualified_value(ref, value):
     """Only accept a fully parsed value with one nominal followed by scalar attributes."""
-    if len(value) > 140 or value_si(ref, value) is not None:
-        return []
-    for split in reversed(list(re.finditer(r'\s*[/;]\s*|\s+|(?=±)', value))):
+    nominal = value_si(ref, value)
+    if len(value) > 140 or nominal is not None:
+        return nominal, []
+    for split in reversed(list(re.finditer(rf'\s*[/;]\s*|\s+|(?={_PM})', value))):
         base = value[: split.start()].strip()
-        if value_si(ref, base) is None:
+        nominal = value_si(ref, base)
+        if nominal is None:
             continue
+        # "1/8 W" may be a power fraction. The slash alone does not make 1 an ohm.
+        if '/' in split[0] and re.fullmatch(_NUMBER, base):
+            return None, []
         tail = value[split.end() :]
         specs = []
         while tail:
             token = _TOKEN.match(tail)
             spec = _spec(token) if token else None
-            if spec is None or any(s.kind == spec.kind for s in specs):
-                return []
+            if spec is None or spec.absolute not in ('', ref[0]) or any(s.kind == spec.kind for s in specs):
+                return None, []
             specs.append(spec)
             tail = tail[token.end() :]
             if tail:
                 sep = re.match(r'\s*[/;]\s*|\s+', tail)
                 if not sep or sep.end() == len(tail):
-                    return []
+                    return None, []
                 tail = tail[sep.end() :]
-        return specs
-    return []
+        if specs:
+            return nominal, specs
+    return None, []
+
+
+def _value_specs(ref, value):
+    return qualified_value(ref, value)[1]
+
+
+def _printed_spec(match):
+    if match['deviation']:
+        return Spec('Tolerance', match[0], None)
+    return _spec(match)
 
 
 def _standalone(before, after):
@@ -91,27 +177,30 @@ def _standalone(before, after):
     if left and left[-1] not in ',;(':
         primary = re.search(
             r'(?:^|[\s,;(])[0-9]+(?:[.,][0-9]+)?\s*'
-            rf'(?:{_SCALE}|п|p|н|n)?(?:Ω|Ом|ohms?|Гн|H|Ф|F)$',
+            rf'{_PREFIX}?(?:{_PHYSICAL})$',
             left,
         )
-        previous = next((x for x in _TOKEN.finditer(left) if x.end() == len(left)), None)
-        if not primary and not (previous and _spec(previous)):
+        previous = next((x for x in _PRINTED_TOKEN.finditer(left) if x.end() == len(left)), None)
+        if not primary and not (previous and _printed_spec(previous)):
             return False
     if right and right[0] not in ',;)' and right != '.':
-        following = _TOKEN.match(right)
-        if not following or not _spec(following):
+        following = _PRINTED_TOKEN.match(right)
+        if not following or not _printed_spec(following):
             return False
     return True
 
 
 def _written(text):
     """Do not match characters inside stock numbers, a fraction or a range."""
-    for match in _TOKEN.finditer(text):
+    for match in _PRINTED_TOKEN.finditer(text):
         before, after = text[: match.start()], text[match.end() :]
-        token = _spec(match)
+        token = _printed_spec(match)
         if token is None:
             continue
-        if before and (before[-1].isalnum() or before[-1] in '_.'):
+        if match['deviation']:
+            yield token, False
+            continue
+        if before and not token.explicit_pm and (before[-1].isalnum() or before[-1] in '_.'):
             continue
         if after and (after[0].isalnum() or after[0] == '_'):
             continue
@@ -125,8 +214,10 @@ def _result(expected, seen):
     """Avoid interpreting a bare number as an exact temperature-qualified rating."""
     if not seen:
         return 'missing'
-    if any(not clean for _, clean in seen) or len({s.amount for s, _ in seen}) > 1:
+    if any(not clean for _, clean in seen) or len({(s.amount, s.absolute) for s, _ in seen}) > 1:
         return 'ambiguous'
+    if any(s.absolute != expected.absolute for s, _ in seen):
+        return 'condition'
     if any(s.amount != expected.amount for s, _ in seen):
         return 'different'
     if any(s.temp != expected.temp or (expected.explicit_pm and not s.explicit_pm) for s, _ in seen):
@@ -137,13 +228,13 @@ def _result(expected, seen):
 def evidence(ref, part, item):
     if not re.fullmatch(r'[RCL][1-9][0-9]*', ref):
         return []
-    name = ' '.join(item.name.split())
-    note = ' '.join(item.note.split())
-    masked = _ordering_code(part['MPN'].strip()) if part.get('MPN', '').strip() else None
+    order = part_number(part.get('MPN', ''))
     printed = defaultdict(list)
-    for line in (name, note):
-        text = masked.sub(' ', line) if masked else line
-        for token, scalar in _written(text):
+    for line in (item.name, item.note):
+        text = without_code(line, order)
+        specs = _value_specs(ref, text)
+        parsed = ((s, True) for s in specs) if specs else _written(text)
+        for token, scalar in parsed:
             printed[token.kind].append((token, scalar))
     rows = []
     stated = {}
@@ -161,7 +252,7 @@ def evidence(ref, part, item):
         )
         if spec and kind in stated:
             previous = stated[kind]
-            if previous.amount != spec.amount or (
+            if previous.absolute != spec.absolute or previous.amount != spec.amount or (
                 previous.temp is not None and spec.temp is not None and previous.temp != spec.temp
             ):
                 record['other_source'] = previous.raw
@@ -175,7 +266,7 @@ def evidence(ref, part, item):
             continue
         m = _TOKEN.fullmatch(raw)
         spec = _spec(m) if m else None
-        add(field, field, raw, spec if spec and spec.kind == field else None)
-    for spec in _value_specs(ref, part['value'].strip()):
+        add(field, field, raw, spec if spec and spec.kind == field and spec.absolute in ('', ref[0]) else None)
+    for spec in _value_specs(ref, without_code(part['value'], order)):
         add('Value', spec.kind, spec.raw, spec)
     return rows

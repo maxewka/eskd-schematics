@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
-import fitz
+import pymupdf as fitz
 from fontTools.ttLib import TTFont
 import e4
 import printfont

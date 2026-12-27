@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 import string
 
-import fitz
+import pymupdf as fitz
 
 
 ASSET = Path(__file__).resolve().parents[1] / 'assets' / 'outline-metrics.json'

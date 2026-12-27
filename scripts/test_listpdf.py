@@ -4,7 +4,7 @@ import tempfile
 import unittest
 import csv
 
-import fitz
+import pymupdf as fitz
 import listpdf
 import pe3pdf
 

@@ -5,7 +5,7 @@ import shutil
 import subprocess
 import unittest
 import xml.etree.ElementTree as ET
-import fitz
+import pymupdf as fitz
 from circuit import Circuit
 from connectors import profile, column_width, ink, metrics
 from connectorcheck import inspect, check_print, check_aliases

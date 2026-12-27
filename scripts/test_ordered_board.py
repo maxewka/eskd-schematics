@@ -155,7 +155,7 @@ class Review(Files):
 
     def test_paper_only_swap(self):
         try:
-            import fitz
+            import pymupdf as fitz
         except ImportError:
             self.skipTest("requires PyMuPDF")
         path = self.root / "board.kicad_sch"
@@ -183,7 +183,7 @@ class Review(Files):
 
     def test_identical_overprint_and_page_permutation(self):
         try:
-            import fitz
+            import pymupdf as fitz
         except ImportError:
             self.skipTest("requires PyMuPDF")
         from pe3review import brief
@@ -216,7 +216,7 @@ class Review(Files):
 
     def test_anchored_stroke_to_print(self):
         try:
-            import fitz
+            import pymupdf as fitz
         except ImportError:
             self.skipTest("requires PyMuPDF")
         path = self.root / "example.kicad_sch"
@@ -250,7 +250,7 @@ class Review(Files):
 
     def test_cross_across_cells_and_pin_only_dnp_mark(self):
         try:
-            import fitz
+            import pymupdf as fitz
         except ImportError:
             self.skipTest("requires PyMuPDF")
         tbl=dict(x=37.,name_x=24.,pins=[dict(x=42.,y=y) for y in (28,36,44)])
@@ -270,7 +270,7 @@ class Review(Files):
 
     def test_connector_under_board_reference(self):
         try:
-            import fitz
+            import pymupdf as fitz
         except ImportError:
             self.skipTest("requires PyMuPDF")
         from pe3review import check_connectors
@@ -356,8 +356,8 @@ class Review(Files):
         suspect = brief(run("6,3 В",rating="470",dnp=False))
         self.assertEqual({f["code"] for f in suspect["conflicts"]}, {"rating","dnp"})
         self.assertEqual(suspect["fields_to_review"], [
-            dict(field="Voltage",source="16 V",detected=["6,3 В"],refs=["C1"]),
-            dict(field="Dielectric",source="X7R",detected=[],refs=["C1"])])
+            dict(field="Voltage",source="16 V",detected=["6,3 В"],result="different",refs=["C1"]),
+            dict(field="Dielectric",source="X7R",detected=[],result="missing",refs=["C1"])])
         self.assertEqual(brief(run("16 V, 25 В, X7R"))["fields_to_review"][0]["detected"],
                          ["16 V","25 В"])
         xml.write_text(xml.read_text(encoding="utf-8").replace('value="16 V"', 'value="6 V"'),

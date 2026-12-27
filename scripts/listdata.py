@@ -38,7 +38,13 @@ class Item:
 
 def read_items(path, compact=False):
     """Validate the flat pe3.py format. Never remove excluded or DNP items."""
+    return read_sequence(path, compact)[0]
+
+
+def read_sequence(path, compact=False):
+    """Keep record order for audit before sorting or merging the input for print."""
     items = []
+    sequence = []
     with path.open(encoding="utf-8-sig", newline="") as stream:
         reader = csv.reader(stream, strict=True)
         header = next(reader, [])
@@ -64,6 +70,8 @@ def read_items(path, compact=False):
             if match[3] and not note:
                 raise ValueError(f"{ref} требует указания допустимых пределов подбора в примечании")
             items.append(Item(prefix, n, n, name, note, zone, bool(match[3]), qty == "0"))
+            # A quoted multiline cell occupies several physical lines.
+            sequence.append(((prefix, n), reader.line_num))
     if not items:
         raise ValueError("Нет элементов")
     result = []
@@ -79,4 +87,4 @@ def read_items(path, compact=False):
                 result[-1] = Item(item.prefix, prev.start, item.end, item.name, item.note, item.zone)
                 continue
         result.append(item)
-    return result
+    return result, sequence

@@ -12,7 +12,7 @@ import sys
 import tempfile
 import xml.etree.ElementTree as ET
 
-import fitz
+import pymupdf as fitz
 from fontTools.ttLib import TTLibError
 from reportlab.pdfbase.ttfonts import TTFError
 from drawing_print import (PrintCircuit, centred_span, text_size, check_print,

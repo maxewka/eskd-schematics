@@ -1,5 +1,4 @@
 """Read back KiCad ERC and XML. Never silently infer galvanic isolation."""
-from collections import Counter
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -13,7 +12,25 @@ import grounds
 import inventory
 import issueboard
 import projectaudit
+import projectpick
 import rulecheck
+
+SYMBOL_LIBRARY_SUFFIXES = {".kicad_sym", ".lib"}
+AUTO_PROFILES = {"contacts": "eskd-contacts.csv", "grounds": "grounds.csv"}
+
+
+def profile_input(root, role, explicit):
+    """Keep automatic profile selection tied to an ordinary file next to the root."""
+    path = explicit if explicit is not None else root.parent / AUTO_PROFILES[role]
+    try:
+        mode = projectpick.kind(path)
+    except FileNotFoundError:
+        if explicit is None:
+            return None
+        raise
+    if mode != "file":
+        raise ValueError(f"{path.name} · Для --{role} укажи обычный файл без ссылки")
+    return path
 
 
 def digest(path):
@@ -24,7 +41,7 @@ def digest(path):
     return h.hexdigest()
 
 
-def sources(root, sheets, *, frame=None, extra=None):
+def sources(root, sheets, *, frame=None, extra=None, locations=None):
     """Fingerprint relevant local inputs, keeping absolute paths out of the report."""
     base = root.parent
     files = {}
@@ -50,11 +67,17 @@ def sources(root, sheets, *, frame=None, extra=None):
             raw = inventory.field(node,"uri")
             if raw:
                 path = (base/raw.replace(project_dir,str(base))).resolve()
-                if path.is_relative_to(base) and path.suffix=='.kicad_sym' and path.is_file():
+                if (path.is_relative_to(base) and path.suffix.casefold() in SYMBOL_LIBRARY_SUFFIXES
+                        and path.is_file()):
                     files['lib/'+path.relative_to(base).as_posix()]=digest(path)
     for key, path in dict(extra or {}, frame=frame).items():
         if path is not None:
-            files[key+'/'+path.name]=digest(path)
+            label = key+'/'+path.name
+            files[label]=digest(path)
+            if locations is not None and key not in {"template", "font"}:
+                # Never store external directory names, even for an explicit input.
+                local = path.resolve()
+                locations[label] = local.relative_to(base).as_posix() if local.is_relative_to(base) else None
     return files
 
 
@@ -85,6 +108,21 @@ def _read_erc(root, sheets, out):
     return result
 
 
+def _order_codes(component):
+    """Keep manufacturer and distributor codes separate, preserving case and suffixes."""
+    data = {}
+    for key in ("mpn", "lcsc"):
+        names = projectaudit.ALIASES[key]
+        rows = [node for tag in ("property","fields/field") for node in component.findall(tag)
+                if node.get("name","").strip().casefold() in names]
+        values = {node.get("value",node.text or "").strip() for node in rows}
+        values.discard("")
+        if len(values)>1:
+            raise ValueError(f"{component.get('ref')}. Разные значения {key.upper()} в XML")
+        data[key] = next(iter(values),"")
+    return data
+
+
 def _read_net(root, sheets, xml):
     _run("export","netlist","--format","kicadxml","--output",xml,root)
     doc = ET.parse(xml)
@@ -95,7 +133,10 @@ def _read_net(root, sheets, xml):
     if (not doc.findtext("design/source") or Path(doc.findtext("design/source")).name!=root.name or
             len(total)!=len(sheets) or layout!=paths):
         raise ValueError("Состав или нумерация листов в списке цепей отличается от схемы")
-    return compare_xml.load(xml)
+    parts, contacts, groups = compare_xml.load(xml)
+    for comp in doc.findall("components/comp"):
+        parts[comp.get("ref")].update(_order_codes(comp))
+    return parts, contacts, groups
 
 
 def mismatch(parts, xml_parts, contacts):
@@ -112,6 +153,9 @@ def mismatch(parts, xml_parts, contacts):
         for field in ("value","footprint"):
             if part[field] != actual[field].strip():
                 notes.append(f"{ref}. Расходится {field} в схеме и экспорте цепей")
+        for field in ("mpn","lcsc"):
+            if field in actual and part.get(field,"") != actual[field]:
+                notes.append(f"{ref}. Сверь {field.upper()} в схеме и экспорте цепей")
         for field,flag,yes in (("dnp","dnp","yes"),("in_bom","exclude_from_bom","no"),
                                ("on_board","exclude_from_board","no")):
             if part[field] in ("yes","no") and (part[field]==yes) != actual[flag]:
@@ -121,23 +165,29 @@ def mismatch(parts, xml_parts, contacts):
     return notes
 
 
-def _grounds(pins, profile):
-    result = dict(candidates=grounds.candidates(pins),profile=bool(profile),errors=[],review=[],domains=[])
-    if not profile:
-        result["review"]=sorted(result["candidates"])
-        return result
-    groups=grounds.read_profile(profile.read_bytes())
-    totals=Counter(pins.values())
-    result["domains"],result["errors"]=grounds.diagnose(groups,pins)
-    if result["errors"]:
-        return result
-    for d in result["domains"]:
-        net=d["net"]
-        if totals[net]<2 or compare_xml.kind(net,False)==("auto","unconnected"):
-            result["errors"].append(f"{d['domain']}. Одиночный или неподключённый вывод в цепи «{net}»")
-    result["independent_pairs"]=len(groups)*(len(groups)-1)//2
-    result["review"]=sorted(result["candidates"].keys()-{d["net"] for d in result["domains"]})
-    return result
+def _grounds(pins, profile, contacts=None):
+    groups = grounds.read_profile(profile.read_bytes()) if profile else None
+    return grounds.review(pins, groups, pin_data=contacts, strict_singletons=True)
+
+
+def _alternates(root, xml, parts, contacts):
+    """Keep the original XML type and the active function from the symbol separate."""
+    from activepins import selected
+    try:
+        active, differences = selected(root, xml, SimpleNamespace(parts=parts, pins=contacts))
+    except (ValueError, KeyError, TypeError, IndexError) as exc:
+        # A failed binding must never look like a checked project with zero alternates.
+        return dict(complete=False, items=[], review=[
+            f"Выбор функций выводов не подтверждён. Сверь исходник и XML. {exc}"])
+    chosen = [dict(reference=ref, pin=pin, **info)
+              for (ref,pin),info in sorted(active.items())]
+    notes = []
+    for row in differences:
+        ref,pin = row["pin"]
+        info = row["source"]
+        notes.append(f"{ref}.{pin}, лист {row['page']}. Для {info['function']} выбран тип "
+                     f"{info['type']}, в XML передан {row['xml']}. Сверь назначение вывода")
+    return dict(complete=True, items=chosen, review=notes)
 
 
 def assembly(root, audit, *, profile=None, baseline=None, mapping=None, board=None, frame=None):
@@ -151,9 +201,10 @@ def assembly(root, audit, *, profile=None, baseline=None, mapping=None, board=No
         erc=_read_erc(root,sheets,tmp/"erc.json")
         parts, contacts, groups=_read_net(root,sheets,xml)
         pins={key:label for members,label in groups.items() for key in members}
-        result=dict(erc=erc, grounds=_grounds(pins,profile),
+        result=dict(erc=erc, grounds=_grounds(pins,profile,contacts),
                     netlist=dict(parts=len(parts), pins=len(contacts), nets=len(groups),
                                  discrepancies=mismatch(audit["parts"],parts,contacts),
+                                 alternates=_alternates(root,xml,parts,contacts),
                                  contacts=[dict(reference=r,pin=p,net=pins[r,p],function=fn,type=kind)
                                            for (r,p),(fn,kind) in sorted(contacts.items())]))
         if board:
@@ -163,14 +214,17 @@ def assembly(root, audit, *, profile=None, baseline=None, mapping=None, board=No
             if before.samefile(root):
                 raise ValueError("Эталон и рабочая копия указывают на один файл")
             old_sheets, old_parts = projectaudit.hierarchy(before)
-            original=sources(before,old_sheets)
+            paths={}
+            original=sources(before,old_sheets,locations=paths)
             old_xml=tmp/"old.xml"
             old_erc=_read_erc(before,old_sheets,tmp/"old.json")
             old_components, old_pins, _=_read_net(before,old_sheets,old_xml)
             args=SimpleNamespace(original=old_xml,updated=xml,csv=mapping,
-                                 old='old',new='new',ignore_sheet_path=False)
+                                 old='old',new='new',ignore_sheet_path=False,sources=(before, root))
             diff=compare_xml.compare(args)
             diff["base_files"]=original
+            diff["base_locations"]=paths
+            diff["base_root"]=before.name
             now=sources(root,sheets,frame=frame)
             diff["graphics_changed"]=[k for k in sorted(now.keys()|original.keys())
                        if k.startswith(("lib/","frame/")) and original.get(k)!=now.get(k)]
@@ -209,6 +263,8 @@ def report_issues(cad):
         yield "review","erc_ignored","ERC","Отключённые проверки. "+(", ".join(ignored) or "См. CAD.json")
     for msg in cad["netlist"]["discrepancies"]:
         yield "review","net_export","XML",msg
+    for msg in cad["netlist"].get("alternates",{}).get("review",[]):
+        yield "review","alternate","Выводы KiCad",msg
     if cad["grounds"]["profile"] and not cad["grounds"]["errors"]:
         if len(cad["grounds"]["domains"])<2:
             yield "review","domain_count","Общие провода","Меньше двух групп. Разделение сетей не проверено"
@@ -218,6 +274,10 @@ def report_issues(cad):
                     yield "review","domain_sign",domain["domain"],f"{role}. Сверь назначение по ТЗ и видимый знак на Э3. Профиль определяет контакты, графика проверяется отдельно"
             if domain["contacts"]<2:
                 yield "review","domain_anchor",domain["domain"],"Один контакт. Разрыв внутри группы не проверен"
+            if domain.get("net_contacts", 0) > domain["contacts"]:
+                yield "review","domain_scope",domain["domain"],(
+                    f"В профиле {domain['contacts']} из {domain['net_contacts']} контактов "
+                    f"цепи «{domain['net']}». Сверь остальные по назначению")
     for msg in cad["grounds"]["errors"]:
         yield "conflict","ground","Общие провода",msg
     unseen=cad["grounds"]["review"]

@@ -507,7 +507,7 @@ def render(data,config,font_path=None):
 
 def check_pdf(path,data,config):
     """Compare visible PDF vector primitives and printed table to independent board coordinates."""
-    import fitz
+    import pymupdf as fitz
     from pdfcheck import inspect, check_frame, read_version, MM
     from visualaudit import inspect as layout
 
@@ -644,7 +644,7 @@ def build(board,plan,dest,positions=None, *, font_path=None, draft_osifont=False
         drawing.write(svg)
         render_sheet(svg, pdf, font_path, print_svg)
         data["verification"] = check_pdf(pdf,data,config)
-        import fitz
+        import pymupdf as fitz
         with fitz.open(pdf) as doc:
             check_print(doc, font_path, settings)
         data.update(settings)

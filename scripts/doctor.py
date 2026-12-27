@@ -20,6 +20,9 @@ MIN_PYTHON = (3, 10)
 FONT = "OSIFont Italic"
 GOST = "GOST 2.304-81 Type A Slanted"
 SYSTEM = "GOST в Fontconfig"
+KICAD_HOME_ERROR = re.compile(
+    r"(?:\d{1,2}:\d{2}:\d{2}:\s*)?Error: Environment variable HOME is empty\.\s+Unable to continue\."
+)
 LABELS = {
     "ok": "доступно", "missing": "не найдено", "outdated": "нужно обновить",
     "unverified": "не подтверждено", "unsupported": "не поддерживается",
@@ -80,6 +83,10 @@ def _probe(names, args, work):
         except (OSError, subprocess.TimeoutExpired):
             return "error", ""
         if result.returncode:
+            # Keep only a fixed diagnostic tag, never paths or logs from the failed process.
+            if (sys.platform.startswith("linux") and args == ["version"]
+                    and any(KICAD_HOME_ERROR.fullmatch(line.strip()) for line in result.stdout.splitlines())):
+                return "error", "kicad_home"
             return "error", ""
         return "ok", result.stdout.strip()
     return "missing", ""
@@ -92,6 +99,10 @@ def _tool(name, status, detail, version=None):
 def _command(name, names, args, pattern, work):
     status, output = _probe(names, args, work)
     if status != "ok":
+        if name == "KiCad CLI" and output == "kicad_home":
+            return _tool(name, status, "KiCad не видит HOME. Проверь, задана ли переменная. "
+                         "В Linux попробуй запустить kicad-cli version с временным HOME, "
+                         "путь к которому содержит только символы ASCII.")
         return _tool(name, status, "Проверь доступность команды и права запуска.")
     match = re.search(pattern, output, re.MULTILINE)
     if not match:
@@ -173,8 +184,9 @@ def _gost():
 
 def _system_gost(work):
     """Report substitution separately from direct TTF embedding by the PDF writer."""
+    # In a Fontconfig name the first unescaped '-' starts the point size.
     status, text = _probe(["fc-match"], ["--format=%{family}\\n%{style}\\n%{file}",
-                                        "GOST 2.304-81:style=Italic"], work)
+                                        r"GOST 2.304\-81:style=Italic"], work)
     if status != "ok":
         return _tool(SYSTEM, "unverified", "Проверь гарнитуру в редакторе и на пробной печати XLSX и SVG.")
     lines = text.splitlines()

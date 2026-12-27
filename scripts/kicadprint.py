@@ -2,7 +2,7 @@
 import argparse
 import re
 from collections import Counter
-import fitz
+import pymupdf as fitz
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory

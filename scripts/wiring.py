@@ -13,7 +13,7 @@ from reportlab.pdfgen.canvas import Canvas
 from connectivity import read_pins, verify
 from pe3pdf import Lettering, Sheet
 from drawing_print import check_print, print_arguments, print_settings
-import fitz
+import pymupdf as fitz
 
 HEADER = ["Вид", "Группа", "Номер", "Обозначение провода", "Откуда идет",
           "Куда поступает", "Данные провода", "Примечание"]

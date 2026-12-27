@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 import re
 
-import fitz
+import pymupdf as fitz
 from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement

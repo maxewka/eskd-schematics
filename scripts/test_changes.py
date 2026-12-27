@@ -10,12 +10,13 @@ import changes
 import release
 
 
-def fixture(folder, pins, *, label="XT1", value="10 кОм", version="1", note=""):
+def fixture(folder, pins, *, label="XT1", value="10 кОм", version="1", note="", **fields):
     src = folder / "source"
     src.mkdir(parents=True)
     for name in release.REQUIRED:
         (folder/name).touch()
     cfg = dict(code="ДЕМО Э3", version=version, stamp=dict(developer="ПРИВАТНО"))
+    cfg.update(fields)
     (src/"project.json").write_text(json.dumps(cfg), encoding="utf-8")
     names = {r: label if r == "J1" else r for r, _, _ in pins}
     svg = ET.Element("svg")
@@ -63,10 +64,61 @@ class ChangeTests(unittest.TestCase):
             self.assertNotIn("ПРИВАТНО",f.read_text(encoding="utf-8"))
         d = release.read(self.out/"changes.json")
         self.assertEqual(d["after"]["version"], "2")
+        self.assertEqual(d["after"]["pe3_version"], "2")
+        self.assertEqual(d["after"]["pe3_code"], "ДЕМО ПЭ3")
         self.assertEqual(d["positions"], [dict(ref="J1", before="XT1", after="XT2")])
         self.assertFalse(d["parts"])
         self.assertFalse(d["topology_changed"])
         self.assertEqual(d["renamed_nets"], [dict(before="A", after="X", pins=[["J1","1"],["R1","1"]])])
+
+    def test_only_list_identity_changed(self):
+        fixture(self.new, self.pins, pe3_code="ДЕМО-02 ПЭ3", pe3_version="3",
+                name="ПРИВАТНО", organization="ПРИВАТНО")
+        changes.build(self.old, self.new, self.out)
+        report = release.read(self.out/"changes.json")
+        self.assertEqual(report["before"], dict(code="ДЕМО Э3", version="1",
+                                                pe3_code="ДЕМО ПЭ3", pe3_version="1"))
+        self.assertEqual(report["after"], dict(code="ДЕМО Э3", version="1",
+                                               pe3_code="ДЕМО-02 ПЭ3", pe3_version="3"))
+        for key in ("positions", "parts", "topology_changed", "renamed_nets"):
+            self.assertFalse(report[key])
+        md = (self.out/"changes.md").read_text(encoding="utf-8")
+        self.assertIn("ДЕМО ПЭ3  Версия 1", md)
+        self.assertIn("ДЕМО-02 ПЭ3  Версия 3", md)
+        self.assertEqual(md.count("ДЕМО Э3  Версия 1"), 2)
+        for f in self.out.iterdir():
+            self.assertNotIn("ПРИВАТНО", f.read_text(encoding="utf-8"))
+
+    def test_list_defaults_and_legacy_report(self):
+        fixture(self.new, self.pins, code="ДЕМО-01Э3", version="2", pe3_version="3")
+        report = changes.compare(self.old, self.new)
+        self.assertEqual(report["after"]["pe3_code"], "ДЕМО-01ПЭ3")
+        self.assertIn("ДЕМО-01ПЭ3  Версия 3", changes.markdown(report))
+        for key in ("before", "after"):
+            del report[key]["pe3_code"], report[key]["pe3_version"]
+        md = changes.markdown(report)
+        self.assertIn("ДЕМО ПЭ3  Версия 1", md)
+        self.assertIn("ДЕМО-01ПЭ3  Версия 2", md)
+        self.assertNotIn("pe3_code", report["after"])
+
+    def test_independent_list_without_version(self):
+        fixture(self.new, self.pins, version="", pe3_code="ДЕМО-03ПЭ3")
+        report = changes.compare(self.old, self.new)
+        self.assertEqual(report["after"]["pe3_version"], "")
+        self.assertIn("ДЕМО-03ПЭ3  Версия —", changes.markdown(report))
+
+    def test_ambiguous_list_identity(self):
+        fixture(self.new, self.pins)
+        path = self.new/"source/project.json"
+        for fields, key in [('"pe3_code":"ДЕМО Э3"', "pe3_code"),
+                            ('"pe3_version":2', "pe3_version"),
+                            ('"pe3_version":"2","pe3_version":"3"', "Повтор поля pe3_version")]:
+            with self.subTest(fields=fields):
+                path.write_text('{"code":"ДЕМО Э3","version":"1",' + fields + "}", encoding="utf-8")
+                manifest_for(self.new)
+                with self.assertRaisesRegex(ValueError, key):
+                    changes.build(self.old, self.new, self.out)
+                self.assertFalse(self.out.exists())
 
     def test_split_merge_and_value(self):
         fixture(self.new, self.pins[:1]+[("R1",1,"B")]+self.pins[2:],value="20 кОм",note="Учебный")

@@ -1,4 +1,4 @@
-"""Read back simple unzoned inter-sheet references in an E3 PDF against KiCad.
+"""Read back inter-sheet references in an E3 PDF against KiCad.
 
 Inputs: one root schematic, its fresh KiCad XML and the separate PDF in
 physical sheet order. No CAD commands, writes, opened links or external I/O.
@@ -62,6 +62,7 @@ class Mark:
     paper: tuple = ()
     scale: float = 1
     unsupported: bool = False
+    registered: bool = True
 
 
 def _placement(node, paper=()):
@@ -111,11 +112,15 @@ def _on_page(mark, page):
         sx, sy = [side * MM / size for side, size in
                   zip((page.mediabox.width, page.mediabox.height), mark.paper)]
         if not (0 < sx and math.isclose(sx, sy, rel_tol=.002)):
-            return replace(mark, unsupported=True)
+            # Do not silently use the unscaled CAD coordinates in a distorted PDF.
+            return replace(mark, unsupported=True, registered=False)
         scale = (sx + sy) / 2
     shift = page.cropbox_position
     unit = page.rect.width / page.cropbox.width
-    return replace(mark, x=(mark.x*scale-shift.x*MM)*unit, y=(mark.y*scale-shift.y*MM)*unit,
+    # PyMuPDF expresses crop Y relative to the MediaBox top but crop X
+    # is still absolute. A translated MediaBox is not a crop.
+    return replace(mark, x=(mark.x*scale-(shift.x-page.mediabox.x0)*MM)*unit,
+                   y=(mark.y*scale-shift.y*MM)*unit,
                    width=mark.width*scale*unit, height=mark.height*scale*unit, scale=scale*unit)
 
 
@@ -135,19 +140,24 @@ def _annotations(base, sheets, names=()):
             value = ' '.join(node[1].split())
             if value in names:
                 labels.append(_placement(node, paper))
-            elif NUMBERS.search(value):
+            elif NUMBERS.search(value) or _malformed(value, names):
                 mark = _placement(node, paper)
-                if _inline(mark, names) is not None:
+                if _inline(mark, names) is not None or _malformed(value, names):
                     marks.append(mark)
+        if not paper:
+            marks = [replace(m, registered=False) for m in marks]
+            labels = [replace(lab, registered=False) for lab in labels]
         data[int(sheet['page'])] = marks, labels
     return data
 
 
-def source_pins(root, xml, *, multisheet=False):
+def source_pins(root, xml, *, multisheet=False, check_source=False):
     """Identify the physical instance of each pin before using page geometry."""
     sheets, parts = projectaudit.hierarchy(root.resolve())
     exported, pins, groups = compare_xml.load(xml)
     tree = ET.parse(xml)
+    if check_source:
+        compare_xml.check_source(root.resolve(), tree, sheets)
     if parts.keys() != exported.keys():
         raise ValueError('Разные позиции в проекте и XML. Повтори экспорт')
     n = len(sheets)
@@ -183,8 +193,8 @@ def source_pins(root, xml, *, multisheet=False):
     return sheets, parts, locations, groups
 
 
-def endpoints(root, xml):
-    sheets, _, locations, groups = source_pins(root, xml, multisheet=True)
+def endpoints(root, xml, *, check_source=False):
+    sheets, _, locations, groups = source_pins(root, xml, multisheet=True, check_source=check_source)
     by_net = {}
     for contacts, name in groups.items():
         anchors = {}
@@ -194,10 +204,30 @@ def endpoints(root, xml):
     return len(sheets), by_net, _annotations(root.resolve().parent, sheets, _names(by_net))
 
 
-# A single unzoned document with decimal sheet numbers. The geometric gates
+# Either a list of decimal sheets, or *one* sheet with a zone. Never
+# turn a zone's column into another destination. The geometric gates
 # below are an association heuristic, not drafting dimensions.
-NUMBERS = re.compile(r'\(\s*[0-9]+(?:\s*,\s*[0-9]+)*\s*\)')
+ZONE = re.compile(r'\(\s*([1-9][0-9]*)\s*,\s*([1-9][0-9]*[A-Z])\s*\)')
+NUMBERS = re.compile(r'\(\s*[0-9]+(?:\s*,\s*[0-9]+)*\s*\)|' + ZONE.pattern)
+UNSUPPORTED = re.compile(r'\(\s*[0-9]+\s*,\s*[^()]*[^0-9,\s()][^()]*\)')
 MM = 25.4 / 72
+
+
+def _malformed(value, names):
+    """Recognize a damaged address next to a known net without guessing it."""
+    if value in names or '(' not in value:
+        return False
+    if UNSUPPORTED.search(value):
+        return True
+    # The caller first accepts valid inline addresses and literal net names.
+    m = re.search(r'\(\s*[0-9]', value)
+    if not m:
+        return False
+    head = value[:m.start()].strip()
+    if head:
+        return head in names
+    tail = value.rsplit(')', 1)[-1].strip()
+    return not tail or tail in names or ')' not in value
 
 
 def _names(nets):
@@ -276,10 +306,11 @@ def _link_status(label, text, page, links, signal=''):
     name = ''.join(signal.split())
     prefix = normalized == body + name if name else normalized.startswith(body)
     start = 0 if prefix else len(normalized)-len(body)
+    digits = body.split(',', 1)[0] if ZONE.fullmatch(body) else body
     if len(normalized) != len(label.glyphs):
-        return [(int(m[0]), 'glyphs', None) for m in re.finditer('[0-9]+', body)]
+        return [(int(m[0]), 'glyphs', None) for m in re.finditer('[0-9]+', digits)]
     data = []
-    for m in re.finditer('[0-9]+', body):
+    for m in re.finditer('[0-9]+', digits):
         target = int(m[0])
         boxes = label.glyphs[start + m.start() : start + m.end()]
         hits = [[i for i, link in enumerate(links) if (b.tl + b.br) / 2 in link['from']] for b in boxes]
@@ -300,13 +331,24 @@ def _link_status(label, text, page, links, signal=''):
     return data
 
 
+def _zone_links(label, text, signal, links):
+    """Include optional click areas over the separately printed zone code."""
+    whole = ''.join(label.text.split())
+    body = ''.join(text.split())
+    if len(whole) != len(label.glyphs):
+        return []
+    start = 0 if whole == body + ''.join(signal.split()) else len(whole)-len(body)
+    zone = label.glyphs[start+body.index(',')+1 : start+len(body)-1]
+    return [[i for i, link in enumerate(links) if (b.tl+b.br)/2 in link['from']] for b in zone]
+
+
 def _cad_position(box, marks):
     """Compare by position before reading the digits. Work in printed mm."""
     x = {'left': box.x0, 'right': box.x1, 'center': (box.x0 + box.x1) / 2}
     return [
         k
         for k, m in enumerate(marks)
-        if m.angle == 0 and abs(m.x - x[m.align] * MM) < max(m.scale, .25*m.width)
+        if m.registered and m.angle == 0 and abs(m.x - x[m.align] * MM) < max(m.scale, .25*m.width)
         and abs(m.y + {'bottom': -.8, 'top': .3, 'center': -.29}[m.vertical] * m.height
                 - (box.y0 + box.y1) * MM / 2) < max(1.25*m.scale, .5*m.height)
     ]
@@ -349,7 +391,7 @@ def _cad_adjacent(box, mark, cad_labels, connectors, tags=()):
         containers = [(rect, tip) for rect, tip in tags
                       if (rect + (-.5, -.5, .5, .5)).contains(r)]
         for lab in cad_labels:
-            if lab.angle not in (0, 180):
+            if not lab.registered or lab.angle not in (0, 180):
                 continue
             if containers and not lab.local:
                 if len(containers) != 1:
@@ -370,7 +412,7 @@ def _cad_adjacent(box, mark, cad_labels, connectors, tags=()):
 
 def _caption_box(label, signal, text, caption, connectors, segments, match):
     """Anchor a link at the signal itself, not just at a nearby page number."""
-    import fitz
+    import pymupdf as fitz
 
     if signal:
         printed = ''.join(label.text.split())
@@ -434,7 +476,19 @@ def _read_contours(page, names, marks, cad_labels, printed, report):
     return failures
 
 
-def _read_page(page, names, required, require_links, report, annotations, focus):
+@dataclass(frozen=True)
+class Transition:
+    sheet: int
+    net: str
+    xy: list
+    box: object
+    target: int
+    view: object
+    zone: str = ''
+    target_zone: str = ''
+
+
+def _read_page(page, names, required, require_links, report, annotations, focus, grid):
     from visualaudit import visible_labels, _paths
     from outlineproof import search_issue
 
@@ -448,6 +502,8 @@ def _read_page(page, names, required, require_links, report, annotations, focus)
             printed.append(label)
             seen.add(sig)
     marks, cad_labels = ([_on_page(m, page) for m in group] for group in annotations)
+    if report['require_source'] and any(not m.registered for m in marks + cad_labels):
+        raise ValueError(f'Лист {index}. Проверь формат KiCad и равномерность масштаба PDF')
     report['source_labels'] += len(marks)
     failures = _read_contours(page, names, marks, cad_labels, printed, report)
     connectors = [(label.text, label.rect) for label in printed if label.text in names]
@@ -461,9 +517,7 @@ def _read_page(page, names, required, require_links, report, annotations, focus)
         inline = _inline(label, names)
         if inline is None:
             # Do not silently interpret a zone as a second sheet number.
-            if label.text not in names and re.search(
-                r'\(\s*[0-9]+\s*[,]\s*[^()]*[^0-9,\s()][^()]*\)', label.text
-            ):
+            if _malformed(label.text, names):
                 report['review'].append(
                     dict(
                         code='address_format',
@@ -479,6 +533,13 @@ def _read_page(page, names, required, require_links, report, annotations, focus)
         def review(code, **values):
             report['review'].append(dict(code=code, sheet=index, mm=xy, text=text, **values))
 
+        zone_match = ZONE.fullmatch(text)
+        if zone_match and grid is None:
+            review('address_format', reason='zone_grid_required')
+            continue
+        if grid is not None and not zone_match:
+            review('zone_required')
+        target_zone = zone_match[2] if zone_match else ''
         if label.mode in (0, 1):
             if trace is None:
                 trace = [s for s in page.get_texttrace() if s['type'] == 3]
@@ -498,10 +559,31 @@ def _read_page(page, names, required, require_links, report, annotations, focus)
                 report['matched_links'] += 1
             elif require_links or status != 'none':
                 review('link_' + status, expected=dest)
+        if zone_match:
+            hits = _zone_links(label, text, signal, links)
+            indices = {k for group in hits for k in group}
+            used.update(indices)
+            if any(len(group) > 1 for group in hits):
+                review('zone_link_ambiguous')
+            elif indices:
+                # The zone isn't a second address. If it has an independent
+                # action, the page and the view must agree with the number.
+                from linkview import checked_view
+                dest, status, i = data[0]
+                if status != 'matched':
+                    review('zone_link_unconfirmed')
+                else:
+                    try:
+                        expected = checked_view(page.parent, links[i])
+                        if any(checked_view(page.parent, links[k]) != expected for k in indices):
+                            review('zone_link_changed', expected=dest)
+                    except ValueError:
+                        review('zone_link_unconfirmed')
         # Match by CAD location and kind before comparing name or number.
         matches = [k for k in _cad_position(label.rect, marks)
                    if bool(signal) != bool(NUMBERS.fullmatch(marks[k].text))]
         mark = None
+        source_ok = False
         if len(matches) == 1:
             (k,) = matches
             mark = marks[k]
@@ -513,9 +595,12 @@ def _read_page(page, names, required, require_links, report, annotations, focus)
                   ''.join(mark.text.split()) != ''.join(label.text.split())):
                 review('source_changed', source=mark.text, printed=label.text)
             else:
-                report['source_matched'] += 1
+                source_ok = True
         elif matches:
             review('source_uncertain')
+        elif report['require_source']:
+            review('source_missing', printed=label.text)
+        confirmed = []
         if signal:
             near = [(signal, 'inline')]
         else:
@@ -530,12 +615,24 @@ def _read_page(page, names, required, require_links, report, annotations, focus)
                     painted, authored = confirmed[0]
                     if painted != authored:
                         review('caption_changed', source=authored, printed=painted)
+                        source_ok = False
                     elif len(near) > 1:
                         near = [(painted, 'cad_row')]
         if len(near) != 1 or len(names[near[0][0]]) != 1:
             review('label_uncertain', candidates=sorted({n for t, _ in near for n in names[t]}))
             continue
         caption, match = near[0]
+        box = _caption_box(label, signal, text, caption, connectors, segments, match)
+        if source_ok and report['require_source'] and not signal:
+            # A bare number is not evidence that the adjacent signal name
+            # actually belongs to the source. Never choose by the destination.
+            if not confirmed and box is not None:
+                confirmed = [(caption, cad_labels[k].text) for k in _cad_position(box, cad_labels)]
+            if box is None or len(confirmed) != 1 or confirmed[0] != (caption, caption):
+                review('source_caption_unconfirmed', printed=caption,
+                       candidates=sorted({value for _, value in confirmed}))
+                source_ok = False
+        report['source_matched'] += int(source_ok)
         net = names[caption][0]
         if net not in required:
             if net not in report['common']:
@@ -543,12 +640,18 @@ def _read_page(page, names, required, require_links, report, annotations, focus)
             else:
                 report['common_labels'] += 1
             continue
-        report['addresses'].append(dict(sheet=index, net=net, targets=targets, mm=xy, association=match))
         from linkview import destination
-        box = _caption_box(label, signal, text, caption, connectors, segments, match)
+        address = dict(sheet=index, net=net, targets=targets, mm=xy, association=match)
+        zone = ''
+        if grid is not None:
+            zone = grid.caption(box)
+            address.update(zone=zone, target_zone=target_zone)
+            if not zone:
+                review('zone_uncertain', net=net)
+        report['addresses'].append(address)
         for dest, status, i in data:
             view = destination(page.parent, links[i], dest) if status == 'matched' else None
-            focus.append((index, net, xy, box, dest, view))
+            focus.append(Transition(index, net, xy, box, dest, view, zone, target_zone))
     report['other_links'] += len(links) - len(used)
     for k, m in enumerate(marks):
         if not found[k] and k not in failures:
@@ -558,15 +661,33 @@ def _read_page(page, names, required, require_links, report, annotations, focus)
 def _verify_views(report, focus):
     """A working return address on the same net is more than a page match."""
     anchors = defaultdict(list)
-    for sheet, net, _, box, target, _ in focus:
-        if box is not None:
-            anchors[sheet, net, target].append(box)
+    for route in focus:
+        if route.box is not None:
+            anchors[route.sheet, route.net, route.target].append(route)
     counts = Counter()
-    for sheet, net, xy, _, target, view in focus:
+    for route in focus:
+        sheet, net, xy, target, view = route.sheet, route.net, route.xy, route.target, route.view
+        peers = anchors[target, net, sheet]
+        if report['zoned']:
+            # A correct link to a different occurrence of the very same net
+            # must not validate the return path in the printed address.
+            pair = [p for p in peers if route.target_zone and route.zone
+                    and p.zone == route.target_zone and p.target_zone == route.zone]
+            if len(pair) == 1:
+                report['matched_zones'] += 1
+            else:
+                report['review'].append(dict(
+                    code=('zone_ambiguous' if pair else
+                          'zone_mismatch' if peers else 'zone_no_return'),
+                    sheet=sheet, net=net, mm=xy, target=target,
+                    zone=route.zone, target_zone=route.target_zone,
+                    returns=[dict(zone=p.zone, target_zone=p.target_zone) for p in peers],
+                ))
+            peers = pair
         if view is None:
             counts['missing_or_wrong'] += 1
             continue
-        hits = anchors[target, net, sheet]
+        hits = [p.box for p in peers]
         status = view.covers(hits)
         counts[status] += 1
         if status == 'matched':
@@ -628,8 +749,9 @@ def _routes(report, required):
 
 
 def inspect(pdf, pages, endpoints_by_name, annotations=None, *, common=(), require_links=False,
-            require_focus=False, trailing_pages=0):
-    import fitz
+            require_focus=False, trailing_pages=0, zones=None, require_source=False):
+    import pymupdf as fitz
+    import sheetzones
 
     if type(trailing_pages) is not int or trailing_pages < 0:
         raise ValueError('Укажи целое число страниц после Э3 от нуля')
@@ -657,6 +779,9 @@ def inspect(pdf, pages, endpoints_by_name, annotations=None, *, common=(), requi
         anchors={net: dict(sorted(data.items())) for net, data in sorted(required.items())},
         require_links=require_links,
         require_focus=require_focus,
+        require_source=bool(require_source or zones is not None),
+        zoned=zones is not None,
+        matched_zones=0,
         trailing_pages=trailing_pages,
         labels=0,
         numbers=0,
@@ -669,6 +794,7 @@ def inspect(pdf, pages, endpoints_by_name, annotations=None, *, common=(), requi
     with fitz.open(str(pdf)) as doc:
         if doc.needs_pass or not doc.is_pdf or len(doc) != pages + trailing_pages:
             raise ValueError(f'Нужен доступный PDF из {pages} листов Э3 и {trailing_pages} следующих страниц')
+        grids = sheetzones.load(zones, doc, pages) if zones is not None else {}
         for i in range(pages):
             page = doc[i]
             _read_page(
@@ -679,6 +805,7 @@ def inspect(pdf, pages, endpoints_by_name, annotations=None, *, common=(), requi
                 result,
                 annotations[page.number + 1] if annotations is not None else ([], []),
                 focus,
+                grids.get(i+1),
             )
     _routes(result, required)
     _verify_views(result, focus)
@@ -690,7 +817,10 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('root', type=Path, help='Корень проекта KiCad')
     cli.add_argument('xml', type=Path, help='Новый экспорт kicadxml этого проекта')
-    cli.add_argument('pdf', type=Path, help='PDF начинается с листов Э3 1…N без зон')
+    cli.add_argument('pdf', type=Path, help='PDF начинается с листов Э3 1…N')
+    cli.add_argument('--zones', type=Path, help='Карта границ зон PDF в мм. Формат адреса (2, 3A)')
+    cli.add_argument('--require-source', action='store_true',
+                     help='Потребовать исходную надпись KiCad для каждого адреса. Включено с --zones')
     cli.add_argument('--common', action='append', default=[], help='Отдельно проверенная общая цепь')
     cli.add_argument(
         '--require-links', action='store_true', help='Потребовать ссылку на каждой цифре адреса'
@@ -702,10 +832,13 @@ def main():
     cli.add_argument('--brief', action='store_true', help='Опустить таблицы контактов и считанных адресов')
     args = cli.parse_args()
     try:
-        pages, nets, annotations = endpoints(args.root, args.xml)
+        pages, nets, annotations = endpoints(
+            args.root, args.xml, check_source=args.require_source or args.zones is not None
+        )
         report = inspect(
             args.pdf, pages, nets, annotations, common=args.common, require_links=args.require_links,
-            require_focus=args.require_focus, trailing_pages=args.trailing_pages
+            require_focus=args.require_focus, trailing_pages=args.trailing_pages,
+            zones=args.zones, require_source=args.require_source,
         )
     except (
         ValueError,

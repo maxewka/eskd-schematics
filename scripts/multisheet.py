@@ -18,6 +18,7 @@ from tempfile import TemporaryDirectory
 import xml.etree.ElementTree as ET
 
 from connectivity import layout, read_pins, trace, verify
+from bundle import check_list_code, list_settings, read_settings
 from pe3pdf import generate, read_items
 
 
@@ -193,7 +194,7 @@ def _sources(folder, reference):
              "reference": digest(reference or folder/"pins.csv")}
     if (folder/"grounds.csv").exists():
         files["grounds.csv"] = digest(folder/"grounds.csv")
-    sheets = json.loads(config.read_text(encoding="utf-8-sig"))["sheets"]
+    sheets = read_settings(config)["sheets"]
     if not isinstance(sheets, list) or not 2 <= len(sheets) <= 999:
         raise ValueError("Нужны от 2 до 999 листов одной Э3")
     seen = set()
@@ -239,20 +240,18 @@ def verify_package(folder):
 
 def check(folder, reference=None):
     """Validate all physical pins, endpoint pairs, references and the common list."""
-    meta = json.loads((folder / "project.json").read_text(encoding="utf-8-sig"))
-    if not isinstance(meta,dict):
-        raise ValueError("Нужен объект с описанием многостраничной схемы")
+    meta = read_settings(folder / "project.json")
     if "print_font" in meta or "print_font_sha256" in meta:
         raise ValueError("Задай шрифт через --font, описание печати сохраняется в checks.json")
     meta["stamp"] = stamp.validate(meta.get("stamp"))
     meta["organization"] = stamp.clean_organization(meta.get("organization", ""))
     pages = meta["sheets"]
-    code = meta["code"]
-    if not (isinstance(pages, list) and 2 <= len(pages) <= 999 and code[:-2].strip()
-            and code.endswith("Э3") and not code.endswith("ПЭ3")):
+    if not isinstance(pages, list) or not 2 <= len(pages) <= 999:
         raise ValueError("Нужны от 2 до 999 листов одной Э3")
-    meta.setdefault("pe3_version", meta["version"])
-    if not meta["name"].strip() or any(not 1 <= len(meta[k].strip()) <= 3 for k in ("version", "pe3_version")):
+    listing = list_settings(meta)
+    meta["pe3_code"] = listing["pe3_code"]
+    meta["pe3_version"] = listing["version"]
+    if not meta["name"].strip() or not meta.get("version"):
         raise ValueError("Нужны наименование и версия электронного документа")
     items = {item.prefix + str(item.start): item for item in read_items(folder / "PE3.csv")}
     expected = read_pins(reference or folder / "pins.csv")
@@ -283,7 +282,7 @@ def check(folder, reference=None):
 
 def _caption_boxes(page, transitions):
     """Match complete printed lines, preserving case and the port location."""
-    import fitz
+    import pymupdf as fitz
     lines = defaultdict(list)
     for block in page.get_text("dict", flags=0)["blocks"]:
         for line in block.get("lines", []):
@@ -303,7 +302,7 @@ def _caption_boxes(page, transitions):
 
 
 def _check_links(page, transitions):
-    import fitz
+    import pymupdf as fitz
     links = page.get_links()
     boxes = _caption_boxes(page, transitions)
     if len(links) != len(boxes):
@@ -318,7 +317,7 @@ def _check_links(page, transitions):
 
 
 def _bookmarks(doc, pages):
-    import fitz
+    import pymupdf as fitz
     doc.set_toc([[1, f"{i}. {item['name']}", i] for i, item in enumerate(pages, 1)])
     for i, item in enumerate(pages):
         page = doc[i]
@@ -328,7 +327,7 @@ def _bookmarks(doc, pages):
 
 
 def _audit_pdf(file, folder, report):
-    import fitz
+    import pymupdf as fitz
     from pdfcheck import inspect, check_frame, read_version, MM
     from printcheck import examine
     with fitz.open(file) as doc:
@@ -375,9 +374,9 @@ def _audit_pdf(file, folder, report):
 
 def _build_list(source, output, report, font=None):
     import listpdf
-    import fitz
+    import pymupdf as fitz
     from pdfcheck import inspect, check_frame, read_version
-    code = report["code"][:-2]+"ПЭ3"
+    code = report["pe3_code"]
     pages, qty = generate(source, output, report["name"], code, version=report["pe3_version"],
                           organization=report["organization"], stamp=report["stamp"], font_path=font)
     cfg = dict(report, version=report["pe3_version"])
@@ -396,8 +395,7 @@ def _build_list(source, output, report, font=None):
             errors += check_frame(page, "PE3", i == 1, electronic=True, zones=report["zones"])
             if read_version(page, "PE3", i == 1) != report["pe3_version"]:
                 errors.append("версия в графе 35")
-            if code not in " ".join(page.get_text().split()):
-                errors.append("обозначение документа")
+            check_list_code(page, i == 1, code, electronic=True)
             if errors:
                 raise ValueError(f"ПЭ3, лист {i}. " + ". ".join(errors))
             positions -= refs
@@ -410,21 +408,24 @@ def _build_list(source, output, report, font=None):
 
 def _review(stage, report):
     """Keep the original E3 destinations, then verify every link after merging."""
-    import fitz
+    import pymupdf as fitz
     import printfont
     pages = len(report["sheets"])
     path = stage/"Review.pdf"
     with fitz.open(stage/"E3.pdf") as doc, fitz.open(stage/"PE3.pdf") as listing:
         links = [[(link["page"], tuple(link["from"])) for link in p.get_links()] for p in doc]
         doc.insert_pdf(listing)
-        doc.set_toc([[1, report["code"], 1],
-                     *[[2, f"{i}. {item['name']}", i] for i, item in enumerate(report["sheets"], 1)],
-                     [1, report["code"][:-2]+"ПЭ3", pages+1]])
+        toc = [[1, report["code"], 1],
+               *[[2, f"{i}. {item['name']}", i] for i, item in enumerate(report["sheets"], 1)],
+               [1, report["pe3_code"], pages+1]]
+        doc.set_toc(toc)
         doc.set_metadata({"title": report["name"] + ". Схема и перечень для просмотра"})
         doc.save(path, garbage=4, deflate=True)
     with fitz.open(path) as doc:
         if len(doc) != pages+report["pages_PE3"]:
             raise ValueError("Проверь число листов в экземпляре для просмотра")
+        if doc.get_toc() != toc:
+            raise ValueError("Проверь обозначения и страницы закладок в Review.pdf")
         for i, expected in enumerate(links):
             actual = [(link["page"], tuple(link["from"])) for link in doc[i].get_links()]
             if sorted(actual) != sorted(expected):
@@ -436,7 +437,7 @@ def _review(stage, report):
 
 def build(folder, destination, reference=None, *, font=None, inkscape="inkscape"):
     """Publish only after a successful PDF round trip. Never replace user files."""
-    import fitz
+    import pymupdf as fitz
     if destination.exists() or destination.is_symlink():
         raise FileExistsError(f"Уже существует {destination}")
     sources = _sources(folder, reference)
