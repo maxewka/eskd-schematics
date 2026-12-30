@@ -6,6 +6,8 @@ from pathlib import Path
 import subprocess
 import sys
 
+import continuity
+import continuity_view
 from cable_checks import CLOSED, matrix, set_id
 from drawing_print import print_arguments
 from electromount import HEADER
@@ -113,6 +115,7 @@ def worksheets(folder, panel, identity, report):
                for v in report["capacity"]])
     field = report["records"]
     if field:
+        continuity_view.write(folder,panel.job,report["identity"],panel.matrix_source,field["continuity"])
         if field["labels"]:
             trace.write_results(folder,field["labels"])
         write_csv(folder/"observed.csv",
@@ -192,6 +195,8 @@ def review(v):
             ok = record["possible"] and record["aligned"]
             lines.append(mdrow(record["mark"],decimal(record["residual"]),decimal(record["error"]),
                                "Да" if ok else "Проверить"))
+        lines.extend(["","Матрица с переходами к расхождениям — continuity.html.","",
+                      *continuity.review(f["continuity"]["analysis"])])
         link = f["labels"]
         if link:
             lines += ["",f'Проверена маркировка {len(link["ends"])} из {2*len(v["wires"])} концов. Результаты в ends.csv.']

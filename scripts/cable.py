@@ -5,6 +5,8 @@ from pathlib import Path
 import subprocess
 import sys
 
+import continuity
+import continuity_view
 from cable_checks import forms, reconcile, set_id
 from cable_drawing import Assembly
 from cable_model import audit, object_input
@@ -78,9 +80,11 @@ def review(d,control,report):
         lines.append("")
     if report.get("records"):
         rec=report["records"]
+        sample=(rec["specimen"] or "Не указан").replace("[","&#91;").replace("]","&#93;")
         lines.extend(["## Сверка представленных записей","",mdrow("Образец","Ожидалось","Записано","Совпало"),
-                      "|---|---:|---:|---:|",mdrow(rec["specimen"] or "Не указан",rec["expected"],
+                      "|---|---:|---:|---:|",mdrow(sample,rec["expected"],
                       rec["recorded"],rec["matching"]),""])
+        lines.extend(["Матрица с переходами к расхождениям — continuity.html.","",*continuity.review(rec["analysis"])])
         if rec["missing"]:
             lines.extend(["Нет наблюдений по следующим парам.","",
                           *["- "+a+" — "+b for a,b in rec["missing"]],""])
@@ -130,6 +134,8 @@ def build(source,destination,*,check_only=False,records=None,font_path=None,draf
         report["issues"].extend(result["issues"])
     report.update(input_sha256=stamp,ok=not report["issues"])
     with publish(Path(destination),files,stamp) as folder:
+        if records:
+            continuity_view.write(folder,d,report["set_sha256"],control,result)
         if report["ok"] and not check_only:
             report["drawing"]=issue_sheet(folder,"SB",lambda f:Assembly(d,parts,f),font_path,
                                           draft_osifont,print_svg)

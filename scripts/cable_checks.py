@@ -4,7 +4,7 @@ A matrix entry is an observation classified against an external procedure. This
 module sets no test voltages, current or resistance limit. It does not write
 measurements into blank rows, including those implied by transitivity.
 """
-from collections import defaultdict
+import continuity
 from hashlib import sha256
 from itertools import combinations
 import json
@@ -93,6 +93,7 @@ def reconcile(filename,d,control,stamp):
     failures=[]
     specimen=None
     evidence={}
+    lines={}
     for line,row in table(filename,RECORD):
         where=f"Наблюдения, строка {line}"
         require(row[:3]==identity,where+". Другой состав, изделие или редакция")
@@ -110,33 +111,21 @@ def reconcile(filename,d,control,stamp):
         specimen=specimen or unit
         require(specimen==unit,where+". Смешаны разные образцы")
         observed[pair]=actual
+        lines[pair]=line
         evidence[pair]=(method,entry)
         if actual!=plan:
             code="UNINTENDED" if actual==CLOSED else "NO_CONTINUITY"
             failures.append(dict(code=code,at=a+" — "+b,detail=f"Ожидалось «{plan}», записано «{actual}»"))
 
-    # An A–B–C chain cannot coexist with an explicit open A–C on this passive assembly.
-    adjacent=defaultdict(set)
-    for (a,b),actual in observed.items():
-        if actual==CLOSED:
-            adjacent[a].add(b)
-            adjacent[b].add(a)
-    cluster={}
-    for point in adjacent:
-        todo=[point]
-        while todo:
-            p=todo.pop()
-            if p not in cluster:
-                cluster[p]=point
-                todo.extend(adjacent[p])
-    for (a,b),actual in observed.items():
-        if actual==OPEN and a in cluster and cluster[a]==cluster.get(b):
-            failures.append(dict(code="CONTRADICTION",at=a+" — "+b,
-                detail="Прямое наблюдение расходится с цепочкой записанных связей. Проверь условия и записи"))
+    analysis,conflicts=continuity.compare(expected,observed,lines,CLOSED)
+    for a,b in conflicts:
+        failures.append(dict(code="CONTRADICTION",at=a+" — "+b,
+            detail="Прямое наблюдение расходится с цепочкой записанных связей. Проверь условия и записи"))
     missing=[pair for pair in expected if pair not in observed]
     if missing:
         failures.append(dict(code="UNCHECKED",at="Прозвонка",detail=f"Нет записей по {len(missing)} парам"))
     return dict(specimen=specimen,matching=sum(expected[k]==v for k,v in observed.items()),
                 expected=len(expected),recorded=len(observed),missing=missing,issues=failures,
-                observations=[dict(a=a,b=b,state=v,method=evidence[a,b][0],entry=evidence[a,b][1])
+                analysis=analysis,
+                observations=[dict(a=a,b=b,line=lines[a,b],state=v,method=evidence[a,b][0],entry=evidence[a,b][1])
                               for (a,b),v in observed.items()])

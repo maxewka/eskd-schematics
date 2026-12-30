@@ -63,6 +63,8 @@ class Records(unittest.TestCase):
         self.assertEqual(len(r["records"]["closure"]),4)
         self.assertTrue(all(r["possible"] for r in r["records"]["closure"]))
         self.assertTrue((self.check/"observed.csv").exists())
+        self.assertIn("continuity.html",r["sha256"])
+        self.assertEqual(r["records"]["continuity"]["analysis"]["groups"],[])
         self.assertFalse((self.check/"survey.csv").exists())
 
     def test_contact_and_visual_defects_with_missing_rows(self):
@@ -79,6 +81,8 @@ class Records(unittest.TestCase):
         save(c,visual)
         r = build(SOURCE,self.check,records=self.blank)
         self.assertEqual({i["code"] for i in r["issues"]},{"UNINTENDED","VISUAL","UNCHECKED"})
+        self.assertIn("Цепи объединены",(self.check/"continuity.html").read_text(encoding="utf-8"))
+        self.assertIn("XT1:3 ↔ XT2:3",(self.check/"REVIEW.md").read_text(encoding="utf-8"))
 
     def test_identity_plan_and_units_are_fixed(self):
         self.fill()
