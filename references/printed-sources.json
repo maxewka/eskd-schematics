@@ -151,6 +151,14 @@
       "11": {
         "source": "https://rags.ru/gosts/Data/708/70883/13.png",
         "sha256": "19d45a40c8ebe0b20beb562d8219d21d3dc0babf986711bf8bb9ca18c94f52ed"
+      },
+      "29": {
+        "source": "https://rags.ru/gosts/Data/708/70883/32.png",
+        "sha256": "d849f2534dcb53c901a9613e8d1ed497cced63f62dbff0ea6f8dee07e49ce0cd"
+      },
+      "30": {
+        "source": "https://rags.ru/gosts/Data/708/70883/33.png",
+        "sha256": "08fbc3b6e31b4b8146c537024c83decc7dd6f599cdb79a1fde335cdf81891ff8"
       }
     },
     "amendments": {}

@@ -226,9 +226,9 @@ class Sheet:
         for n in range(row+1, 29 if first else 32):
             self.line(20, 20+n*step, 205, 20+n*step, .25)
 
-    def stamp(self, number, total, name, code, organization, version, kind="Перечень элементов", *, fields=None):
-        """ГОСТ Р 2.104-2023, приложение Б. Форма 2 или 2а."""
-        first = number == 1
+    def stamp(self, number, total, name, code, organization, version, kind="Перечень элементов", *, fields=None, first=None):
+        """Форма 2 на заглавном листе, включая первый лист после титула. Далее форма 2а."""
+        first = number == 1 if first is None else first
         y = 252 if first else 277
         line, label = self.line, self.label
 
@@ -285,7 +285,7 @@ class Sheet:
         for x, text in [(162.5, "Лит."), (177.5, "Лист"), (195, "Листов")]:
             small(x, 269.5, 14, text)
         if total > 1:
-            small(177.5, 274.5, 13, 1)
+            small(177.5, 274.5, 13, number)
         small(195, 274.5, 18, total)
         title = self.font.wrap(name, 66)
         if not 1 <= len(title) <= 2:

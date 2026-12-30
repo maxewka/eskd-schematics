@@ -213,6 +213,13 @@ def run(out, native=False, clearance=False, office=False, font=None):
     if (stands["order_back"]!=["Пост 2","Пост 1"] or len(stands["links"])!=6 or
         sum(row["count"] for row in stands["needed"] if row["code"]=="ПРИМЕР.012")!=1):
         raise ValueError("Проверь ориентацию постов и поставку кабелей")
+    script("instruction",station,out/"instruction","--cable",interconnect/"cable",
+           "--measured",station/"observations.json","--font",face.resolve())
+    im=json.loads((out/"instruction/checks.json").read_bytes())
+    if (not im["ok"] or im["form_rows"]!=119 or im["field_pairs"]!=28 or im["full_pairs"]!=36 or
+        len(im["printing"]["pages"])!=7 or len(im["printing"]["form"])!=8 or
+        sum(row["empty"] for row in im["printing"]["form"])!=2*im["form_rows"]):
+        raise ValueError("Проверь комплект ИМ, число доступных пар и пустые клетки протокола")
     wiring_shop=demo/"electromount/shop"
     script("electromount_shop",wiring_shop,out/"mount-wires","--print-svg")
     script("electromount_shop",wiring_shop,out/"mount-verify","--verify",out/"mount-wires")

@@ -11,7 +11,7 @@ REF = Path(__file__).resolve().parents[1] / "references"
 HEADER = "id standard clause print_pages kind scope subject rule check".split()
 # Check the reviewed edition/clause/page/force/scope bindings independently of
 # editable wording. Update on deliberate review, never from the input at runtime.
-BINDINGS = "83606a916a6d4f5ada53bc0922c94c3c9948c569a59ac39ed376199c63858d3a"
+BINDINGS = "84182b0edbf33d5d3dafef9a34b7b62edd38a98bb1c0c26322595c61860ad331"
 
 
 def unique(pairs):

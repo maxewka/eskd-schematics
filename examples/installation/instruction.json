@@ -1,0 +1,99 @@
+{
+  "profile": "Учебный пример. Для производства не применять",
+  "edition": "ГОСТ Р 2.610-2019",
+  "composition": "ГОСТ Р 2.601-2019",
+  "designation": "ПРИМЕР.020ИМ",
+  "revision": "1",
+  "product": "ПРИМЕР.020",
+  "unit_revision": "1",
+  "site": "ЩИТ.001 ред. 3",
+  "sensor": "ЩИТ.002 ред. 1",
+  "assembly": "ПРИМЕР.012 ред. 2",
+  "separate_crew": true,
+  "separate_reason": "Щит собирает и испытывает монтажная бригада до передачи оператору. Задняя часть щита доступна только бригаде.",
+  "work_order": "ЗД.020 ред. 1",
+  "crew": {
+    "basis": "ЗД.020 ред. 1",
+    "performer": "монтажник",
+    "reviewer": "наладчик",
+    "skills": "монтаж щитов, безопасное отключение и измерения"
+  },
+  "ve": {
+    "basis": "ПРИМЕР.020ВЭ ред. 1",
+    "assignment": "ЗД.020 ред. 1",
+    "manual": "ПРИМЕР.020ИМ ред. 1",
+    "operating": "ПРИМЕР.020РЭ ред. 1",
+    "passport": "ПРИМЕР.020ПС ред. 1",
+    "mount": "ПРИМЕР.020МЧ ред. 1",
+    "diagram": "ПРИМЕР.020Э5 ред. 1",
+    "assembly": "ПРИМЕР.012СБ ред. 2",
+    "workplace": "ОТ.020 ред. 1",
+    "testing": "МП.020 ред. 1",
+    "hardware": "КАТ.020 ред. 1"
+  },
+  "environment": {
+    "basis": "ОТ.020 ред. 1",
+    "temperature_C": [18, 25],
+    "humidity_percent": [30, 70],
+    "location": "сухое учебное помещение без взрывоопасной среды",
+    "other_sources": false
+  },
+  "tightening": {
+    "basis": "КАТ.020 ред. 1",
+    "nuts": {
+      "part": "ГМ-4",
+      "thread": "М4×0,7-6H",
+      "tool": "КТ-7",
+      "torque_Nm": [0.7, 0.9],
+      "range_Nm": [0.4, 1.2],
+      "set_Nm": 0.8,
+      "error_Nm": 0.02,
+      "sequence": [1, 4, 2, 3]
+    },
+    "clips": {
+      "part": "СК-6",
+      "tool": "ОТ-3",
+      "torque_Nm": [0.3, 0.4],
+      "range_Nm": [0.1, 0.6],
+      "set_Nm": 0.35,
+      "error_Nm": 0.02,
+      "sequence": [1, 2]
+    }
+  },
+  "contacts": {
+    "mode": "сухие контакты",
+    "channels": ["А", "Б"],
+    "normal": "разомкнуты",
+    "common": "Общий",
+    "supply": "встроенный отключаемый изолированный источник",
+    "external_voltage": false,
+    "poll_max_V": 3,
+    "poll_max_mA": 1
+  },
+  "tester": {
+    "basis": "МП.020 ред. 1",
+    "instrument": "ИТ-3",
+    "voltage_max_V": 3,
+    "current_max_mA": 1,
+    "closed_max_ohm": 1,
+    "open_min_Mohm": 1,
+    "closed_error_ohm": 0.05,
+    "open_error_Mohm": 0.1,
+    "open_lower_Mohm": 10
+  },
+  "operation": {
+    "basis": "ПРИМЕР.020РЭ ред. 1",
+    "warranty_basis": "ПРИМЕР.020ПС ред. 1",
+    "start_mark": "ПУСК",
+    "stop_mark": "СТОП",
+    "power_mark": "ПИТАНИЕ",
+    "all_on_s": [1.5, 2.5],
+    "step_s": [5, 6],
+    "response_max_s": 1,
+    "timer_error_s": 0.05,
+    "adjustment": "заводская настройка, регулирование на месте не предусмотрено",
+    "run_in": "обкатка для этого исполнения заданием не предусмотрена",
+    "acceptance": "акт монтажа и проверки с приложениями",
+    "warranty_months": 12
+  }
+}

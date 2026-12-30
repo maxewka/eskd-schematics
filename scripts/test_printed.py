@@ -20,6 +20,16 @@ class PrintedSources(unittest.TestCase):
         cls.pages = printed.database()
         cls.main = "ГОСТ Р 2.109-2023"
 
+    def test_operating_documents_register(self):
+        found,missing=norms.clause_list(self.cards,"ГОСТ Р 2.610-2019, пп. 15.1–15.5")
+        self.assertFalse(missing)
+        self.assertEqual(len(found),6)
+        self.assertEqual(self.pages["VE-Display"]["kind"],"~")
+        self.assertEqual(self.pages["VE-Head"]["kind"],"!")
+        hit,=norms.find(self.cards,"ГОСТ Р 2.610-2019, табл. 28")
+        self.assertIn("30",hit["page_sources"])
+        self.assertTrue(hit["page_sources"]["30"]["source"].endswith("/33.png"))
+
     def test_exact_lookup_on_every_reviewed_page(self):
         for code, card in self.pages.items():
             name, clause = card["standard"], card["clause"]
