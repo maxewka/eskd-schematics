@@ -276,5 +276,55 @@
       }
     },
     "amendments": {}
+  },
+  "ГОСТ Р 53429-2009": {
+    "source": "https://rags.ru/gosts/gost/48648/",
+    "reviewed": "2026-12-30",
+    "note": "Переиздание декабря 2018 г. Сверены отдельные условия и таблицы на с. 1–8. Числа для рабочего напряжения зависят от материала и условий. Безопасность изоляции изделия проверяй отдельно.",
+    "identity": {
+      "cover": {
+        "source": "https://rags.ru/gosts/Data/486/48648/0.png",
+        "sha256": "af03a4b743aad6aae2dbbe2a649397c09b61b57ac92a0cf6a55131c4ec9c0125"
+      },
+      "edition": {
+        "source": "https://rags.ru/gosts/Data/486/48648/1.png",
+        "sha256": "09f10c4bb228dc10bf75e5a9d373b4470cecab1a7fd285eda72b408ed02853ee"
+      }
+    },
+    "pages": {
+      "1": {
+        "source": "https://rags.ru/gosts/Data/486/48648/3.png",
+        "sha256": "a0c225b88e653a28d31750afc9ac296db9c62d87851f73e56075294e912ffde8"
+      },
+      "2": {
+        "source": "https://rags.ru/gosts/Data/486/48648/4.png",
+        "sha256": "bb99ccef5c8a40e139ae9208864af41a56413c1bf6114813aeebaab7fbac94f1"
+      },
+      "3": {
+        "source": "https://rags.ru/gosts/Data/486/48648/5.png",
+        "sha256": "e8a1b1566e1ed4df208bf89c744760a998b19fa7bc77a2ff7835abccafaa02d5"
+      },
+      "4": {
+        "source": "https://rags.ru/gosts/Data/486/48648/6.png",
+        "sha256": "7c19140e499190a9c93c3a2f423e039f6cf546cf046ad92154a720b2fad2f20a"
+      },
+      "5": {
+        "source": "https://rags.ru/gosts/Data/486/48648/7.png",
+        "sha256": "19722c08d4ffefbe695cc4f97be08fa6ad912e3dc60f44f1457715d8cb9656a7"
+      },
+      "6": {
+        "source": "https://rags.ru/gosts/Data/486/48648/8.png",
+        "sha256": "038d87aef274f940bb33c4188bdf6ed121468a5e4ba979a54e4d62d56d33389f"
+      },
+      "7": {
+        "source": "https://rags.ru/gosts/Data/486/48648/9.png",
+        "sha256": "abcf3fc45b2cfde0c5f1c8f383c37201c91937a65757ceb0e51e6bb159f843a2"
+      },
+      "8": {
+        "source": "https://rags.ru/gosts/Data/486/48648/10.png",
+        "sha256": "0caa6fa1350e4edb699c151949519dd6a4225ece1c871e8e74ae07e99498bf6c"
+      }
+    },
+    "amendments": {}
   }
 }

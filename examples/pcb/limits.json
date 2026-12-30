@@ -1,0 +1,24 @@
+{
+  "standard": "ГОСТ Р 53429-2009",
+  "checks": [
+    {"id": "Габариты-ДПП", "kind": "dimensions", "values": {
+      "width_mm": 60, "height_mm": 40, "accuracy": 4, "layer": "outer"
+    }},
+    {"id": "Между-площадками", "kind": "corridor", "values": {
+      "accuracy": 4, "layer": "outer", "diameter1_mm": 1.8, "diameter2_mm": 1.8,
+      "tracks": 1, "trace_mm": 0.2, "spacing_mm": 0.2, "centres_mm": 2.54
+    }},
+    {"id": "Наружный-слой", "kind": "voltage", "values": {
+      "layer": "outer", "material": "glass", "environment": "normal",
+      "gap_mm": 0.25, "working_v": 25
+    }},
+    {"id": "При-влажности", "kind": "voltage", "values": {
+      "layer": "outer", "material": "glass", "environment": "humid",
+      "gap_mm": 0.25, "working_v": 25
+    }},
+    {"id": "Соседние-слои", "kind": "voltage", "values": {
+      "layer": "adjacent", "material": "glass", "environment": "between",
+      "gap_mm": 0.32, "working_v": 36
+    }}
+  ]
+}

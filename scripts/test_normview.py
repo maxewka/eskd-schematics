@@ -54,6 +54,20 @@ class ReferenceExport(unittest.TestCase):
             raw = base64.b64decode(item["image"], validate=True)
             self.assertEqual(raw, (view.ROOT/"assets"/"symbols"/"svg"/(k+".svg")).read_bytes().replace(b"\r\n",b"\n"))
 
+    def test_pcb_thresholds_and_print_references(self):
+        data=self.data["pcb"]
+        self.assertEqual(data["standard"],"ГОСТ Р 53429-2009")
+        self.assertEqual(data["tables"][9]["humid"][2],15)
+        self.assertEqual(data["position"]["outer"][3],30)
+        html=view.render(self.data)
+        self.assertIn("function pcVolts(",html)
+        self.assertIn("function pcGeometry(",html)
+        self.assertNotIn("/* pcb-tools */",html)
+        import re
+        ids=set(re.findall(r'"(PC-[a-zA-Z]+)"',(view.ASSETS/"pcb.js").read_text(encoding="utf-8")))
+        self.assertGreaterEqual(len(ids),10)
+        self.assertTrue(all(self.data["cards"][k]["standard"]==data["standard"] for k in ids))
+
     def test_json_is_inert_and_no_network_clients(self):
         probe = {'s': '</script><img src="x" onerror="alert(1)"> & \u2028 \u2029'}
         encoded = view.as_script(probe)
