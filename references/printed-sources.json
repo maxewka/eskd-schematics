@@ -676,5 +676,75 @@
       }
     },
     "amendments": {}
+  },
+  "ГОСТ Р МЭК 61191-3-2019": {
+    "source": "https://rags.ru/gosts/gost/72008/",
+    "reviewed": "2026-12-30",
+    "note": "Разбор монтажа выводов в сквозные отверстия по изданию 2019 г. Сверь редакцию, класс, вид отверстия и направление подачи припоя. В 5.3.5.5 предусмотрена возможность специальных требований на утверждённом СБ. Для приложения А учти 5.2 и А.1.",
+    "identity": {
+      "cover": {
+        "source": "https://rags.ru/gosts/Data/720/72008/0.png",
+        "sha256": "36464b2149a2eb0b3e2c9bbcf27e995c1a4f041862ff0ff22e8721f4883e4c86"
+      },
+      "edition": {
+        "source": "https://rags.ru/gosts/Data/720/72008/1.png",
+        "sha256": "ea89e7f2ded0ed179bfe51a677efd16e17478b45d74e6820e542ddbb814b34b4"
+      }
+    },
+    "pages": {
+      "1": {
+        "source": "https://rags.ru/gosts/Data/720/72008/3.png",
+        "sha256": "7e0802bbb46975565efee8fa2b44ca7b72482f4cc06f118235326b4fd1f66318"
+      },
+      "2": {
+        "source": "https://rags.ru/gosts/Data/720/72008/4.png",
+        "sha256": "b7982ee0190878427a45163ac4630cde3a45312cf2a21e70d2a7a65143e2f096"
+      },
+      "3": {
+        "source": "https://rags.ru/gosts/Data/720/72008/5.png",
+        "sha256": "bccce727eed2af7dbd874429516b2bd77f64623367161cd78af2439c413319fb"
+      },
+      "4": {
+        "source": "https://rags.ru/gosts/Data/720/72008/6.png",
+        "sha256": "bf50714b7d3a1bc9c7d46ba7a0b9377d32ac291d049fe3a83fd8de5e8cac5b05"
+      },
+      "5": {
+        "source": "https://rags.ru/gosts/Data/720/72008/7.png",
+        "sha256": "74e9b5179063bc3c457dd5d547fe571e9e75dfea22953c6dfb6f285620be664b"
+      },
+      "6": {
+        "source": "https://rags.ru/gosts/Data/720/72008/8.png",
+        "sha256": "265f3f6211d2b9d3d4eb3e37dcc86766892091ebb6db9f2764f5aee1a34bfd92"
+      },
+      "7": {
+        "source": "https://rags.ru/gosts/Data/720/72008/9.png",
+        "sha256": "f0d772edf32425861a90af43d8d1caf20f2892b807bc42d5e87a25b2ae142a1d"
+      },
+      "8": {
+        "source": "https://rags.ru/gosts/Data/720/72008/10.png",
+        "sha256": "958eb4d4cfd6f4eae9666a528664028e154da67d56b52a6a3cadacef29527b73"
+      },
+      "9": {
+        "source": "https://rags.ru/gosts/Data/720/72008/11.png",
+        "sha256": "9f98e4042b854bcac49e41dd80e81a0a8d673aa00f5683b0b22b250b8d52024d"
+      },
+      "10": {
+        "source": "https://rags.ru/gosts/Data/720/72008/12.png",
+        "sha256": "dbffb6cff896c504251df47dc87049f17e1db8dac5fb79e9717ccff0d12fc49c"
+      },
+      "11": {
+        "source": "https://rags.ru/gosts/Data/720/72008/13.png",
+        "sha256": "9ba29d1cf615c48926fffe17b407ec51b548024f5a2bb04435e8b9b2ff44f546"
+      },
+      "12": {
+        "source": "https://rags.ru/gosts/Data/720/72008/14.png",
+        "sha256": "d21496c46cde0a05131aa80a597fccacd016a9f7e7e1deffb0f05a3d49349501"
+      },
+      "13": {
+        "source": "https://rags.ru/gosts/Data/720/72008/15.png",
+        "sha256": "ce8fda6c3de32365137ba03baa085cb398bb7b2d1e01da5d9e907de892305f88"
+      }
+    },
+    "amendments": {}
   }
 }
