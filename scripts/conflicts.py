@@ -5,6 +5,7 @@ import json
 import re
 from pathlib import Path
 
+import conflicts_installation
 from conflicts_bindings import bindings
 from conflicts_rules import dimensions, ground_tables, statements
 from conflicts_text import Source, clean, clauses, markdown, polarities, quantities, OPPOSITES
@@ -196,6 +197,14 @@ REVIEWED_SCOPE = {
     "S-One":"Одна Э3", "S-Many":"Самостоятельные Э3 одного изделия",
     "F-Zones":"Графические КД", "F-ZoneOrder":"Графические КД с зонами",
 }
+
+for code, spec, digest, pages, scope in conflicts_installation.checks():
+    EXPECTED[code] = spec
+    PAGE_SETS.setdefault(digest, {})[code] = pages
+    REVIEWED_SCOPE[code] = scope
+    if spec[-1] == "+":
+        EXPLICIT_PERMISSIONS.add(code)
+QUALIFIERS.update(conflicts_installation.QUALIFIERS)
 
 # A local profile or technical check must not be attributed to a standard.
 # Use the card as additional context only for related rules.

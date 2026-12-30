@@ -108,11 +108,11 @@ def clause_list(cards, query):
         return None
     requests = []
     for expr in re.split(r'\s*[,;]\s*|\s+и\s+', q[prefix.end():]):
-        m = re.fullmatch(r'([0-9]+(?:\.[0-9]+)+)(?:\s*-\s*([0-9]+(?:\.[0-9]+)*))?', expr)
+        m = re.fullmatch(r'([0-9]+(?:\.[0-9]+)*)(?:\s*-\s*([0-9]+(?:\.[0-9]+)*))?', expr)
         if not m:
             raise ValueError(f'Проверь запись перечня пунктов около {expr!r}')
         left, right = m.groups()
-        stem, first = left.rsplit('.',1)
+        stem, _, first = left.rpartition('.')
         last = first
         if right:
             if '.' in right:
@@ -126,7 +126,7 @@ def clause_list(cards, query):
         low, high = int(first),int(last)
         if high < low or high-low+len(requests) >= 100:
             raise ValueError('Нужны возрастающие границы и не более ста пунктов в запросе')
-        requests.extend(f'{stem}.{n}' for n in range(low,high+1))
+        requests.extend((stem+'.' if stem else '') + str(n) for n in range(low,high+1))
     out, missing = [], []
     for number in dict.fromkeys(requests):
         key = f'{source[0]}, п. {number}' if source else f'п. {number}'
@@ -149,7 +149,9 @@ def find(cards, query):
     if exact is not None:
         return exact
     q = {'земля':'земл','земли':'земл','зазоры':'просвет','штамп':'основная надпись',
-         'разъемы':'разъем','исполнение':'исполнен','позиции':'позици'}.get(q,q)
+         'разъемы':'разъем','исполнение':'исполнен','позиции':'позици',
+         'жгуты':'жгут','кабели':'кабель','провода':'провод','монтажный чертеж':'мч',
+         'электромонтажный чертеж':'мэ','схема подключения':'э5','схема соединений':'э4'}.get(q,q)
     def score(r):
         if norm(r['id']) == q:
             return 10
