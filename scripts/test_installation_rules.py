@@ -63,6 +63,22 @@ class InstallationRules(unittest.TestCase):
         with self.assertRaises(ValueError):
             norms.clause_list(self.cards,"ГОСТ Р 2.201–2023, пп. А.1–Б.3")
 
+    def test_table_items_and_explicit_gaps(self):
+        table="ГОСТ 2.721-74, табл. 6в"
+        self.assertEqual(len(norms.find(self.cards,table)),20)
+        for word in ("п.", "позиция", "поз."):
+            hit=norms.find(self.cards,table+", "+word+" 29")
+            self.assertEqual([h["id"] for h in hit],["G-ShieldAll"])
+        self.assertFalse(norms.find(self.cards,table+", п. 2"))
+        self.assertFalse(norms.find(self.cards,table+", п. 290"))
+        self.assertFalse(norms.find(self.cards,"ГОСТ 2.721-74, табл. 6, п. 29"))
+        self.assertFalse(norms.find(self.cards,"ГОСТ 2.721-74, п. 29"))
+        result,missing=norms.clause_list(self.cards,table+", пп. 29–35")
+        self.assertEqual(len(result),6)
+        self.assertEqual(missing,["гост 2.721-74, табл.6в, п. 35"])
+        self.assertEqual(norms.find(self.cards,"табл. 6, п. 4 ГОСТ 2.755-87")[0]["id"],"X-Socket")
+        self.assertIn("ГОСТ 2.755-87",normscope.selection(["Э5"]))
+
     def test_page_and_force_drift(self):
         seen = set()
         for code, spec, digest, pages, scope in conflicts_installation.checks():

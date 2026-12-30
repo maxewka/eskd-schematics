@@ -53,6 +53,17 @@ class WorkshopTests(unittest.TestCase):
             if self.docs.exists():
                 shutil.rmtree(self.docs)
 
+    def test_closed_backshell_excludes_only_inaccessible_node(self):
+        for source,total,available,closed in ((self.cable,36,28,3),(self.loom,28,28,4)):
+            _,_,_,control,_,_=object_input(source)
+            full=cc.matrix(control)
+            field=cc.field_matrix(control)
+            self.assertEqual(len(full),total)
+            self.assertEqual(len(field),available)
+            self.assertTrue(field.items()<=full.items())
+            self.assertTrue(all("Экран" in pair for pair in full.keys()-field.keys()))
+            self.assertEqual(sum(v==cc.CLOSED for v in field.values()),closed)
+
     def test_table_cable(self):
         _,_,d,_,parts,_=object_input(self.cable)
         records=connections(d,parts)

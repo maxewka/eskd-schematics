@@ -85,6 +85,17 @@ CLAUSE = re.compile(r'(?:(?:п(?:ункт)?|разд(?:ел)?)\.?\s*)?((?:[а-я
 TABLE = re.compile(r'табл(?:ица)?\.?\s*(\d+(?:\.\d+)*[а-я]?)')
 
 
+ITEM = re.compile(r'(?:п(?:ункт)?|поз(?:иция)?)\.?\s*([0-9]+)')
+
+
+def table_scope(query):
+    """Keep numbered rows separate from clauses of the same standard."""
+    found = TABLE.match(query)
+    if found and (not query[found.end():] or query[found.end()] in ' ,:'):
+        return 'табл.' + found[1], query[found.end():].lstrip(' ,:')
+    return '', query
+
+
 def by_reference(cards, query):
     """Return None for a topic search and an empty list for a missing reference."""
     source = STANDARD.search(query)
@@ -92,10 +103,16 @@ def by_reference(cards, query):
         query = (query[:source.start()] + query[source.end():]).strip(' ,:')
     else:
         source = None
-    if number := CLAUSE.fullmatch(query):
+    table, tail = table_scope(query)
+    if table:
+        if not tail:
+            clause = table
+        elif item := ITEM.fullmatch(tail):
+            clause = f"{table}, п.{item[1]}"
+        else:
+            return []
+    elif number := CLAUSE.fullmatch(query):
         clause = number[1]
-    elif table := TABLE.fullmatch(query):
-        clause = 'табл.' + table[1]
     elif source and not query:
         clause = None
     else:
@@ -103,8 +120,10 @@ def by_reference(cards, query):
 
     hits = []
     for row in cards.values():
-        if clause and norm(row['clause']) != clause:
-            continue
+        reference = norm(row['clause'])
+        if clause and reference != clause:
+            if not (table and clause == table and reference.startswith(table+', п.')):
+                continue
         if source:
             edition = STANDARD.fullmatch(norm(row['standard']))
             if not edition or any(a and a != b for a, b in zip(source.groups(), edition.groups())):
@@ -121,6 +140,7 @@ def clause_list(cards, query):
         q = (q[:source.start()] + q[source.end():]).strip(' ,:')
     else:
         source = None
+    table, q = table_scope(q)
     prefix = re.match(r'^(?:п\.?\s*п\.?|пункты|пунктов)\s*(?=(?:[а-я]\.)?[0-9])', q)
     if not prefix:
         return None
@@ -147,7 +167,7 @@ def clause_list(cards, query):
         requests.extend((stem+'.' if stem else '') + str(n) for n in range(low,high+1))
     out, missing = [], []
     for number in dict.fromkeys(requests):
-        key = f'{source[0]}, п. {number}' if source else f'п. {number}'
+        key = ((source[0]+', ') if source else '') + ((table+', ') if table else '') + f'п. {number}'
         group = by_reference(cards,key)
         if group:
             out.extend(group)

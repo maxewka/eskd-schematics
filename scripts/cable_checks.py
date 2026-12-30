@@ -41,6 +41,15 @@ def matrix(control):
     return result
 
 
+def field_matrix(control):
+    """Only the accessible contacts and shells of a finished unplugged cable.
+
+    The shield itself may be buried under the backshell. Leave its factory
+    records in the full matrix. An open entry is not a dielectric test.
+    """
+    return {pair:state for pair,state in matrix(control).items() if "Экран" not in pair}
+
+
 def visual_plan(d):
     rows=[]
     for ref,port in d["ports"].items():
