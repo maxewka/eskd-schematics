@@ -1,0 +1,46 @@
+{
+  "designation": "ПРИМЕР СБ",
+  "board_revision": "A",
+  "parts": [
+    {
+      "ref": "R1",
+      "side": "F",
+      "profile": "two-end-rect",
+      "source": "Учебная геометрия чипа 0805, размеры окончаний приняты для примера",
+      "process_control": "insufficient",
+      "pads_exposed": true,
+      "body_length_mm": 2,
+      "contact_length_mm": 0.45,
+      "contact_width_mm": 1.25,
+      "pitch_mm": 2,
+      "pad_length_mm": 1.4,
+      "pad_width_mm": 1.5,
+      "shift_x_mm": 0.1,
+      "shift_y_mm": 0.15,
+      "error_x_mm": 0.05,
+      "error_y_mm": 0.05,
+      "clearance_min_mm": 0.2,
+      "clearance_worst_mm": 0.25
+    },
+    {
+      "ref": "C1",
+      "side": "B",
+      "profile": "two-end-rect",
+      "source": "Учебная геометрия конденсатора 0805, габариты приняты для примера",
+      "process_control": "insufficient",
+      "pads_exposed": true,
+      "body_length_mm": 2,
+      "contact_length_mm": 0.5,
+      "contact_width_mm": 1.25,
+      "pitch_mm": 2,
+      "pad_length_mm": 1.4,
+      "pad_width_mm": 1.5,
+      "shift_x_mm": -0.15,
+      "shift_y_mm": 0.1,
+      "error_x_mm": 0.05,
+      "error_y_mm": 0.05,
+      "clearance_min_mm": 0.2,
+      "clearance_worst_mm": 0.31
+    }
+  ]
+}

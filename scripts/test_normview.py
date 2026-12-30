@@ -89,6 +89,19 @@ class ReferenceExport(unittest.TestCase):
             self.assertEqual(src["standard"],data["standard"])
             self.assertTrue(src["print_pages"] and src["page_sources"])
 
+    def test_chip_gates_and_evidence(self):
+        smt=self.data["smt"]
+        self.assertEqual(smt["standard"],"ГОСТ Р МЭК 61191-2-2017")
+        cards=[self.data["cards"][key] for key in smt["keys"]]
+        self.assertTrue({"А.2","А.3.1","А.3.2","6.3","7.3.6","7.4.12"}<={c["clause"] for c in cards})
+        for card in cards:
+            self.assertEqual(card["standard"],smt["standard"])
+            self.assertTrue(card["print_pages"] and card["page_sources"])
+        html=view.render(self.data)
+        self.assertIn("function smtAdvice(",html)
+        self.assertIn("function smtPicture(",html)
+        self.assertNotIn("/* smt-tools */",html)
+
     def test_json_is_inert_and_no_network_clients(self):
         probe = {'s': '</script><img src="x" onerror="alert(1)"> & \u2028 \u2029'}
         encoded = view.as_script(probe)
