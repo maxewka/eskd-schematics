@@ -1,0 +1,28 @@
+{
+  "designation": "УЧЕБ.030К",
+  "revision": "1",
+  "terminal": {
+    "name": "Колодка пружинная",
+    "code": "КП5-01",
+    "width": 22,
+    "pitch": 14,
+    "pins": [1, 2, 3, 4, 5],
+    "mouth_right_at_deg": 0,
+    "button_depth": 10,
+    "button_diameter": 5,
+    "tool_key": "КЛ-4",
+    "method": "гибкая медная жила без наконечника",
+    "section": [0.25, 0.5],
+    "od_max": 2.1,
+    "depth": [8, 0.1],
+    "strip": [6.5, 7.1],
+    "seat": [0.7, 1.8],
+    "straight_min": 12
+  },
+  "wires": [
+    {"code": "ПГ-34Б", "name": "Провод белый", "section": 0.34, "conductor": "гибкая медная жила без наконечника",
+     "od": [1.7, 0.08], "core_od": 0.8, "axis_radius_min": 7.5},
+    {"code": "ПГ-34С", "name": "Провод синий", "section": 0.34, "conductor": "гибкая медная жила без наконечника",
+     "od": [1.7, 0.08], "core_od": 0.8, "axis_radius_min": 7.5}
+  ]
+}

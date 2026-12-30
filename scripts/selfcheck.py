@@ -213,6 +213,13 @@ def run(out, native=False, clearance=False, office=False, font=None):
     if (stands["order_back"]!=["Пост 2","Пост 1"] or len(stands["links"])!=6 or
         sum(row["count"] for row in stands["needed"] if row["code"]=="ПРИМЕР.012")!=1):
         raise ValueError("Проверь ориентацию постов и поставку кабелей")
+    wiring_shop=demo/"electromount/shop"
+    script("electromount_shop",wiring_shop,out/"mount-wires","--print-svg")
+    script("electromount_shop",wiring_shop,out/"mount-verify","--verify",out/"mount-wires")
+    document(out/"mount-wires/ME.pdf","A3","E3","2")
+    m=json.loads((out/"mount-verify/checks.json").read_bytes())
+    if not m["ok"] or m["planned"]!=dict(pairs=45,closed=4,visual=18,dimensions=60):
+        raise ValueError("Проверь монтаж между колодками и план контроля МЭ")
     script("electromount",demo/"electromount/panel.json",out/"electromount")
     for path in ["device/SB","device/MC","electromount/ME","drawings/PCB/PCB","drawings/PCBA/SB"]:
         document(out/(path+".pdf"),"A3")

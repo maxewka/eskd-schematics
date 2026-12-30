@@ -1,0 +1,23 @@
+{
+  "designation": "ПРИМЕР.030-01",
+  "name": "Панель сигналов",
+  "organization": "Учебный пример",
+  "revision": "2",
+  "option": "В",
+  "view": "со стороны монтажа",
+  "mass_g": 420,
+  "cut": [315, 0.7],
+  "strip": [6.8, 0.2],
+  "bend_axis": [8, 0.2],
+  "offset": [27, 2],
+  "forming_dev": 0.1,
+  "spacing_min": 2,
+  "edge_min": 4,
+  "tool": {"key": "КЛ-4", "diameter": 8, "free_height": 30},
+  "wires": [
+    {"mark": "13", "pos": 3, "a": "XT1:1", "b": "XT2:5", "slot": "А"},
+    {"mark": "11", "pos": 4, "a": "XT1:2", "b": "XT2:4", "slot": "Б"},
+    {"mark": "14", "pos": 4, "a": "XT1:4", "b": "XT2:2", "slot": "В"},
+    {"mark": "12", "pos": 3, "a": "XT1:5", "b": "XT2:1", "slot": "Г"}
+  ]
+}

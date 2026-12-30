@@ -1,0 +1,20 @@
+{
+  "basis": "Учебная фиксация ПРИМЕР.030-01",
+  "designation": "ПРИМЕР.030-01",
+  "versions": {
+    "job.json": "2",
+    "mechanical.json": "3",
+    "e3.json": "2",
+    "e4.json": "3",
+    "spec.json": "4",
+    "catalog.json": "1"
+  },
+  "approved": {
+    "job.json": "76360c4f97d5528f13aaea8a08731d3b7daff0028a48a702b21697667b2a296a",
+    "mechanical.json": "a483e106d8d36e6e480b446a35221ce0c14c75eb2c3ab18bab41e29e04246f09",
+    "e3.json": "1bfcbae34b678a6a62360a53ac43458a1dad7e40c737e543141641b221625ad4",
+    "e4.json": "3308bf753416864e8514af8b53dc2b40b15965aaadb032e59ff4d4d3dab233d6",
+    "spec.json": "8c7bc6abfd6e6e1b587ed1e57bf5186e4b316d2982e8c0daee0d9a88ebe957b8",
+    "catalog.json": "6e1c4aa5258af97a3d83530ebb6f31626e0e7bf5e2bf760b75ec7880ff7f6d2a"
+  }
+}
