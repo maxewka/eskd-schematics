@@ -30,6 +30,9 @@ COLUMNS = {
     "editions.csv": ["name", "title", "status", "page", "oks", "series"],
     "groups.csv": ["oks", "title", "count", "page"],
     "eskd-index.csv": ["name", "status", "effective", "until", "rf", "url", "checked", "detail"],
+    "subjects.csv": ["name", "effective", "until", "status", "url", "topic", "checked"],
+    "topics.csv": ["key", "title", "purpose", "related"],
+    "routes.csv": ["profile", "topic", "condition", "review", "editions"],
 }
 
 
@@ -115,10 +118,14 @@ class Atlas:
     snapshot: dict
     groups: dict
     entries: dict
+    topics: dict = field(default_factory=dict)
+    routes: dict = field(default_factory=dict)
 
     def audit(self):
         rows = list(self.entries.values())
         return dict(date=self.snapshot["date"], groups=len(self.groups),
+                    profiles=len(self.topics), questions=sum(map(len, self.routes.values())),
+                    selected=len({n for profile in self.routes.values() for step in profile for n in step["editions"]}),
                     oks=sum(bool(x.groups) for x in rows), names=len(rows),
                     registered=sum(bool(x.basis) for x in rows),
                     edition_cards=sum(bool(x.official) for x in rows),
@@ -194,9 +201,50 @@ def add_details(atlas, path):
     check(seen == expected, "Нет подтверждения нескольких редакций ЕСКД")
 
 
+def add_routes(atlas, root):
+    """Keep editorial guidance, scope abstracts and clause evidence separate."""
+    for row, err in tabular(root / "topics.csv"):
+        key = row["key"]
+        check(key not in atlas.topics and re.fullmatch(r"[a-z]+", key) and row["title"] and row["purpose"],
+              f"{err} · код или заголовок профиля")
+        adjacent = row["related"].split()
+        check(key not in adjacent and len(adjacent) == len(set(adjacent)), f"{err} · связанные профили")
+        atlas.topics[key] = dict(row, related=adjacent)
+        atlas.routes[key] = []
+    for row in atlas.topics.values():
+        check(set(row["related"]).issubset(atlas.topics), "Неизвестный смежный профиль " + row["key"])
+    detailed = set()
+    for row, err in tabular(root / "subjects.csv"):
+        n = row["name"]
+        check(n not in detailed and n in atlas.entries and atlas.entries[n].series != "ЕСКД",
+              f"{err} · проверь обозначение")
+        detailed.add(n)
+        x = atlas.entries[n]
+        check(x.url == row["url"] and x.institute == row["status"] and row["checked"] == x.source_date,
+              f"{err} · проверь источник {n}")
+        date.fromisoformat(row["effective"])
+        if row["until"]:
+            check(date.fromisoformat(row["until"]) > date.fromisoformat(row["effective"]),
+                  f"{err} · проверь срок")
+        x.detail = dict(row, detail="карточка")
+    seen = defaultdict(set)
+    for row, err in tabular(root / "routes.csv"):
+        k = row["profile"]
+        names = row["editions"].split("|")
+        check(k in atlas.topics and all(row.values()) and len(set(names)) == len(names)
+              and all(n in atlas.entries and atlas.entries[n].detail for n in names)
+              and not seen[k].intersection(names), f"{err} · непроверенная редакция или повтор в профиле")
+        check(row["topic"] not in (v["topic"] for v in atlas.routes[k]), f"{err} · повтор вопроса")
+        seen[k].update(names)
+        atlas.routes[k].append(dict(row, editions=names))
+    check(atlas.routes and all(atlas.routes.values()), "Нет вопросов для профиля")
+    check(detailed <= set().union(*seen.values()), "Лишние реквизиты в проверенной выборке")
+
+
 def load(root=BASE):
     atlas = read_index(root)
     add_details(atlas, Path(root).parent / "eskd-index.csv")
+    add_routes(atlas, Path(root))
     docs, cards = norms.search_database()
     official = norms.snapshot()
     check(set(official).issubset(docs), "Лишняя карточка в снимке Росстандарта")

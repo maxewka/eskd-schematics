@@ -175,6 +175,8 @@ python -B scripts/visualaudit.py "$OUT/with-cad/E3.pdf" "$OUT/layout" --position
 [Широкий указатель](references/normatlas.md) позволяет поиск по частям обозначения, названию, группам ОКС и глубине разбора. Сначала определи изделие и предмет проверки.
 
 ~~~bash
+python -B scripts/normatlas.py --profiles
+python -B scripts/normatlas.py --profile lab --profile emc --status all
 python -B scripts/normatlas.py --scope eskd --matrix
 python -B scripts/normatlas.py --scope electronics --matrix
 python -B scripts/normatlas.py --oks 31.180 --level gap

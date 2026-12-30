@@ -229,7 +229,7 @@ def audit(docs):
     unknown = []
     for path in [ROOT/'SKILL.md', *sorted(REF.glob('*.md'))]:
         for n,line in enumerate(path.read_text(encoding='utf8').splitlines(),1):
-            for name in re.findall(r'ГОСТ (?:Р )?(?:(?:МЭК|IEC) )?\d+(?:[.-]\d+)*[-–—]\d{2,4}\b',line):
+            for name in re.findall(r'ГОСТ (?:Р )?(?:(?:МЭК|IEC|ИСО|ISO|CISPR|СИСПР) )?\d+(?:[.-]\d+)*[-–—]\d{2,4}\b',line):
                 if name.replace('–','-').replace('—','-') not in docs:
                     unknown.append(f'{path.name}:{n} {name}')
     return unknown

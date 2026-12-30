@@ -194,7 +194,7 @@ def parse(name, data):
 
 
 # Keep parts such as 60027-1 and 60617-DB-12M intact when removing the year.
-PREFIX = r'\b(?:ГОСТ (?:Р )?(?:(?:МЭК|IEC) )?|Р )'
+PREFIX = r'\b(?:ГОСТ (?:Р )?(?:(?:МЭК|IEC|ИСО|ISO|CISPR|СИСПР) )?|Р )'
 EDITION = re.compile(PREFIX+r'(\d[\d.A-ZА-Я-]*)[-–—](\d{4}|\d{2})\b(?![-–—]\w)')
 
 
@@ -202,7 +202,11 @@ def family(name):
     match = EDITION.fullmatch(name)
     if not match:
         raise ValueError('Не распознано обозначение '+name)
-    prefix = 'Р' if name.startswith('Р ') else ('ГОСТ IEC' if ' МЭК ' in name or ' IEC ' in name else 'ГОСТ')
+    prefix = 'Р' if name.startswith('Р ') else 'ГОСТ'
+    for first, second in [('IEC', 'МЭК'), ('ISO', 'ИСО'), ('CISPR', 'СИСПР')]:
+        if {first, second}.intersection(name.split()):
+            prefix = 'ГОСТ ' + first
+            break
     return prefix+' '+match[1]
 
 

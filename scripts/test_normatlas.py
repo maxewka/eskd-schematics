@@ -103,6 +103,44 @@ class AtlasTests(unittest.TestCase):
         self.assertNotIn("Заменяющий документ", atlas.describe(other))
         self.assertFalse(self.select(standard="ГОСТ Р 2.301-2026", status="future", level="parallel"))
 
+    def test_scoped_checklist_preserves_questions_and_edition_boundaries(self):
+        every = self.atlas.audit()
+        self.assertGreaterEqual(every["profiles"], 21)
+        self.assertGreaterEqual(every["questions"], 102)
+        self.assertGreaterEqual(every["selected"], 204)
+        groups = ["lab", "emc", "lab"]
+        rows = self.select(profiles=groups)
+        self.assertEqual(len([r for r in rows if r.name == "ГОСТ Р МЭК 61326-1-2014"]), 1)
+        answers = atlas.route(self.atlas, groups, rows)
+        self.assertEqual([x["key"] for x in answers], ["lab", "emc"])
+        self.assertIn("IEC 61010-2-030-2023", atlas.guidance(answers))
+        planned = self.select(profiles=["machine"], status="future")
+        self.assertIn("ГОСТ IEC 61800-5-1-2019", {r.name for r in planned})
+        early = self.atlas.entries["ГОСТ IEC 61800-5-1-2019"]
+        self.assertEqual(early.effective, "2027-01-01")
+        self.assertNotIn(early, self.select(profiles=["machine"]))
+        self.assertIn("Часть оснований вне фильтра", atlas.guidance(answers))
+        power = self.select(profiles=["power"], status="all")
+        self.assertIn("исключены блоки", atlas.guidance(atlas.route(self.atlas, ["power"], power)))
+        self.assertEqual(self.atlas.entries["ГОСТ Р 21.101-2020"].status, "Заменен")
+        self.assertEqual(self.atlas.entries["ГОСТ Р 21.101-2026"].status, "Действует")
+        with self.assertRaises(ValueError):
+            self.select(profiles=["unknown"])
+
+    def test_route_corruption(self):
+        import shutil
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ["topics.csv", "subjects.csv", "routes.csv"]:
+                shutil.copyfile(data.BASE / name, root / name)
+            path = root / "routes.csv"
+            original = path.read_text(encoding="utf-8")
+            for label in ("ГОСТ 2.702-1999", "ГОСТ 2.701-2008", "ГОСТ 2.702-2011|ГОСТ 2.702-2011"):
+                with self.subTest(label=label), self.assertRaisesRegex(ValueError, "редакция или повтор"):
+                    path.write_text(original.replace("ГОСТ 2.702-2011", label, 1), encoding="utf-8")
+                    copy = data.Atlas(self.atlas.snapshot, self.atlas.groups, self.atlas.entries)
+                    data.add_routes(copy, root)
+
     def test_no_network_and_stable_summary_when_limited(self):
         def cli(*args):
             out, errors = io.StringIO(), io.StringIO()

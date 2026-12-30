@@ -395,6 +395,11 @@ class Monitor(TestCase):
     def test_search_distinguishes_parts_and_old_editions(self):
         self.assertEqual(w.family('ГОСТ Р МЭК 60617-DB-12M-2015'),'ГОСТ IEC 60617-DB-12M')
         self.assertNotEqual(w.family('ГОСТ IEC 60027-1-2015'),w.family('ГОСТ IEC 60027-2-2015'))
+        self.assertEqual(w.family("ГОСТ CISPR 11-2017"), "ГОСТ CISPR 11")
+        self.assertEqual(w.family("ГОСТ Р СИСПР 11-2005"), "ГОСТ CISPR 11")
+        self.assertNotEqual(w.family("ГОСТ IEC 11-2017"), w.family("ГОСТ CISPR 11-2017"))
+        self.assertEqual(w.family("ГОСТ ISO 13849-1-2014"), "ГОСТ ISO 13849-1")
+        self.assertEqual(w.family("ГОСТ Р ИСО 13849-1-2003"), "ГОСТ ISO 13849-1")
         query = w.family(DOC)
         labels = [DOC,'ГОСТ 2.702-75','ГОСТ Р 2.702-2027','ГОСТ 12.702-2029']
         page = listing('2.702',labels)

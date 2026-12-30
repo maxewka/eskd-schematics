@@ -6,13 +6,13 @@
     "31": 1376,
     "33": 1249
   },
-  "editions": 11390,
-  "groups": 114,
-  "records": 11340,
+  "editions": 12003,
+  "groups": 120,
+  "records": 12000,
   "series": 282,
   "eskd": 273,
   "hashes": {
-    "groups.csv": "dbad1251afe50909027d654b1a0d44a2dbba7eb0db14dd781f7118e52bfcc39a",
-    "editions.csv": "4e7d687100118d1e62f118e0be038a9f122dd181df6a914463b02b38f496a391"
+    "groups.csv": "b49bd21d4f9d121caacc9ec9281db036e4080760d181ec9d27bdab23754f8a66",
+    "editions.csv": "de53c60497817d417dcfb30a0157949ec11621ee8ffb290c09eb2b881b2bca13"
   }
 }

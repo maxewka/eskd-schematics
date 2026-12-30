@@ -63,13 +63,20 @@ def by_number(name, probe):
     return probe in (number, number.rsplit("-", 1)[0])
 
 
-def select(atlas, *, scope="all", status="active", level="all", oks=(), standard="", query="",
+def select(atlas, *, scope="all", status="active", level="all", oks=(), standard="", query="", profiles=(),
            include_pnst=False):
+    candidates = set()
+    for key in profiles:
+        if key not in atlas.routes:
+            raise ValueError(f"Неизвестный профиль {key}. См. --profiles")
+        candidates.update(n for step in atlas.routes[key] for n in step["editions"])
     for k in oks:
         if not data.NUMBER.fullmatch(k) or not any(code == k or code.startswith(k+".") for code in atlas.groups):
             raise ValueError(f"Группа ОКС {k} отсутствует в срезе. См. --groups")
     words, probe = norm(query).split(), norm(standard)
     def accept(x):
+        if profiles and x.name not in candidates:
+            return False
         if (not include_pnst and x.preliminary) or x.status not in STATES[status]:
             return False
         if not SCOPES[scope](x) or not LEVELS[level](x) or not in_groups(x, oks):
@@ -128,8 +135,39 @@ def describe(x):
             lines.append(f"  Сверь изменения и поправки · {len(rf['amendments'])}")
     if x.url:
         lines.append(f"  Институт стандартизации {x.source_date} · {x.url}")
+        if x.detail.get("until"):
+            lines.append("  Дата ограничения срока действия в карточке института · " + x.detail["until"])
         if x.detail.get("rf") and not x.official:
             lines.append(f"  Указание по РФ в карточке института · {x.detail['rf']} · {x.detail['until']}")
+    return "\n".join(lines)
+
+
+def route(atlas, keys, rows):
+    pool = {x.name for x in rows}
+    out = []
+    for key in dict.fromkeys(keys):
+        selected = []
+        for item in atlas.routes[key]:
+            keep = [n for n in item["editions"] if n in pool]
+            if keep:
+                outside = [n for n in item["editions"] if n not in pool]
+                selected.append(dict(item, editions=keep, outside=outside))
+        if selected:
+            out.append(dict(atlas.topics[key], questions=selected))
+    return out
+
+
+def guidance(plans):
+    lines = ["Инженерный отбор. Применимость установи по тексту конкретной редакции."]
+    for plan in plans:
+        lines.extend(["", plan["title"], plan["purpose"]])
+        for step in plan["questions"]:
+            lines.append("  " + step["topic"]+" · "+step["condition"])
+            lines.append("    " + step["review"])
+            lines.append("    " + " · ".join(step["editions"]))
+            if step["outside"]:
+                lines.append("    Часть оснований вне фильтра. Для всей подборки оставь --profile и --status all")
+        lines.append("Смежные профили · " + ", ".join(plan["related"]))
     return "\n".join(lines)
 
 
@@ -137,6 +175,7 @@ def parser():
     cli = argparse.ArgumentParser(description=__doc__, epilog=GUIDE)
     cli.add_argument("query", nargs="?", default="", help="Все слова или фрагменты в обозначении и названии")
     cli.add_argument("--scope", choices=SCOPES, default="all", help="electronics объединяет ОКС 29 и 31")
+    cli.add_argument("--profile", action="append", default=[], help="Подборка по изделию или задаче, можно повторить")
     cli.add_argument("--oks", action="append", default=[], help="Код из среза. Повтор флага объединяет группы")
     cli.add_argument("--status", choices=STATES, help="Обычно active. Для --standard по умолчанию all")
     cli.add_argument("--level", choices=LEVELS, default="all", help="gap вне реестра, unread в реестре без карточек правил")
@@ -146,6 +185,7 @@ def parser():
     cli.add_argument("--json", action="store_true")
     actions = cli.add_mutually_exclusive_group()
     actions.add_argument("--groups", action="store_true", help="Перечислить группы ОКС со всеми статусами без фильтров")
+    actions.add_argument("--profiles", action="store_true", help="Показать доступные подборки")
     actions.add_argument("--matrix", action="store_true", help="Сводка по группам, соответствующим выборке")
     actions.add_argument("--audit", action="store_true", help="Проверить весь указатель и связность данных")
     return cli
@@ -156,7 +196,7 @@ def main(args=None):
     opt = cli.parse_args(args)
     if opt.limit < 0:
         cli.error("Лимит должен быть неотрицательным")
-    if (opt.audit or opt.groups) and (opt.scope != "all" or opt.oks or opt.level != "all" or opt.status
+    if (opt.audit or opt.groups or opt.profiles) and (opt.scope != "all" or opt.oks or opt.profile or opt.level != "all" or opt.status
                                       or opt.standard or opt.query or opt.include_pnst):
         cli.error("Для проверки всех источников и списка групп фильтры не нужны")
     try:
@@ -170,9 +210,15 @@ def main(args=None):
                 print(f"Срез на {obj['date']} · групп ОКС {obj['groups']} · в ОКС {obj['oks']} · "
                       f"всего с серией 2 и реестром {obj['names']}")
                 print(summary(count(atlas.entries.values())))
+                print(f"Профили {obj['profiles']} · вопросы {obj['questions']} · обозначения {obj['selected']}")
                 print("Статус не подтверждён ·", ", ".join(obj["unconfirmed"]) or "нет")
                 print("Номера с несколькими действующими редакциями ·", obj["simultaneous"])
                 print("Источники расходятся ·", ", ".join(obj["conflicts"]) or "нет")
+        elif opt.profiles:
+            obj = atlas.topics
+            if not opt.json:
+                for key, entry in obj.items():
+                    print(f"{key} · {entry['title']} · {entry['purpose']}")
         elif opt.groups:
             obj = {k: vars(v) for k, v in atlas.groups.items()}
             if not opt.json:
@@ -182,12 +228,16 @@ def main(args=None):
         else:
             status = opt.status or ("all" if opt.standard else "active")
             rows = select(atlas, scope=opt.scope, status=status, level=opt.level, oks=opt.oks,
-                          standard=opt.standard, query=opt.query, include_pnst=opt.include_pnst)
+                          standard=opt.standard, query=opt.query, profiles=opt.profile, include_pnst=opt.include_pnst)
             obj = dict(date=atlas.snapshot["date"], status=status, include_pnst=opt.include_pnst,
                        summary=count(rows), states=dict(Counter(x.status for x in rows)), note=GUIDE)
             if not opt.json:
                 print(f"Срез на {obj['date']} · статусы {status} · " + ("включая ПНСТ" if opt.include_pnst else "без ПНСТ"))
                 print(summary(obj["summary"]))
+            if opt.profile and rows and not opt.matrix:
+                obj["profiles"] = route(atlas, opt.profile, rows)
+                if not opt.json:
+                    print(guidance(obj["profiles"]))
             if opt.matrix:
                 table = obj["matrix"] = matrix(atlas, rows)
                 if not opt.json:
