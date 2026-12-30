@@ -1,0 +1,82 @@
+"""Offline export correctness, including separation of primary evidence from discovery."""
+import base64
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+import normview as view
+
+
+class ReferenceExport(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.data = view.dataset()
+        cls.comparison = {r["key"]: r for r in cls.data["compare"]}
+
+    def test_baseline_and_distinct_scopes(self):
+        old = self.data["old"]
+        self.assertEqual((len(old), sum(old.values()), sum(bool(c) for c in old.values())), (171, 502, 26))
+        for key, counts in [("eskd", (168, 117, 26)), ("schemes", (66, 66, 7)),
+                            ("ugo", (38, 38, 2)), ("electronics", (3163, 39, 5)),
+                            ("31.180", (88, 15, 3))]:
+            item = self.comparison[key]
+            self.assertEqual(tuple(item[k] for k in ("total", "before", "prior")), counts)
+            self.assertGreaterEqual(item["registered"], item["before"])
+            self.assertGreaterEqual(item["reviewed"], item["prior"])
+        self.assertEqual(self.comparison["eskd"]["registered"], 168)
+        self.assertGreaterEqual(self.comparison["electronics"]["registered"], 133)
+
+    def test_complete_references(self):
+        m, cards, info = self.data["audit"], self.data["cards"], self.data["details"]
+        self.assertEqual(len(cards), m["rules"] + m["print_rules"])
+        self.assertEqual(len(self.data["entries"]), m["names"])
+        for n, val in info.items():
+            for kind in ("printed", "rules"):
+                for key in val.get(kind, []):
+                    card = cards[key]
+                    self.assertEqual(card["standard"], n)
+                    if kind == "rules":
+                        self.assertTrue(val["sha256"] and val["pdf"] and card["pages"])
+                        self.assertNotIn("print_pages", card)
+                    else:
+                        self.assertTrue(card["print_pages"] and card["page_sources"])
+                        self.assertNotIn("pages", card)
+            for k in val.get("symbols", []):
+                self.assertEqual(self.data["library"][k]["standard"], n)
+        self.assertNotIn("official", info["ГОСТ 2.611-2011"])
+        self.assertEqual(info["ГОСТ 2.611-2011"]["detail"]["effective"], "2012-01-01")
+        self.assertIn("ГОСТ 24607-88", info["ГОСТ 26830-86"]["official"]["partial"])
+        self.assertTrue(any("revisions" in c for c in cards.values()))
+        self.assertGreaterEqual(len(self.data["library"]), 104)
+        for k, item in self.data["library"].items():
+            self.assertTrue(set(item["cards"].split()) <= cards.keys(), k)
+            raw = base64.b64decode(item["image"], validate=True)
+            self.assertEqual(raw, (view.ROOT/"assets"/"symbols"/"svg"/(k+".svg")).read_bytes().replace(b"\r\n",b"\n"))
+
+    def test_json_is_inert_and_no_network_clients(self):
+        probe = {'s': '</script><img src="x" onerror="alert(1)"> & \u2028 \u2029'}
+        encoded = view.as_script(probe)
+        self.assertNotIn("<", encoded)
+        self.assertEqual(json.loads(encoded), probe)
+        html = view.render(probe)
+        self.assertNotIn("@@", html)
+        self.assertIn("connect-src 'none'", html)
+        self.assertIn("default-src 'none'", html)
+        self.assertEqual(html.count("</script>"), 2)
+        for name in ("fetch(", "XMLHttpRequest", "navigator.sendBeacon", "localStorage", "<iframe", "src=\"http"):
+            self.assertNotIn(name, html)
+
+    def test_no_overwrite(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)/"standards.html"
+            view.write(out, self.data)
+            data = out.read_text(encoding="utf-8")
+            self.assertIn("ГОСТ 2.417-91", data)
+            value = data.split('<script id="records" type="application/json">')[1].split('</script>')[0]
+            self.assertEqual(json.loads(value)["audit"], self.data["audit"])
+            with self.assertRaises(FileExistsError):
+                view.write(out, {})
+            with self.assertRaises(ValueError):
+                view.write(out.with_suffix(".pdf"), {})
+            self.assertEqual(data, out.read_text(encoding="utf-8"))

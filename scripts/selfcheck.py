@@ -65,6 +65,7 @@ def run(out, native=False, clearance=False, office=False, font=None):
     script("lookup","--standard","2.702","--clause","5.3.28")
     script("ugocheck","--audit")
     script("normatlas","--audit")
+    script("normview",out/"ESKD.html","--audit")
     script("ugocheck","--svg",demo/"rc-checked.svg","--map",demo/"rc-ugo.json")
     script("codes","--pe3",demo/"rlc/PE3.csv")
     script("structure",demo/"structure.json",out/"E1.svg","--pdf",out/"E1.pdf")

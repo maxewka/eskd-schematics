@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>ЕСКД · Электроника и электротехника</title>
+<style>@@CSS@@</style>
+</head>
+<body>
+<a href="#main" class="skip">К содержимому</a>
+<header><div class="wrap head">
+<button class="brand" data-tab="home" aria-label="Обзор">
+<svg viewBox="0 0 42 42" width="40" height="40" aria-hidden="true">
+<rect x="1" y="1" width="40" height="40" rx="9" fill="#087360"/>
+<g fill="none" stroke="#fff" stroke-width="1.85"><path d="M7 12H15M27 12H35M15 9H27V15H15ZM7 29H20L28 21H34M7 21H13M29 30H35"/><circle cx="18" cy="21" r="3"/><circle cx="26" cy="30" r="2.7"/></g></svg>
+<span>ЕСКД<span class="brandline">Электроника</span></span></button>
+<nav id="tabs" aria-label="Разделы"></nav>
+<div class="date" id="date"></div>
+</div></header>
+<main id="main" class="wrap" tabindex="-1">
+<noscript>Для поиска в этом файле нужен JavaScript. Файл работает без подключения к сети.</noscript>
+<section id="home"></section>
+<section id="list" hidden></section>
+<section id="profiles" hidden></section>
+<section id="symbols" hidden></section>
+<section id="chosen" hidden></section>
+</main>
+<footer class="wrap"><span>Срез для РФ · Справочные данные для инженерной проверки</span><button data-do="method" class="link">Источники и границы</button></footer>
+<dialog id="detail" aria-labelledby="heading"><div id="body"></div></dialog>
+<p id="alert" role="status" aria-live="polite"></p>
+<script id="records" type="application/json">@@DATA@@</script>
+<script>@@CODE@@</script>
+</body></html>
