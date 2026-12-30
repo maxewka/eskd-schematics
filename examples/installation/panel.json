@@ -1,0 +1,35 @@
+{
+  "code": "ЩИТ.001",
+  "revision": "3",
+  "accepts": "ПРИМЕР.020",
+  "unit_revision": "1",
+  "surface": "Лицевая панель",
+  "datum": "спереди, от левого нижнего угла, X вправо, Y вверх",
+  "orientation": "клавиши снизу",
+  "size": [[150, 0.2], [108, 0.2], [2, 0.1]],
+  "centre": [75, 54],
+  "window": {
+    "left": [32, 0.1], "bottom": [30, 0.1],
+    "width": [86, 0.1], "height": [48, 0.1], "corner": [2, 0.1]
+  },
+  "holes": [
+    {"number": 1, "x": [23, 0.1], "y": [22, 0.1], "diameter": [5, 0.1]},
+    {"number": 2, "x": [127, 0.1], "y": [22, 0.1], "diameter": [5, 0.1]},
+    {"number": 3, "x": [23, 0.1], "y": [86, 0.1], "diameter": [5, 0.1]},
+    {"number": 4, "x": [127, 0.1], "y": [86, 0.1], "diameter": [5, 0.1]}
+  ],
+  "front_access_min": 95,
+  "rear_wall": [209, 1],
+  "tray_clear_half_width": 42,
+  "sensor": "ЩИТ.002",
+  "sensor_revision": "1",
+  "drop": [340, 0.8],
+  "lateral_offset_max": 0.5,
+  "sensor_face": [46, 0.3],
+  "guides": [[108, 1], [234, 1]],
+  "guide_adjustment": [174, 191],
+  "obstacles": [
+    {"code": "Ребро", "x": [-8, 8], "down": [135, 205], "z": [105, 154]},
+    {"code": "Канал", "x": [28, 40], "down": [110, 220], "z": [150, 202]}
+  ]
+}

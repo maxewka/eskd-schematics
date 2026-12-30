@@ -191,6 +191,13 @@ def run(out, native=False, clearance=False, office=False, font=None):
     print("Учебное исполнение · у R2 есть слой пасты, требуется проверка трафарета.")
     script("device",demo/"device/controller.json",out/"device")
     script("device",demo/"device/controller.json","--panel",out/"device/panel.csv","--check-only")
+    station=demo/"installation"
+    script("installation",station,out/"station","--cable",interconnect/"cable","--print-svg",
+           "--measured",station/"observations.json")
+    station_data=json.loads((out/"station/checks.json").read_bytes())
+    if (not station_data["ok"] or len(station_data["observations"]["dimensions"])!=24 or
+        len(station_data["routing"]["phases"])!=3 or len(station_data["drawing"]["pages"])!=2):
+        raise ValueError("Проверь монтажный чертёж, замеры и ход разъёмов")
     script("electromount",demo/"electromount/panel.json",out/"electromount")
     for path in ["device/SB","device/MC","electromount/ME","drawings/PCB/PCB","drawings/PCBA/SB"]:
         document(out/(path+".pdf"),"A3")

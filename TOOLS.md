@@ -107,6 +107,7 @@ python -B scripts/verifyissue.py Draft --deep --source RC/twin.kicad_sch --archi
 
 | Задание | Открой |
 |---|---|
+| Проверить установку прибора и ход кабеля | [Два листа МЧ, допуски, скобы, пример замеров и общий сдвиг четырёх шпилек](references/install-fit.md#запуск) |
 | Проверить установку и состав поставки | [МЧ, основание, допуски, ИМ и РЭ](references/installation.md) и [проверенные пункты по сканам](references/printed-evidence.md) |
 | Оформить контакты клеммника или разъёма | [Какие размеры следуют из норм](references/connector-standards.md) и [как проверить SVG и PDF](references/connectors.md). Стартовые 25 × 24 мм — профиль для двух коротких строк. |
 | Выбрать документы для электроники | [Карта стандартов](references/drawing-standards.md) с вариантами электромонтажа А–Г и проверками перед выпуском |

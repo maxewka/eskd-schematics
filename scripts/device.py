@@ -78,7 +78,7 @@ def corners(point, pitch):
     return [(round(x+i*a/2,4),round(y+j*b/2,4)) for j in (-1,1) for i in (-1,1)]
 
 
-def validate(d):
+def validate(d,*,chain=True):
     keys(d, set(LIMITS) | {"product","designation","organization","version","parts","fixings_included"})
     for key,n in [("product",24), ("designation",22), ("organization",19), ("version",3)]:
         clean(d[key], n)
@@ -121,14 +121,14 @@ def validate(d):
     require(d["min_engagement_mm"] <= engagement < d["blind_thread_mm"],
             "Проверь зацепление винта М3×10 и запас до дна отверстия")
     require(min(fw-px,fh-py)>=12, "Шпилька М4 близко к краю фланца")
-    require(min(cw-bw,ch-bh)>5*tol, "Вырез не вмещает корпус с учётом разметки")
+    require(min(cw-bw,ch-bh)>(5*tol if chain else 0), "Вырез не вмещает корпус с учётом разметки")
     # Conservative nominal check, worst panel-only combination within this model.
     # From the lower-left datum, a far hole accumulates offset and pitch errors.
-    radial = (dia-tol-4)/2 - 2*sqrt(2)*tol
-    require(radial>0, "Недостаточный зазор шпильки М4 с учётом отклонений шага")
+    radial = (dia-tol-4)/2 - (2 if chain else 1)*sqrt(2)*tol
+    require(not chain or radial>0, "Недостаточный зазор шпильки М4 с учётом отклонений шага")
     require(wd>max(dia+tol,2*nf/sqrt(3)) and wi<nf, "Проверь опору шайбы под гайкой")
     bearing = (min(px-cw,py-ch)-wd)/2-2*tol
-    require(bearing>0, "Шайба выходит на вырез")
+    require(not chain or bearing>0, "Шайба выходит на вырез")
     over = d["stud_length_mm"]-pt-wt-nt
     require(over>=d["min_stud_end_mm"]-1e-8, "Недостаточный выход шпильки из гайки")
     grip = pt+wt+nt

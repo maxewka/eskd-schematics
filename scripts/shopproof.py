@@ -28,6 +28,7 @@ class WorkshopSheet(Base):
         self.title=title
         self.mass=mass
         self.page=page
+        self.total=total
         self.frame(self.code,data["name"],page,total,data["revision"],kind=title,scale=scale,
                    organization=data["organization"],mass=mass)
         self.tracking=True
@@ -75,10 +76,10 @@ class WorkshopSheet(Base):
     def verify_ink(self,page):
         """Check visible text one-to-one plus coverage of paths in the final display list."""
         size,_,notes=inspect(page,"A3")
-        notes.extend(check_frame(page,"E3",electronic=True) if self.page==1 else [])
+        notes.extend(check_frame(page,"E3",first=self.page==1,electronic=True))
         require(not notes,"Проверь поля, формат и рамку. "+str(notes[:3]))
-        if self.page==1:
-            require(read_version(page,"E3")==self.d["revision"],"Проверь версию ДЭ в PDF")
+        require(read_version(page,"E3",self.page==1,visible_only=True)==self.d["revision"],
+                "Проверь версию ДЭ в PDF")
         stats,issues=visualaudit.inspect(page,frame=True,layers=True)
         require(not issues,"Визуальная проверка PDF. "+str(issues[:3]))
         visible=visualaudit.visible_labels(page)
@@ -89,6 +90,18 @@ class WorkshopSheet(Base):
         for t in (self.code,self.title,self.scale,self.d["name"],self.d["organization"],self.mass):
             if t and self.page==1:
                 require(normalize(t) in texts,f"Проверь основную надпись PDF. Отсутствует {t}")
+        title_y=237 if self.page==1 else 277
+        codes=[normalize(v.text) for v in visible if 295<MM*(v.rect.x0+v.rect.x1)/2<395
+               and title_y<MM*(v.rect.y0+v.rect.y1)/2<title_y+15]
+        require(normalize(self.code) in codes,"В основной надписи отсутствует обозначение документа")
+        if self.total>1:
+            require(page.number+1==self.page and len(page.parent)==self.total,"Перепутаны листы документа")
+            if self.page==1:
+                require({"Лист1",f"Листов{self.total}"}<=texts,"Проверь число листов в основной надписи")
+            else:
+                number=[normalize(v.text) for v in visible if 405<MM*(v.rect.x0+v.rect.x1)/2<415
+                        and 282<MM*(v.rect.y0+v.rect.y1)/2<292]
+                require(number==[str(self.page)],"Проверь номер последующего листа")
         words=[({"start":MM*v.rect.x0,"end":MM*v.rect.x1,"middle":MM*(v.rect.x0+v.rect.x1)/2},
                 MM*(v.rect.y0+v.rect.y1)/2,normalize(v.text)) for v in visible]
         for x,y,value,anchor in self.labels:
@@ -138,3 +151,29 @@ def issue_sheet(folder,stem,build,font_path=None,draft_osifont=False,print_svg=F
         require(len(doc)==1,"Ожидался один лист")
         check_print(doc,font_path,settings)
         return dict(**settings,**sheet.verify_ink(doc[0]))
+
+
+def issue_book(folder,stem,build,font_path=None,draft_osifont=False,print_svg=False):
+    """Assemble related A3 sheets, then check every page in the resulting file."""
+    font_path,settings=print_settings(font_path,draft_osifont)
+    sheets=build(Lettering(font_path))
+    require(len(sheets)>=2 and all(s.page==i and s.total==len(sheets) and s.code==sheets[0].code and
+            s.d["revision"]==sheets[0].d["revision"] for i,s in enumerate(sheets,1)),
+            "Уточни состав и версии многостраничного документа")
+    pdf=folder/(stem+".pdf")
+    with TemporaryDirectory(dir=folder) as tmp,fitz.open() as merged:
+        for i,sheet in enumerate(sheets,1):
+            svg=folder/(stem+f"-{i}.svg")
+            raw=Path(tmp)/f"{i}.pdf"
+            sheet.write(svg)
+            render_sheet(svg,raw,font_path,print_svg)
+            with fitz.open(raw) as single:
+                require(len(single)==1,"Нужен один лист на каждый исходный SVG")
+                merged.insert_pdf(single)
+        s=sheets[0]
+        merged.set_metadata({"title":f"{s.code} · {s.d['name']} · {s.title}"})
+        merged.save(pdf,deflate=True,garbage=4)
+    with fitz.open(pdf) as doc:
+        check_print(doc,font_path,settings)
+        require(len(doc)==len(sheets),"Неполный комплект листов")
+        return dict(**settings,pages=[s.verify_ink(doc[i]) for i,s in enumerate(sheets)])
