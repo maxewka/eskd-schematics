@@ -1,0 +1,158 @@
+{
+  "ГОСТ Р 2.109-2023": {
+    "source": "https://rags.ru/gosts/gost/81646/",
+    "reviewed": "2026-12-30",
+    "note": "Сверены отдельные страницы переиздания апреля 2024 г. Поправки ИУС 7 и 9 за 2024 г. затрагивают другие пункты.",
+    "identity": {
+      "cover": {
+        "source": "https://rags.ru/gosts/Data/816/81646/0.png",
+        "sha256": "49f8873b8b7b24ed4cbca33bedd11be87fb4221ba4050cfb69e380afbce8cd08"
+      },
+      "edition": {
+        "source": "https://rags.ru/gosts/Data/816/81646/1.png",
+        "sha256": "3d1d607ccc9da4741bdfb0117ae1ae7dc0e57440c5d00a022d574dd090609f44"
+      }
+    },
+    "pages": {
+      "1": {
+        "source": "https://rags.ru/gosts/Data/816/81646/4.png",
+        "sha256": "9bc4a34333bce3a792a5c6271af6627320bd260110fae980e71c20c1848839d9"
+      },
+      "3": {
+        "source": "https://rags.ru/gosts/Data/816/81646/6.png",
+        "sha256": "df6c25b286aba1bf8573deb0e6684b95aa9b3ecba42940e8bc576b7dc3b6f080"
+      },
+      "4": {
+        "source": "https://rags.ru/gosts/Data/816/81646/7.png",
+        "sha256": "c504b0b1660c86d2cf4788b286fca21d2f6eb1adc5c7c34bc87b964745f68b3d"
+      },
+      "5": {
+        "source": "https://rags.ru/gosts/Data/816/81646/8.png",
+        "sha256": "215a522a86720a2ee07fa1531e5b1c53fc1c80863c85b22d2ba13d74c95d815b"
+      },
+      "6": {
+        "source": "https://rags.ru/gosts/Data/816/81646/9.png",
+        "sha256": "326a66ff60baeb4e65e15806394b61851cc3ecf7921cfe1fa121370ea44f8843"
+      },
+      "7": {
+        "source": "https://rags.ru/gosts/Data/816/81646/10.png",
+        "sha256": "838517cca96627ca12a6228063f2a8664a38db6bbe13a75ce6274f365c0a6f32"
+      },
+      "11": {
+        "source": "https://rags.ru/gosts/Data/816/81646/14.png",
+        "sha256": "6b14c2dd02cc19d1b9ade2e32048913c1ad10122135df63f9c8cc7eadb347b31"
+      },
+      "12": {
+        "source": "https://rags.ru/gosts/Data/816/81646/15.png",
+        "sha256": "b60184d92828ea24f6c351dc58cc76ab81bbe9aa538bbde44483ada683cbb369"
+      },
+      "14": {
+        "source": "https://rags.ru/gosts/Data/816/81646/17.png",
+        "sha256": "a79b9e05ac7f95e8bc9cc33ba3529d29d56fd9148fea79c42179dcd522ead00a"
+      },
+      "15": {
+        "source": "https://rags.ru/gosts/Data/816/81646/18.png",
+        "sha256": "2e0faf928483ebe7dfbfae020fb64e54af45d3b80aa8240a54b6e93411025232"
+      },
+      "22": {
+        "source": "https://rags.ru/gosts/Data/816/81646/25.png",
+        "sha256": "9bb098f9b487ae0c2d5e6e96aca9cab49845c099cc1ebf9731a9488658ca5127"
+      },
+      "23": {
+        "source": "https://rags.ru/gosts/Data/816/81646/26.png",
+        "sha256": "d0483efa1c8e4bd94b801129ad8e12adc69b4d5de3e1c407c454c8abda66cc9f"
+      },
+      "24": {
+        "source": "https://rags.ru/gosts/Data/816/81646/27.png",
+        "sha256": "acb44d39df3ba200268f6d9af50dcf87e96dc4d1cad28a17637fac085727a0fa"
+      },
+      "36": {
+        "source": "https://rags.ru/gosts/Data/816/81646/39.png",
+        "sha256": "451ced6ee2f2c79e043bcfd8aaee18bd5c26fba1b8db6ef211258755c2347606"
+      }
+    },
+    "amendments": {
+      "ИУС 7-2024": {
+        "source": "https://rags.ru/gosts/Data/826/82613/0.png",
+        "sha256": "e067032b45780cca6af107595e3086663fd411a9bbcc297cecf0f86f6bfbca6f",
+        "clauses": [
+          "6.7",
+          "6.8",
+          "6.9",
+          "6.11"
+        ]
+      },
+      "ИУС 9-2024": {
+        "source": "https://rags.ru/gosts/Data/828/82803/0.png",
+        "sha256": "571b7bb526aa2fe7f2f0ef53fab3d1331353510161c0edce4ed89a3889271949",
+        "clauses": [
+          "10.2.1"
+        ]
+      }
+    }
+  },
+  "ГОСТ Р 2.601-2019": {
+    "source": "https://rags.ru/gosts/gost/70828/",
+    "reviewed": "2026-12-30",
+    "note": "Сверены только указанные страницы редакции 2019 г. Перед применением проверь переход к редакции 2026 г.",
+    "identity": {
+      "cover": {
+        "source": "https://rags.ru/gosts/Data/708/70828/0.png",
+        "sha256": "a03fd3bad0f6ab55a16597fa82fbfe93c4873031e7582ac3828c90292e1f628a"
+      }
+    },
+    "pages": {
+      "5": {
+        "source": "https://rags.ru/gosts/Data/708/70828/7.png",
+        "sha256": "c9a1c6bff6a028c93bb3843a13373b6f5a870ac0048a7f706f0267d901629805"
+      },
+      "6": {
+        "source": "https://rags.ru/gosts/Data/708/70828/8.png",
+        "sha256": "b9932af70c7761a1109d8cd41c123711f58e55fedaae84d6c582c9901e9488ca"
+      },
+      "7": {
+        "source": "https://rags.ru/gosts/Data/708/70828/9.png",
+        "sha256": "b45965647f4e7bebd81148fa11dd6f0fadc60fa96506d9da8ca62037d0ad812d"
+      },
+      "8": {
+        "source": "https://rags.ru/gosts/Data/708/70828/10.png",
+        "sha256": "5ce187addf2d194db7d5ba9ece1c90994cca782fce6cb798366f51810289282e"
+      },
+      "9": {
+        "source": "https://rags.ru/gosts/Data/708/70828/11.png",
+        "sha256": "d7e89d8d9787c649e28eb42388eb5630bbec31b6306c2f6e844d57c1246c2fe1"
+      }
+    },
+    "amendments": {}
+  },
+  "ГОСТ Р 2.610-2019": {
+    "source": "https://rags.ru/gosts/gost/70883/",
+    "reviewed": "2026-12-30",
+    "note": "Сверены только указанные страницы редакции 2019 г. Перед применением проверь переход к редакции 2026 г.",
+    "identity": {
+      "cover": {
+        "source": "https://rags.ru/gosts/Data/708/70883/0.png",
+        "sha256": "9dcf5a19e2c8b66e61dc44ef51541f340c0dfd7cd5d3c9a3ebbb08c53e9a4391"
+      }
+    },
+    "pages": {
+      "3": {
+        "source": "https://rags.ru/gosts/Data/708/70883/5.png",
+        "sha256": "599271397be58c360ed23e9ff9e6a521c307707a8c8e019f20a56b48a6232f63"
+      },
+      "9": {
+        "source": "https://rags.ru/gosts/Data/708/70883/11.png",
+        "sha256": "54a4c2e64fd5d7fe7958062e6f6f1524d7166323c419ac04786093fd488c86a5"
+      },
+      "10": {
+        "source": "https://rags.ru/gosts/Data/708/70883/12.png",
+        "sha256": "f7f02e6834866395dc7be27ad01f0115d54d99d0c1ab76915b50c8eb64779697"
+      },
+      "11": {
+        "source": "https://rags.ru/gosts/Data/708/70883/13.png",
+        "sha256": "19d45a40c8ebe0b20beb562d8219d21d3dc0babf986711bf8bb9ca18c94f52ed"
+      }
+    },
+    "amendments": {}
+  }
+}

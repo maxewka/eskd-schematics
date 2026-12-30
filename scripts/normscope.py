@@ -7,6 +7,7 @@ import re
 import tempfile
 
 import norms
+import printed
 import standardwatch
 
 # Pinned editions used by the instructions. Never let a year sort select the rules.
@@ -187,6 +188,7 @@ def filter_report(report,selected,review_date=None):
     relations=_relations(index)
     predecessors=standardwatch.predecessor_mentions(index.values())
     docs,_=norms.database()
+    scans=printed.sources()
     today=report["date"]
     observed=date.fromisoformat(today)
     day=review_date.isoformat() if review_date else today
@@ -198,8 +200,14 @@ def filter_report(report,selected,review_date=None):
         required=[]
         status=card.get("status")
         indexed=bool(docs[n]["Копия PDF"])
+        paper=None
+        if n in scans:
+            evidence=scans[n]
+            paper=dict(source=evidence["source"],reviewed=evidence["reviewed"],note=evidence["note"],
+                       print_pages=sorted(map(int,evidence["pages"])))
         if not indexed:
-            required.append("В реестре нет копии текста. Сверь пункт, исключения и поправки по первоисточнику")
+            required.append("В реестре нет полной копии текста PDF. Сверены только отдельные печатные страницы"
+                            if paper else "В реестре нет копии текста. Сверь пункт, исключения и поправки по первоисточнику")
         if not card:
             required.append("Нет подтверждения статуса по собственной карточке")
         if row.get("error"):
@@ -274,7 +282,7 @@ def filter_report(report,selected,review_date=None):
         if review_date and day!=today:
             required.append("Состояние на выбранную дату требует отдельного подтверждения")
         rows.append(dict(row,reasons=why,title=docs[n]["Наименование"],linked=links,
-                         basis=docs[n]["Основание"],text_indexed=indexed,
+                         basis=docs[n]["Основание"],text_indexed=indexed,print_review=paper,
                          attention=list(dict.fromkeys(required))))
     return dict(date=today,as_of=day,standards=rows,conflicts=report["conflicts"],
                 summary=dict(selected=len(rows),attention=sum(bool(r['attention']) for r in rows),
@@ -288,6 +296,7 @@ def filter_report(report,selected,review_date=None):
                              search_unlisted=sum(r.get("search",{}).get("listed") is False for r in rows),
                              search_unverified=sum(r.get("search",{}).get("header_checked") is False for r in rows),
                              text_missing=sum(not r["text_indexed"] for r in rows),
+                             print_reviewed=sum(bool(r["print_review"]) for r in rows),
                              alerts=sum(bool(r['alerts']) for r in rows),
                              conflicts=len(report['conflicts'])))
 
@@ -377,6 +386,9 @@ def markdown(scope):
             parts.extend(["", f"[Карточка Росстандарта]({c['url']}) · {c['status']} на {c['checked']}. Введение {c.get('effective') or 'не указано'}."])
         if row.get("basis"):
             parts.append("- Основание в реестре · "+line(row["basis"]))
+        if paper:=row.get("print_review"):
+            pages=", ".join(map(str,paper["print_pages"]))
+            parts.append(f'- [Отдельные сканы]({paper["source"]}) · с. {pages} · {paper["reviewed"]}. '+line(paper["note"]))
         if row.get("error"):
             parts.append("- Сбой проверки карточки · "+line(row["error"]))
         if "matched" in summary:

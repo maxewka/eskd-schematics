@@ -55,6 +55,24 @@ def database():
     return docs, cards
 
 
+def search_database():
+    """Combine results for search only. Never assign a PDF hash to a print page."""
+    import printed
+    docs, cards = database()
+    extra = printed.database()
+    if set(cards) & set(extra) or any(row["standard"] not in docs for row in extra.values()):
+        raise ValueError("Проверь редакцию или номер карточки по сканам")
+    return docs, {**cards, **extra}
+
+
+def payload(r, docs, official):
+    doc = r["standard"]
+    return dict(r, source=r.get("source") or docs[doc]["Копия PDF"],
+                copy_note=r.get("copy_note") or docs[doc]["Замечание"],
+                rf_snapshot=official.get(doc), status="Применимость к изделию требует проверки",
+                modality=KINDS[r["kind"]])
+
+
 def norm(text):
     text = re.sub(r'[‐‑–—−]', '-', text.casefold().replace('ё', 'е'))
     return ' '.join(text.split())
@@ -159,7 +177,7 @@ def find(cards, query):
             return 7
         if q in norm(r['scope']).split():
             return 5
-        fields = norm(' '.join(value for key, value in r.items() if key not in {'pages', 'sha256'}))
+        fields = norm(' '.join(r[k] for k in ('id','standard','clause','scope','subject','rule','check')))
         if all(x in fields for x in q.split()):
             return 1
         return 0
@@ -183,7 +201,10 @@ if __name__ == '__main__':
     cli.add_argument('--json',action='store_true')
     cli.add_argument('--limit',type=int,help='Для поиска по теме по умолчанию 5. Для пп. — вся выборка')
     args = cli.parse_args()
-    docs,cards = database()
+    try:
+        docs,cards = search_database()
+    except (ValueError, KeyError, OSError, csv.Error) as exc:
+        cli.error(str(exc))
     if args.audit:
         issues = audit(docs)
         print(f'Реестр {len(docs)}, карточек {len(cards)}, редакций с карточками '
@@ -207,19 +228,20 @@ if __name__ == '__main__':
         print(f'Показано {limit} из {len(all_hits)}. Увеличь --limit для полной выдачи.',file=sys.stderr)
     official=snapshot()
     if args.json:
-        print(json.dumps([dict(r, source=docs[r['standard']]['Копия PDF'],
-                              copy_note=docs[r['standard']]['Замечание'], rf_snapshot=official.get(r['standard']), status='Применимость к изделию требует проверки', modality=KINDS[r['kind']])
-                          for r in hits],ensure_ascii=False,indent=2))
+        print(json.dumps([payload(r, docs, official) for r in hits],ensure_ascii=False,indent=2))
     else:
         print('Сверь применимость и изменения. Для поиска вне карточек используй lookup.py.')
         previous = None
         for r in hits:
-            print(r['id'],r['standard'],r['clause'],'PDF '+r['pages'],KINDS[r['kind']],sep=' · ')
+            location = ("С. "+r["print_pages"]+" по изданию" if "print_pages" in r else "PDF "+r["pages"])
+            print(r["id"],r["standard"],r["clause"],location,KINDS[r["kind"]],sep=" · ")
             if r['standard'] != previous:
                 previous = r['standard']
                 print(snapshot_label(official.get(previous)))
-                if note := docs[previous]['Замечание']:
+                if note := r.get('copy_note') or docs[previous]['Замечание']:
                     print(note)
+            if r.get("page_sources"):
+                print("  "+r["source"])
             print(r['scope'],r['subject'],sep=' · ')
             print(r['rule'],r['check'])
     raise SystemExit(1 if not hits or missing or (batch is not None and len(hits)<len(all_hits)) else 0)

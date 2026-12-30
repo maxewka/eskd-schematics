@@ -1,6 +1,7 @@
 """Find a standard and candidate PDF pages offline. No network or original texts needed."""
 import argparse
 import hashlib
+import printed
 import csv
 import json
 import re
@@ -88,6 +89,8 @@ def search(query, only="", copies=False, locator=None, pdf=None):
     anchors = ALIASES.get(needle, [])
     index = json.loads((ROOT / "page-index.json").read_text(encoding="utf-8"))
     reviewed = reviewed_pages(locator)
+    scans = printed.sources() if not (copies or pdf) else {}
+    scan_cards = printed.database() if scans and locator else {}
     results = []
     with (ROOT / "catalog.csv").open(encoding="utf-8-sig", newline="") as f:
         for row in csv.DictReader(f):
@@ -117,17 +120,25 @@ def search(query, only="", copies=False, locator=None, pdf=None):
                 continue
             pages = sorted({i for group in hits.values() for i in group})
             provenance = {}
+            paper = printed.locate(scan_cards, doc, locator)
+            if doc in scans and (paper or not locator):
+                src = scans[doc]
+                provenance.update(print_review=src["source"], print_note=src["note"])
+                if paper:
+                    page_set = sorted({n for numbers in paper.values() for n in numbers})
+                    provenance.update(print_rule_pages=paper, print_pages=page_set,
+                                      page_sources={str(n):src["pages"][str(n)] for n in page_set})
             if locator:
                 kind, value = locator
                 indexed = entry.get(kind,{}).get(normalize(value),[])
                 cards = reviewed.get((doc,entry.get("sha256")), {})
                 pages = sorted(set(indexed).union(*cards.values()))
-                if not pages:
+                if not pages and not paper:
                     continue
-                provenance = dict(index_pages=indexed, rule_pages=cards)
+                provenance.update(index_pages=indexed, rule_pages=cards)
             results.append((score, dict(**provenance, document=doc, title=row["Наименование"], evidence=row["Основание"],
                                         note=row["Замечание"], pages=pages, topics=list(hits),
-                                        source=row["Копия PDF"] or row["Каталог 06.08.2024"] or row["Relaton"] or
+                                        source=row["Копия PDF"] or provenance.get("print_review") or row["Каталог 06.08.2024"] or row["Relaton"] or
                                         (row["Замечание"].split()[-1] if row["Основание"]=="Указатель" else ""),
                                         sha256=row["SHA-256 PDF"])))
     return [result for _,result in sorted(results, key=lambda x:-x[0])]
@@ -163,7 +174,7 @@ if __name__ == "__main__":
     if args.json:
         print(json.dumps(results,ensure_ascii=False,indent=2))
     else:
-        print("Страницы PDF найдены по индексу и карточкам. Сверь рисунок, пункт и действующую редакцию.")
+        print("Различай страницы файла PDF и печатные номера в сканах. Сверь пункт и действующую редакцию.")
         if not results:
             print("Совпадений нет. Проверь обозначение, копию и исходный PDF вручную.")
         for row in results:
@@ -174,6 +185,10 @@ if __name__ == "__main__":
             if row.get("rule_pages"):
                 print("  По карточкам", " · ".join(f"{key} — PDF {', '.join(map(str, pages))}"
                                                     for key, pages in row["rule_pages"].items()))
+            if row.get("print_pages"):
+                print("  С. по изданию", ", ".join(map(str, row["print_pages"])))
+            if row.get("print_note"):
+                print(" ", row["print_note"])
             if row["note"]:
                 print(" ",row["note"])
             if args.links:

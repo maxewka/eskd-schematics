@@ -1,0 +1,106 @@
+"""Printed pagination must remain distinct from hashes and page numbers of PDFs."""
+import csv
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+import lookup
+import norms
+import printed
+
+
+class PrintedSources(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.docs, cls.cards = norms.search_database()
+        cls.pages = printed.database()
+        cls.main = "ГОСТ Р 2.109-2023"
+
+    def test_exact_lookup_on_every_reviewed_page(self):
+        for code, card in self.pages.items():
+            name, clause = card["standard"], card["clause"]
+            with self.subTest(code=code):
+                self.assertIn(card, norms.find(self.cards, name+", "+clause))
+                self.assertFalse({"pages", "sha256"} & card.keys())
+                locator = ("table", clause[5:]) if clause.startswith("табл.") else ("clause", clause)
+                hit, = lookup.search("", name, locator=locator)
+                self.assertEqual(hit["pages"], [])
+                self.assertEqual(hit["sha256"], "")
+                self.assertEqual(hit["print_rule_pages"][code], [int(k) for k in card["page_sources"]])
+                for n, stamp in card["page_sources"].items():
+                    self.assertEqual(hit["page_sources"][n], stamp)
+
+    def test_all_mounting_clauses_and_continuations(self):
+        found, missing = norms.clause_list(self.cards, self.main+", пп. 8.1–8.14")
+        self.assertEqual({r["clause"] for r in found}, {f"8.{i}" for i in range(1,15)})
+        self.assertFalse(missing)
+        self.assertEqual({r["kind"] for r in found if r["clause"]=="8.10"}, {"!", "~", "+"})
+        self.assertEqual(self.pages["GC-Lines"]["print_pages"], "23 24")
+        self.assertEqual(self.pages["IM-Adjust"]["print_pages"], "10 11")
+        self.assertFalse(norms.find(self.cards, "ГОСТ 2.109-73, п. 8.10"))
+        self.assertFalse(norms.find(self.cards, "ГОСТ Р 2.610-2026, п. 6.7"))
+        self.assertFalse(norms.find(self.cards, "ГОСТ Р 2.109-2023, п. 6.7"))
+
+    def test_do_not_silently_substitute_a_scan_for_a_pdf_or_table(self):
+        self.assertFalse(lookup.search("", self.main, copies=True, locator=("clause","8.3")))
+        self.assertFalse(lookup.search("", self.main, locator=("figure","8.3")))
+        self.assertFalse(lookup.search("", self.main, locator=("clause","8.3"),pdf=Path(__file__)))
+        self.assertFalse(lookup.search("", "2.601-2019", locator=("clause","табл.2")))
+        row, = lookup.search("", "2.601-2019", locator=("table","2"))
+        self.assertEqual(row["print_pages"], [6,7])
+        self.assertNotIn("print_review", lookup.search("", "ГОСТ 2.413-72")[0])
+        self.assertIsNone(printed.identify(Path(__file__)))
+
+    def test_explicit_report_for_partial_coverage(self):
+        run = subprocess.run([sys.executable, "-B", norms.__file__, self.main+", пп. 8.10, 8.15", "--json"],
+                             capture_output=True, text=True)
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("8.15",run.stderr)
+        self.assertEqual({row["id"] for row in json.loads(run.stdout)}, {"MC-List", "MC-Form", "MC-Omit"})
+        line = subprocess.check_output([sys.executable, "-B", norms.__file__, self.main+", п. 8.14"], text=True)
+        self.assertIn("С. 23 по изданию",line)
+        self.assertNotIn("PDF 23",line)
+
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.root = Path(work.name)
+        for file in ("printed-cards.csv", "printed-sources.json"):
+            shutil.copyfile(printed.REF/file, self.root/file)
+
+    def test_unverified_change_of_reference_and_mode_fails(self):
+        path = self.root/"printed-cards.csv"
+        with path.open(newline="", encoding="utf-8") as file:
+            body = list(csv.DictReader(file))
+        row = next(r for r in body if r["id"]=="MC-List")
+        for key, changed in (("print_pages","22"),("print_pages","888"),("scope","Э3"),
+                             ("standard","ГОСТ Р 2.109-2026"),("kind","+"),("clause","8.11")):
+            with self.subTest(key=key):
+                with path.open("w",newline="",encoding="utf-8") as output:
+                    w=csv.DictWriter(output,fieldnames=printed.HEADER)
+                    w.writeheader()
+                    w.writerows(dict(r, **{key:changed}) if r is row else r for r in body)
+                with self.assertRaises(ValueError):
+                    printed.database(self.root)
+
+    def test_no_unreviewed_correction_or_reused_placeholder(self):
+        path=self.root/"printed-sources.json"
+        original=json.loads(path.read_text(encoding="utf-8"))
+        record=original[self.main]
+        for op in ("correction","hash","link"):
+            with self.subTest(op=op):
+                altered=json.loads(json.dumps(original))
+                current=altered[self.main]
+                if op=="correction":
+                    current["amendments"]["ИУС 7-2024"]["clauses"].append("8.10")
+                elif op=="hash":
+                    current["pages"]["23"]["sha256"]=record["pages"]["22"]["sha256"]
+                else:
+                    current["pages"]["23"]["source"]="file:///not-a-source"
+                path.write_text(json.dumps(altered),encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    printed.database(self.root)
