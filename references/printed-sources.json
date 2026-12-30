@@ -574,5 +574,107 @@
       }
     },
     "amendments": {}
+  },
+  "ГОСТ Р МЭК 61191-2-2017": {
+    "source": "https://rags.ru/gosts/gost/65813/",
+    "reviewed": "2026-12-30",
+    "note": "Разбор поверхностного монтажа по изданию 2017 г. Учитывай класс, стадию и вид вывода. В открытом изображении таблицы рисунка 6 заголовки трёх столбцов не обозначают классы однозначно. Сверь официальный экземпляр до использования значений по классам.",
+    "identity": {
+      "cover": {
+        "source": "https://rags.ru/gosts/Data/658/65813/0.png",
+        "sha256": "ef1ab63c071c4b88f4157637c35916efce74521c1e7b36b3012f43717596a201"
+      },
+      "edition": {
+        "source": "https://rags.ru/gosts/Data/658/65813/1.png",
+        "sha256": "8a3d1135fae8797cf791c886c95be8947993fb09d2adbf47182b857897e9bc2b"
+      }
+    },
+    "pages": {
+      "1": {
+        "source": "https://rags.ru/gosts/Data/658/65813/3.png",
+        "sha256": "70282e11aabae6a63c2f853c3f4e747f4621fb48fe90b3ef2a0f6a8912c15df9"
+      },
+      "2": {
+        "source": "https://rags.ru/gosts/Data/658/65813/4.png",
+        "sha256": "6b265f23128723b2a5b85ce7abd0ba18ef4e6f524b3c046f9bc104e8a61f6c33"
+      },
+      "3": {
+        "source": "https://rags.ru/gosts/Data/658/65813/5.png",
+        "sha256": "0a8470ae6e5e4c7df72ccf5cc98f0b0fc6fa5eecbad015f3140c2e56bea8bacd"
+      },
+      "4": {
+        "source": "https://rags.ru/gosts/Data/658/65813/6.png",
+        "sha256": "b2c186df6a4c2d70d8647ed5f159b20d36db920f4fab3da490f6580291bd75da"
+      },
+      "5": {
+        "source": "https://rags.ru/gosts/Data/658/65813/7.png",
+        "sha256": "d279eff3618bdbcda1e48a25562bc72d84388389b625d8a31ba0d010ef0909a4"
+      },
+      "6": {
+        "source": "https://rags.ru/gosts/Data/658/65813/8.png",
+        "sha256": "945b83b8d47294c747f259b5ebdbe571eca74d711a122c9ba885317184862d62"
+      },
+      "7": {
+        "source": "https://rags.ru/gosts/Data/658/65813/9.png",
+        "sha256": "ec76d632b89403225c161a01dcd62f8c99050f864d55a4b6c08e34a1b19df7d5"
+      },
+      "8": {
+        "source": "https://rags.ru/gosts/Data/658/65813/10.png",
+        "sha256": "9b9c7bf79d716f3f0fca9410979ae0d9c5d9b454d84c0e12ff1e5fa4c71eb0ff"
+      },
+      "9": {
+        "source": "https://rags.ru/gosts/Data/658/65813/11.png",
+        "sha256": "1a558770f31474105bc0cc58fc235bd588337a6f35086026f65b0c14839ba87b"
+      },
+      "10": {
+        "source": "https://rags.ru/gosts/Data/658/65813/12.png",
+        "sha256": "a628e4ab8ff5e8a23440015b22c7427e9316f48514a3af1455596c8604cabb51"
+      },
+      "11": {
+        "source": "https://rags.ru/gosts/Data/658/65813/13.png",
+        "sha256": "6b2f5c841fdb3177236f1d72a12eb34af20235d9c1d52381936e85de09cd30dc"
+      },
+      "12": {
+        "source": "https://rags.ru/gosts/Data/658/65813/14.png",
+        "sha256": "57ecd3542141d1ffb02becba28ba45574d4fa4487146b07f954a1242220e6355"
+      },
+      "13": {
+        "source": "https://rags.ru/gosts/Data/658/65813/15.png",
+        "sha256": "4b7ff7fc550547e493441a973aa156991dd9089c81f688f101ce0eb95f0e3eca"
+      },
+      "14": {
+        "source": "https://rags.ru/gosts/Data/658/65813/16.png",
+        "sha256": "e186285ef611739415e46f9040e7a1db2e6b726743c32a2c4ee408ed9704ce15"
+      },
+      "15": {
+        "source": "https://rags.ru/gosts/Data/658/65813/17.png",
+        "sha256": "15204d0459620fb2bb34e01c34cded75f2ab7bc2fe2dc6e124a1192033a55da0"
+      },
+      "16": {
+        "source": "https://rags.ru/gosts/Data/658/65813/18.png",
+        "sha256": "2c25d109d3e7c8973f9f60f406aef395eb513ab352ddac443b90e0ec6ce383ac"
+      },
+      "17": {
+        "source": "https://rags.ru/gosts/Data/658/65813/19.png",
+        "sha256": "7a9833b64d49b7abf0d7e9f6319ff75ab0c405f36528d417162029f3232226e4"
+      },
+      "18": {
+        "source": "https://rags.ru/gosts/Data/658/65813/20.png",
+        "sha256": "dc41e80c3b89bdd4bee6bd97634a6ebb241619df62946ad112f07a333794d297"
+      },
+      "19": {
+        "source": "https://rags.ru/gosts/Data/658/65813/21.png",
+        "sha256": "a8cba1c6dcab0d16aa97437438d772cc4507f83e58d782cd97c3fae8988ce338"
+      },
+      "20": {
+        "source": "https://rags.ru/gosts/Data/658/65813/22.png",
+        "sha256": "26a3317023f1a81161d020e6cb68ca07209453db7b74f8c03ec1a952c5e3cc8c"
+      },
+      "21": {
+        "source": "https://rags.ru/gosts/Data/658/65813/23.png",
+        "sha256": "2d7ea0e85299dca4692a04ec4a213b8be6830c06bc03cbf03394459bb2164eb9"
+      }
+    },
+    "amendments": {}
   }
 }
