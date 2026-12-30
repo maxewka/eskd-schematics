@@ -1,0 +1,11 @@
+{
+  "id": "МП-03",
+  "revision": "1",
+  "process": "ПР-7",
+  "process_revision": "1",
+  "snapshot": "ОСТ-2",
+  "previous_order": "МП-01",
+  "items": [
+    {"source": "cable", "designation": "ПРИМЕР.012", "revision": "2", "spec_revision": "2", "units": ["К04"]}
+  ]
+}

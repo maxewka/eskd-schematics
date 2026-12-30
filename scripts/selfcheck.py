@@ -234,6 +234,12 @@ def run(out, native=False, clearance=False, office=False, font=None):
     m=json.loads((out/"mount-verify/checks.json").read_bytes())
     if not m["ok"] or m["planned"]!=dict(pairs=45,closed=4,visual=18,dimensions=60):
         raise ValueError("Проверь монтаж между колодками и план контроля МЭ")
+    script("reels",demo/"reels",out/"reels","--cable",interconnect/"cable",
+           "--loom",interconnect/"loom","--panel",wiring_shop,"--font",face.resolve())
+    cuts=json.loads((out/"reels/checks.json").read_bytes())
+    if (not cuts["ok"] or cuts["pieces"]!=19 or cuts["units"]!=7 or cuts["opened"]!=10 or
+        cuts["printing"]["pages"]!=3 or cuts["records"] is not None):
+        raise ValueError("Проверь потребность в целых заготовках и раскрой бухт")
     script("electromount",demo/"electromount/panel.json",out/"electromount")
     for path in ["device/SB","device/MC","electromount/ME","drawings/PCB/PCB","drawings/PCBA/SB"]:
         document(out/(path+".pdf"),"A3")

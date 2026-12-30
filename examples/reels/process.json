@@ -1,0 +1,13 @@
+{
+  "id": "ПР-7",
+  "revision": "1",
+  "rules": [
+    {"catalog":"КАТ.011", "revision":"1", "code":"П-035-КР", "lots":["Н1"], "one_lot":"нет", "kerf_mm":[0,0], "return_min_mm":100},
+    {"catalog":"КАТ.011", "revision":"1", "code":"П-035-Ч",  "lots":["Н1"], "one_lot":"нет", "kerf_mm":[0,0], "return_min_mm":100},
+    {"catalog":"КАТ.011", "revision":"1", "code":"П-035-С",  "lots":["Н1","Н2"], "one_lot":"нет", "kerf_mm":[0.5,0.1], "return_min_mm":100},
+    {"catalog":"КАТ.011", "revision":"1", "code":"П-035-Б",  "lots":["Н1","Н2"], "one_lot":"нет", "kerf_mm":[0.5,0.1], "return_min_mm":100},
+    {"catalog":"КАТ.012", "revision":"1", "code":"КЭ-4", "lots":["Д1","Д2"], "one_lot":"заказ", "kerf_mm":[1,0.2], "return_min_mm":240},
+    {"catalog":"УЧЕБ.030К", "revision":"1", "code":"ПГ-34Б", "lots":["П1","П2"], "one_lot":"изделие", "kerf_mm":[0,0], "return_min_mm":80},
+    {"catalog":"УЧЕБ.030К", "revision":"1", "code":"ПГ-34С", "lots":["П1","П2"], "one_lot":"изделие", "kerf_mm":[0,0], "return_min_mm":80}
+  ]
+}

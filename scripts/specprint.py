@@ -25,6 +25,34 @@ NOTE_FOR_PRINT={
 }
 
 
+# Keep the amount and its unit on one line in the original 10 mm column.
+# The ordinary fit is unchanged. Wider fonts can have a generous space.
+# Reduce only this space, preserving natural glyph outlines and a visible gap.
+QTY_WIDTH=9.05
+
+
+def quantity_spacing(font,value):
+    message="Количеству с единицей нужна одна строка. Проверь набор и единицы"
+    require(value.isprintable() and value==value.strip(),message)
+
+    def span(t):
+        a,_,b,_=font.bounds(t,2.5)
+        return b-a
+
+    width=span(value)
+    if width<=QTY_WIDTH:
+        return 0
+    require(value.count(" ")==1,message)
+    amount,unit=value.split(" ")
+    space=font.glyph[" "][0]*2.5/font.cap
+    gap=width-span(amount)-span(unit)
+    # 9 mm of ink leaves 0.2 mm clear of the 0.6 mm rules on both sides.
+    # These are local print checks, not a change to the standard form.
+    correction=width-9
+    require(correction<=space/2 and gap-correction>=.75,message)
+    return -correction
+
+
 def dimensions(page):
     bottom,rows=(252,29) if page==1 else (277,32)
     return bottom,rows,(bottom-20)/rows
@@ -40,10 +68,12 @@ def split_record(cells,font):
             value=NOTE_FOR_PRINT.get(value,value)
         width=X[j+1]-X[j]-(2.25 if j in (4,6) else 2)
         if j==5:
-            width=9.05
+            quantity_spacing(font,value)
+            columns.append([value])
+            continue
         lines=None
         # Keep the primary text at 3.5. If required, use a smaller complete
-        # character size for a long code. The amount and unit stay in one column.
+        # character size for a long code.
         for h in (3.5,2.5):
             try:
                 lines=font.wrap(value,width,h)
@@ -51,8 +81,6 @@ def split_record(cells,font):
                 continue
             if lines:
                 break
-        if j==5:
-            require(lines and len(lines)==1,"Количеству с единицей нужна одна строка. Проверь набор и единицы")
         require(lines is not None,f"Не помещается поле «{HEADER[j]}» с текстом {value}")
         columns.append(lines)
     return [tuple(col[i] if i<len(col) else "" for col in columns) for i in range(max(map(len,columns)))]
@@ -110,8 +138,10 @@ def draw(sheet,page,rows):
                 sheet.line((a+b)/2-radius,y+2.35,(a+b)/2+radius,y+2.35,.32)
             elif j in (4,6):
                 sheet.label(a+1.25,y,b-a-2.25,t,left=True)
+            elif j==5:
+                sheet.label((a+b)/2,y,QTY_WIDTH,t,word_space=quantity_spacing(sheet.font,t))
             else:
-                sheet.label((a+b)/2,y,9.05 if j==5 else b-a-2,t)
+                sheet.label((a+b)/2,y,b-a-2,t)
 
 
 def render(data,entries,font_path):
