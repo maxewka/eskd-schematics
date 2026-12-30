@@ -1,0 +1,10 @@
+# Training source sets are bound to their exact bytes in the offline workshop.
+examples/installation/*.json text eol=lf
+examples/installation/*.csv text eol=lf
+examples/interconnect/**/*.csv text eol=lf
+examples/interconnect/**/*.json text eol=lf
+examples/electromount/shop/*.json text eol=lf
+examples/reels/*.csv text eol=lf
+examples/reels/*.json text eol=lf
+examples/station/*.json text eol=lf
+examples/station/*.csv text eol=lf

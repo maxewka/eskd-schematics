@@ -23,6 +23,10 @@ python -B scripts/boardreview.py examples/pcb/board.kicad_pcb ../check-demo --re
 
 Из каталога навыка выполни `python -B scripts/ensure_gost.py`. Он однократно загружает GOST 2.304-81 Type A Slanted 0.7.6 и проверяет SHA-256. [Печать, источник и автономный режим](references/printfont.md).
 
+## Монтаж и кабели
+
+Для [учебного альбома](references/workshop.md) после подготовки шрифта и средств экспорта выполните `python -B scripts/workshop.py ../workshop`. Откройте `../workshop/index.html`. Полная самопроверка ниже отдельно проверяет архив после упаковки.
+
 ## Проверка на небольших примерах
 
 Из каталога навыка выбери нужную команду. В Bash команда mktemp ниже создаёт новую папку для вывода.

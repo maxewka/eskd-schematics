@@ -247,6 +247,13 @@ def run(out, native=False, clearance=False, office=False, font=None):
     if (not cuts["ok"] or cuts["pieces"]!=19 or cuts["units"]!=7 or cuts["opened"]!=10 or
         cuts["printing"]["pages"]!=3 or cuts["records"] is not None):
         raise ValueError("Проверь потребность в целых заготовках и раскрой бухт")
+    script("workshop",out/"workshop","--collect",out,"--font",face.resolve())
+    script("workshop",out/"workshop","--pack",out/"workshop.zip")
+    script("workshop",out/"workshop.zip","--verify")
+    atlas=json.loads((out/"workshop/manifest.json").read_bytes())
+    if (atlas["pages"]!=dict(total=41,originals=40,links=20,formats={"A3":9,"A4":31})
+            or len(atlas["evidence"]["missing"])!=7 or atlas["evidence"]["complete"] is not False):
+        raise ValueError("Проверь оглавление и статус комплектности учебного альбома")
     script("electromount",demo/"electromount/panel.json",out/"electromount")
     for path in ["device/SB","device/MC","electromount/ME","drawings/PCB/PCB","drawings/PCBA/SB"]:
         document(out/(path+".pdf"),"A3")
