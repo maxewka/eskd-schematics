@@ -29,6 +29,28 @@ class SymbolTests(unittest.TestCase):
     def setUpClass(cls):
         cls.library = catalog()
 
+    def test_electrolytic_plates_on_the_correct_terminals(self):
+        # A plus on the drawing of the nonpolar version is insufficient.
+        for key, outlines in (("c", 0), ("c_pol", 0), ("c_el", 1), ("c_el_np", 2)):
+            sym = self.library[key]
+            with self.subTest(key=key):
+                group = ET.fromstring(sym.svg()).find(SVG+"g")
+                plates = group.findall(SVG+"rect")
+                self.assertEqual(len(plates), outlines)
+                self.assertEqual("M-6.5 -5.5 H-3.5" in sym.body, key in ("c_pol", "c_el"))
+                if key == "c_el":
+                    plate = plates[0]
+                    self.assertEqual(float(plate.get("x")), sym.leads["P"][2])
+                    self.assertAlmostEqual(float(plate.get("width")), 1.5)
+                    self.assertAlmostEqual(sym.leads["N"][2] - float(plate.get("x")) -
+                                           float(plate.get("width")), 1.5)
+                    self.assertIn("M1.5 -4 V4", sym.body)
+                    for angle, p in ((0, (-12, 0)), (90, (0, -12)),
+                                     (180, (12, 0)), (270, (0, 12))):
+                        pins = sym.place("C1", angle=angle).pins
+                        self.assertEqual(pins["P"], p)
+                        self.assertEqual(pins["N"], (-p[0], -p[1]))
+
     def test_published_assets(self):
         # Catches stale coordinates or manual changes made only in an exported SVG.
         with tempfile.TemporaryDirectory() as work:

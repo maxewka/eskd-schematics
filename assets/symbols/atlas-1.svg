@@ -82,9 +82,9 @@
 <path d="M171.6 104 L171.6 151" stroke-width="0.2" stroke="#9eafb5"/>
 <text x="210" y="107.906" font-family="Liberation Sans, Arial, sans-serif" font-size="3.9" font-weight="bold" font-style="normal" fill="#143442" stroke="none" text-anchor="middle">Электролитический</text>
 <g id="c_el" data-symbol="c_el" data-status="draft" data-pins-mm="{&quot;P&quot;:[198.0,127.5],&quot;N&quot;:[222.0,127.5]}" transform="translate(210.0 127.5) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
-<path data-port="P" d="M-12 0 L-2.25 0"/>
-<path data-port="N" d="M12 0 L2.25 0"/>
-<rect x="-2.25" y="-4" width="1.5" height="8"/><rect x="0.75" y="-4" width="1.5" height="8"/><path d="M-6.5 -5.5 H-3.5 M-5 -7 V-4"/>
+<path data-port="P" d="M-12 0 L-1.5 0"/>
+<path data-port="N" d="M12 0 L1.5 0"/>
+<rect x="-1.5" y="-4" width="1.5" height="8"/><path d="M1.5 -4 V4"/><path d="M-6.5 -5.5 H-3.5 M-5 -7 V-4"/>
 </g>
 <circle cx="198.0" cy="127.5" r="0.85" fill="#006c65" stroke="none"/><text x="195.5" y="128.606" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="end">P</text><circle cx="222.0" cy="127.5" r="0.85" fill="#006c65" stroke="none"/><text x="224.5" y="128.606" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="start">N</text>
 <text x="176.6" y="149.839" font-family="Liberation Sans, Arial, sans-serif" font-size="3.4" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="start">c_el</text>

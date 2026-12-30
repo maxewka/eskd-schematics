@@ -282,8 +282,11 @@ def passives():
     plus = path("M-6.5 -5.5 H-3.5 M-5 -7 V-4")
     yield Symbol("c", "Конденсатор", rc, pair(.75), plates)
     yield Symbol("c_pol", "Поляризованный", rc, pair(.75, ("P", "N")), plates + plus)
+    # Table 4, item 2a has one outlined plate (P). The dimensioned
+    # illustration in table 6, item 10 shows the non-polar variant.
+    polar = box(-1.5, -4, 1.5, 8) + path("M1.5 -4 V4")
+    yield Symbol("c_el", "Электролитический", rc, pair(1.5, ("P", "N")), polar + plus)
     contours = box(-2.25, -4, 1.5, 8) + box(.75, -4, 1.5, 8)
-    yield Symbol("c_el", "Электролитический", rc, pair(2.25, ("P", "N")), contours + plus)
     yield Symbol("c_el_np", "Неполярный электролит", rc, pair(2.25), contours)
     yield Symbol("c_var", "Переменная ёмкость", rc, pair(.75), plates + arrow(-6, 6, 6, -6, 2.5))
 
