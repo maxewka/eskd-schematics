@@ -1,0 +1,19 @@
+{
+  "designation": "ПРИМЕР.011",
+  "revision": "1",
+  "segments": [
+    {
+      "a": "XP1", "b": "У1", "shape": "round", "diameter_mm": 4,
+      "mount": {"method": "clamp", "intervals_mm": [140, 135], "metal": true, "protection": "liner", "overhang_mm": 2}
+    },
+    {
+      "a": "У1", "b": "XS2", "shape": "round", "diameter_mm": 3.2,
+      "bend": {"inner_mm": 18, "at_installation": true, "tied_here": false, "protection": "tube"}
+    },
+    {
+      "a": "У1", "b": "XS3", "shape": "round", "diameter_mm": 3.2,
+      "mount": {"method": "glue", "intervals_mm": [40, 45, 50], "seam_mm": 6, "groove": false, "auxiliary": false},
+      "tails": [{"section_mm2": 0.35, "intervals_mm": [50]}]
+    }
+  ]
+}

@@ -326,5 +326,87 @@
       }
     },
     "amendments": {}
+  },
+  "ГОСТ 23586-96": {
+    "source": "https://rags.ru/gosts/gost/8477/",
+    "reviewed": "2026-12-30",
+    "note": "Переиздание июня 2003 г. ИУС 12-2001 касается предисловия. Приложения А и Б рекомендательные. В табл. 4 между 20 и 25 мм отсутствует строка для однозначного выбора.",
+    "identity": {
+      "cover": {
+        "source": "https://rags.ru/gosts/Data/84/8477/0.png",
+        "sha256": "e59e11c535731bec24acb554b9d2eb66df13b11c1a64544ef4c731fe78ff3c45"
+      },
+      "edition": {
+        "source": "https://rags.ru/gosts/Data/84/8477/1.png",
+        "sha256": "4b0db1f69b9a5eb668b61eed5fa894f1408ef6041097e62d45e0d1c7868c26c4"
+      }
+    },
+    "pages": {
+      "1": {
+        "source": "https://rags.ru/gosts/Data/84/8477/2.png",
+        "sha256": "7034fcbb4364d56188f5d8b1ff9d623a195181f2a87a9b80d3f14d52b4db233b"
+      },
+      "2": {
+        "source": "https://rags.ru/gosts/Data/84/8477/3.png",
+        "sha256": "b85cbec29971b4c569b4fd8043964ed727f37a6dfa493566c714f58a7ff671b4"
+      },
+      "3": {
+        "source": "https://rags.ru/gosts/Data/84/8477/4.png",
+        "sha256": "faa12bbbd8805d50b3cdb237e8b0f2383876704ba7f9b6c519435e61202e60d4"
+      },
+      "4": {
+        "source": "https://rags.ru/gosts/Data/84/8477/5.png",
+        "sha256": "50fd080e1222050a6c6e6df41ba193345a87530b127a98cf018cbe42f9f3ef2b"
+      },
+      "5": {
+        "source": "https://rags.ru/gosts/Data/84/8477/6.png",
+        "sha256": "715a7ade761ff1a4e9478d26fe242515eed7129eda62c1e1cd58a7c80dd2608f"
+      },
+      "6": {
+        "source": "https://rags.ru/gosts/Data/84/8477/7.png",
+        "sha256": "3ce11bdade7ddc1348af13e160cd1611424548ed0396fc8bb9c6c041564b3d70"
+      },
+      "7": {
+        "source": "https://rags.ru/gosts/Data/84/8477/8.png",
+        "sha256": "934ce4aa9d1b5334d0a04d1a0248f55cb9bde6952edae7e2a78b10d6e9c61c47"
+      },
+      "8": {
+        "source": "https://rags.ru/gosts/Data/84/8477/9.png",
+        "sha256": "c2b658a7d681f6a9d0416ecb357857624a2ff042829b2f838198b5ce9b1b1336"
+      },
+      "9": {
+        "source": "https://rags.ru/gosts/Data/84/8477/10.png",
+        "sha256": "d6e9f3c9ce93590ff5fdfebb6fc8eac3f71ca14497ac558fd929afa30eebebf9"
+      },
+      "10": {
+        "source": "https://rags.ru/gosts/Data/84/8477/11.png",
+        "sha256": "47ab4be80c3f8841f56db9134328c975e3d899cf08e87aa87756957426353d8c"
+      },
+      "11": {
+        "source": "https://rags.ru/gosts/Data/84/8477/12.png",
+        "sha256": "e89bce1573a7aedee01f09ef164af8f536807d91f6c2ff7a79401137d343103b"
+      },
+      "12": {
+        "source": "https://rags.ru/gosts/Data/84/8477/13.png",
+        "sha256": "f065e2339200e5a70c38a6b1a726cd63cfb6e1a6560a5e2fe2f9f7310744219d"
+      },
+      "13": {
+        "source": "https://rags.ru/gosts/Data/84/8477/14.png",
+        "sha256": "44d5643386eb13e7a2ebff9e21e31739907cf6839fb142640218d20ecdcae3d1"
+      },
+      "14": {
+        "source": "https://rags.ru/gosts/Data/84/8477/15.png",
+        "sha256": "d5fb2c7e0098017496a072fcf2748ae5b90ff78a679ef25a40c716a4fe32e252"
+      }
+    },
+    "amendments": {
+      "ИУС 12-2001": {
+        "source": "https://rags.ru/gosts/Data/67/6762/0.png",
+        "sha256": "3055516a5b06396046e16b79ba9305dea71341f8e425276df465a431322fab21",
+        "clauses": [
+          "Предисловие"
+        ]
+      }
+    }
   }
 }

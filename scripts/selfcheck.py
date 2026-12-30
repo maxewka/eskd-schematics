@@ -67,6 +67,7 @@ def run(out, native=False, clearance=False, office=False, font=None):
     script("normatlas","--audit")
     script("pcb_limits",demo/"pcb"/"limits.json")
     script("requisites",demo/"requisites.json","--title",demo/"title.json")
+    script("loom_limits",demo/"interconnect/limits.json","--loom",demo/"interconnect/loom")
     script("normview",out/"ESKD.html","--audit")
     script("ugocheck","--svg",demo/"rc-checked.svg","--map",demo/"rc-ugo.json")
     script("codes","--pe3",demo/"rlc/PE3.csv")
