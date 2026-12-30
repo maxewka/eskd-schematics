@@ -198,6 +198,13 @@ def run(out, native=False, clearance=False, office=False, font=None):
     if (not station_data["ok"] or len(station_data["observations"]["dimensions"])!=24 or
         len(station_data["routing"]["phases"])!=3 or len(station_data["drawing"]["pages"])!=2):
         raise ValueError("Проверь монтажный чертёж, замеры и ход разъёмов")
+    overlay_args=("--cable",interconnect/"cable","--font",face.resolve())
+    script("panel_template",station,out/"overlay",*overlay_args)
+    script("panel_template",station,out/"overlay-verify",*overlay_args,"--verify",out/"overlay")
+    panel=json.loads((out/"overlay-verify/checks.json").read_bytes())
+    if (not panel["ok"] or panel["paper"] is not None or panel["dxf"]["closed_contours"]!=5 or
+        panel["print"]["scale"]!=1 or panel["source_id"]!=json.loads((out/"overlay/checks.json").read_bytes())["source_id"]):
+        raise ValueError("Проверь наложение 1:1 и замкнутые контуры панели")
     script("e5",station,out/"station-e5","--cable",interconnect/"cable","--print-svg")
     document(out/"station-e5/E5.pdf","A3","E3","1")
     external=json.loads((out/"station-e5/checks.json").read_bytes())
