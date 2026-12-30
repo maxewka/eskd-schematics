@@ -8,6 +8,8 @@ examples/reels/*.csv text eol=lf
 examples/reels/*.json text eol=lf
 examples/station/*.json text eol=lf
 examples/station/*.csv text eol=lf
+examples/pcb/board.kicad_pcb text eol=lf
+examples/pcba/assembly.json text eol=lf
 
 # Public catalogue tables have byte-level checksums.
 references/atlas/*.csv text eol=lf

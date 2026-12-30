@@ -102,6 +102,22 @@ class ReferenceExport(unittest.TestCase):
         self.assertIn("function smtPicture(",html)
         self.assertNotIn("/* smt-tools */",html)
 
+    def test_pth_sources_and_two_axes_of_table(self):
+        tht=self.data["tht"]
+        self.assertEqual(tht["standard"],"ГОСТ Р МЭК 61191-3-2019")
+        for letter,key,title,unit,values,code in tht["criteria"]:
+            self.assertEqual(len(values),3)
+            self.assertIn(code,tht["keys"])
+            self.assertEqual(self.data["cards"][code]["clause"],"табл.1")
+        self.assertEqual(tht["criteria"][0][4],(None,180,270))
+        self.assertEqual(tht["criteria"][2][4],(270,270,330))
+        self.assertEqual(tht["projection"],(2.5,2.5,1.5))
+        for key in tht["keys"]:
+            self.assertEqual(self.data["cards"][key]["standard"],tht["standard"])
+        html=view.render(self.data)
+        self.assertIn("function thtAdvice(",html)
+        self.assertNotIn("/* tht-tools */",html)
+
     def test_json_is_inert_and_no_network_clients(self):
         probe = {'s': '</script><img src="x" onerror="alert(1)"> & \u2028 \u2029'}
         encoded = view.as_script(probe)

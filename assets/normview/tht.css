@@ -1,0 +1,33 @@
+.assembly-tabs{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:8px;margin:0 0 16px}
+.th-rings{display:block;width:100%;max-height:172px;fill:var(--ink);font:600 16px Arial,sans-serif;text-anchor:middle;margin:16px 0 0}
+.th-legend{color:var(--muted);font-size:13px;margin:6px 0 14px}
+.th-table{grid-template-columns:1.55fr 1fr 1fr;font-size:14px}
+.th-table>*{padding:9px 8px}
+.th-table b:nth-last-child(-n+3){background:none}
+.th-table span.th-review{background:var(--light);color:var(--amber)}
+.th-table span.th-neutral{color:var(--muted)}
+.th-form{background:var(--fog);border-radius:8px;padding:14px;font-size:14px}
+.th-form p{margin:8px 0 0}
+.th-form h3{margin:0;font-size:17px}
+.th-hidden{position:absolute;height:1px;width:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media screen and (max-width:480px){
+ .assembly-tabs{gap:5px}.assembly-tabs button{font-size:13px;padding:8px 9px}
+ .th-table{font-size:12px;grid-template-columns:1.5fr 1fr 1.05fr}.th-table>*{padding:8px 4px}
+}
+@media print{.assembly-tabs{display:none}.th-rings{max-height:110px}.th-table{font-size:10pt}.th-table>*{padding:6px 4px}.th-form{break-inside:avoid}}
+
+@media print{
+ main:has(#smt:not([hidden])){padding:5mm 7mm}
+ #smt .top{margin:0 0 8px}#smt .top h1{font-size:18pt;margin-bottom:3px}
+ #smt .top p,#smt .pcnotes,#smt .pcwarning,#smt .th-legend,#smt .th-form p{font-size:9pt;line-height:1.28;margin:6px 0}
+ #smt .pcgrid h2{font-size:12pt}#smt .card{padding:8px;margin:6px 0}
+ #smt .pcfields{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px 10px;margin-top:8px}
+ #smt .pcfields label{font-size:8pt;gap:3px}
+ #smt .pcfields .full{grid-column:span 2}
+ #smt .pcfields select,#smt .pcfields input{font-size:9pt;height:22px;line-height:1.1;padding:2px 6px}
+ #smt .sm-table{font-size:10pt}#smt .sm-table>*{padding:5px 7px}
+ #smt .sm-drawing{max-height:225px;margin:6px 0}
+ #smt .th-rings{margin:6px 0;max-height:120px}
+ #smt .th-form{padding:7px 10px}#smt .th-form h3{font-size:11pt}
+ #smt .pcnotes:has(+.controls){display:none}
+}

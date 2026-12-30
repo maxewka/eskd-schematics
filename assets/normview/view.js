@@ -366,6 +366,7 @@ function openModal(kind,key="",back=false){
 /* pcb-tools */
 /* loom-tools */
 /* smt-tools */
+/* tht-tools */
 
 function changeTab(k, hash=false){
  if($("detail").open)$("detail").close();
@@ -378,7 +379,7 @@ function changeTab(k, hash=false){
  $(k).innerHTML=({home,list:catalog,profiles,symbols,pcb,smt,loom,chosen})[k]();
  if(k==="pcb")pcbCompute();
  if(k==="loom")loomCompute();
- if(k==="smt")smtCompute();
+ if(k==="smt")assemblyCompute();
  if(k==="list"||k==="chosen")results();
  if(k==="symbols")gallery();
  if(k==="profiles"){

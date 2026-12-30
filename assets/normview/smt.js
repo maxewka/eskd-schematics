@@ -7,12 +7,13 @@ function smtInitial(){
 }
 let smtValues=smtInitial(),smtJob=null;
 function smt(){
+ if(assemblyMode==="tht")return tht();
  const input=(key,title,options)=>`<label class="${options?"full":""}">${title}${options?
    `<select id="sm-${key}" data-sm="${key}">${opts(options,smtValues[key])}</select>`:
    `<input id="sm-${key}" data-sm="${key}" maxlength="18" inputmode="decimal" autocomplete="off" value="${esc(smtValues[key])}">`}</label>`;
  const pair=(a,x,b,y)=>input(a+"_mm",x)+input(b+"_mm",y);
  return head("Посадка чипа до пайки",`${go(db.smt.standard)} · Два прямоугольных торцевых контакта. Все размеры в миллиметрах.`)+
-   `<div class="pcgrid">
+   assemblyTabs()+`<div class="pcgrid">
       <div class="card">
         <div class="split"><h2>Геометрия</h2><button class="link" data-smtask="reset">Вернуть пример</button></div>
         <div class="pcfields">

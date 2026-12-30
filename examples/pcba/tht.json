@@ -1,0 +1,147 @@
+{
+  "standard": "ГОСТ Р МЭК 61191-3-2019",
+  "board_sha256": "f84e883a3b0afd4915b9010ba3f86653bb9bed2e4608cf9e81809f3d18798e1a",
+  "plan_sha256": "49a52caccbf1b689ef3f2c130942f64544914b9e1c3547cb659897dbecb18d76",
+  "board_revision": "A",
+  "product_class": "B",
+  "basis": "Учебный пример группы B. Допуски и результаты заданы для проверки алгоритма.",
+  "sample": "ДЕМО-01",
+  "joints": [
+    {
+      "ref": "J1",
+      "position": "XT1",
+      "pin": "1",
+      "net": "VCC",
+      "process": "THT",
+      "component_side": "F",
+      "feed_side": "B",
+      "shape": "straight",
+      "dimensional_basis": "default",
+      "visible": true,
+      "projection_mm": [
+        1.3,
+        1.5
+      ],
+      "record": "Модель соединения 1. Измерений реального изделия нет.",
+      "exit_deg": [
+        225,
+        245
+      ],
+      "fill_pct": [
+        78,
+        86
+      ],
+      "feed_deg": [
+        330,
+        350
+      ],
+      "exit_land_pct": 20,
+      "feed_land_pct": [
+        80,
+        88
+      ]
+    },
+    {
+      "ref": "J1",
+      "position": "XT1",
+      "pin": "2",
+      "net": "GND",
+      "process": "THT",
+      "component_side": "F",
+      "feed_side": "B",
+      "shape": "straight",
+      "dimensional_basis": "default",
+      "visible": true,
+      "projection_mm": [
+        1.3,
+        1.5
+      ],
+      "record": "Модель соединения 2. Измерений реального изделия нет.",
+      "exit_deg": [
+        225,
+        245
+      ],
+      "fill_pct": [
+        78,
+        86
+      ],
+      "feed_deg": [
+        330,
+        350
+      ],
+      "exit_land_pct": 20,
+      "feed_land_pct": [
+        80,
+        88
+      ]
+    },
+    {
+      "ref": "J2",
+      "position": "XP1",
+      "pin": "1",
+      "net": "OUT",
+      "process": "THR",
+      "component_side": "F",
+      "feed_side": "F",
+      "shape": "straight",
+      "dimensional_basis": "default",
+      "visible": true,
+      "projection_mm": [
+        0.95,
+        1.05
+      ],
+      "record": "Модель соединения 3. Измерений реального изделия нет.",
+      "exit_deg": [
+        225,
+        245
+      ],
+      "fill_pct": [
+        78,
+        86
+      ],
+      "feed_deg": [
+        330,
+        350
+      ],
+      "exit_land_pct": 20,
+      "feed_land_pct": [
+        80,
+        88
+      ]
+    },
+    {
+      "ref": "J2",
+      "position": "XP1",
+      "pin": "2",
+      "net": "GND",
+      "process": "THR",
+      "component_side": "F",
+      "feed_side": "F",
+      "shape": "straight",
+      "dimensional_basis": "default",
+      "visible": true,
+      "projection_mm": [
+        0.95,
+        1.05
+      ],
+      "record": "Модель соединения 4. Измерений реального изделия нет.",
+      "exit_deg": [
+        225,
+        245
+      ],
+      "fill_pct": [
+        78,
+        86
+      ],
+      "feed_deg": [
+        330,
+        350
+      ],
+      "exit_land_pct": 20,
+      "feed_land_pct": [
+        80,
+        88
+      ]
+    }
+  ]
+}

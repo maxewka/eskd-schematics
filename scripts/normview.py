@@ -15,6 +15,7 @@ import norms
 import pcb_limits
 import loom_limits
 import smt_fit
+import tht
 import ugocheck
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -95,6 +96,8 @@ def dataset():
                 loom=dict(standard=loom_limits.STANDARD, ranges=loom_limits.RANGES,
                           table=loom_limits.TABLE, scope=loom_limits.SCOPE),
                 smt=dict(standard=smt_fit.STANDARD,scope=smt_fit.SCOPE,keys=smt_fit.SOURCES),
+                tht=dict(standard=tht.STANDARD,scope=tht.SCOPE,keys=tht.SOURCES,
+                         criteria=tht.CRITERIA,projection=tht.PROTRUSION,labels=tht.LABELS),
                 statuses={k: sorted(v) for k, v in atlas.STATES.items() if k != 'all'})
 
 
@@ -108,12 +111,12 @@ def as_script(content):
 def render(content):
     base = (ASSETS / 'index.html').read_text(encoding='utf-8')
     js = (ASSETS / 'view.js').read_text(encoding='utf-8')
-    for tool in ('pcb','loom','smt'):
+    for tool in ('pcb','loom','smt','tht'):
         marker = f'/* {tool}-tools */'
         if js.count(marker) != 1:
             raise ValueError('Проверь место вставки расчёта '+tool)
         js = js.replace(marker, (ASSETS / (tool+'.js')).read_text(encoding='utf-8'))
-    css = ('style.css', 'pcb.css', 'loom.css', 'smt.css')
+    css = ('style.css', 'pcb.css', 'loom.css', 'smt.css', 'tht.css')
     parts = {'CSS': '\n'.join((ASSETS / name).read_text(encoding='utf-8') for name in css),
              'CODE': js, 'DATA': as_script(content)}
     if sorted(re.findall(r'@@([A-Z]+)@@', base)) != sorted(parts):
