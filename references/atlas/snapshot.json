@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-30",
+  "source": "https://nd.gostinfo.ru",
+  "headings": {
+    "29": 3018,
+    "31": 1376,
+    "33": 1249
+  },
+  "editions": 11390,
+  "groups": 114,
+  "records": 11340,
+  "series": 282,
+  "eskd": 273,
+  "hashes": {
+    "groups.csv": "dbad1251afe50909027d654b1a0d44a2dbba7eb0db14dd781f7118e52bfcc39a",
+    "editions.csv": "4e7d687100118d1e62f118e0be038a9f122dd181df6a914463b02b38f496a391"
+  }
+}

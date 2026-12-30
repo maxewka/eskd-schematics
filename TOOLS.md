@@ -170,6 +170,17 @@ python -B scripts/visualaudit.py "$OUT/with-cad/E3.pdf" "$OUT/layout" --position
 3. Для поиска, чтения состава, проверки связности, подготовки CSV и генерации простого SVG достаточно Python 3.10+. Для полной сборки в выбранном окружении выполни `python -m pip install -r requirements.txt`. Для Э1–Э4, чертежей и экспорта атласа нужен Inkscape CLI. Для редактируемого ПЭ3 установи openpyxl из requirements.txt. Для электрического оригинала используй совместимую версию KiCad CLI. Для сборки без установки из сети подойдут заранее подготовленные зависимости.
 4. Для воспроизведения образцов установи OSIFont Regular и Italic в системе. На Linux проверь `fc-match osifont` и `fc-match "osifont:style=Italic"`. В примерах SVG высота прописной Н рассчитана по метрике 1511/2048. Для другой гарнитуры адаптируй метрику. Для печатных таблиц и графиков можно передать TTF через --font. Проверь наличие кириллицы и разрешение на встраивание.
 
+## Подбор ГОСТ и пробелы
+
+[Широкий указатель](references/normatlas.md) позволяет поиск по частям обозначения, названию, группам ОКС и глубине разбора. Сначала определи изделие и предмет проверки.
+
+~~~bash
+python -B scripts/normatlas.py --scope eskd --matrix
+python -B scripts/normatlas.py --scope electronics --matrix
+python -B scripts/normatlas.py --oks 31.180 --level gap
+python -B scripts/normatlas.py --standard 61191-3
+~~~
+
 ## Проверки
 
 ```bash
