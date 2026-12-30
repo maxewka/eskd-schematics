@@ -1,0 +1,141 @@
+{
+  "organization": "Учебный пример",
+  "revision": "1",
+  "source": "ПРИМЕР.010Э4",
+  "source_revision": "2",
+  "group": "1",
+  "catalog_revision": "1",
+  "designation": "ПРИМЕР.012",
+  "name": "Кабель датчика",
+  "mass_g": 71,
+  "kind": "Кабель",
+  "catalog": "КАТ.012",
+  "layout": [
+    "XP4",
+    "XS5"
+  ],
+  "ports": {
+    "XP4": {
+      "pos": 1,
+      "contact": 3,
+      "key": "справа",
+      "view": [
+        [
+          "2",
+          "1"
+        ],
+        [
+          "4",
+          "3"
+        ]
+      ],
+      "spare_pins": [
+        "4"
+      ],
+      "strip": [
+        3,
+        0.2
+      ],
+      "allowance": [
+        26,
+        34
+      ]
+    },
+    "XS5": {
+      "pos": 2,
+      "contact": 4,
+      "key": "низ",
+      "view": [
+        [
+          "4",
+          "3"
+        ],
+        [
+          "2",
+          "1"
+        ]
+      ],
+      "spare_pins": [
+        "4"
+      ],
+      "strip": [
+        3,
+        0.2
+      ],
+      "allowance": [
+        26,
+        34
+      ]
+    }
+  },
+  "segments": [
+    {
+      "a": "XP4",
+      "b": "XS5",
+      "length": [
+        500,
+        2
+      ]
+    }
+  ],
+  "wrap": [],
+  "wires": [
+    {
+      "no": 1,
+      "mark": "1",
+      "a": "XP4:1",
+      "b": "XS5:2",
+      "color": "Б",
+      "core": "1"
+    },
+    {
+      "no": 2,
+      "mark": "2",
+      "a": "XP4:2",
+      "b": "XS5:1",
+      "color": "К",
+      "core": "2"
+    },
+    {
+      "no": 3,
+      "mark": "3",
+      "a": "XP4:3",
+      "b": "XS5:3",
+      "color": "С",
+      "core": "3"
+    }
+  ],
+  "cable": {
+    "pos": 5,
+    "blank": [
+      560,
+      1
+    ],
+    "jackets": {
+      "XP4": [
+        23,
+        1
+      ],
+      "XS5": [
+        23,
+        1
+      ]
+    },
+    "shield": {
+      "XP4": {
+        "action": "корпус",
+        "pos": 6
+      },
+      "XS5": {
+        "action": "изолировать",
+        "pos": 7
+      }
+    },
+    "spares": {
+      "4": {
+        "XP4": 8,
+        "XS5": 8
+      }
+    }
+  }
+}

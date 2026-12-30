@@ -1,0 +1,126 @@
+{
+  "code": "КАТ.011",
+  "revision": "1",
+  "items": {
+    "В-6": {
+      "type": "housing",
+      "face": [
+        [
+          "1",
+          "2",
+          "3"
+        ],
+        [
+          "4",
+          "5",
+          "6"
+        ]
+      ],
+      "key": "верх",
+      "turn": "вертикаль",
+      "contacts": [
+        "Ш-1"
+      ],
+      "envelope_mm": [
+        36,
+        20
+      ],
+      "entry_for": "изолированный провод",
+      "entry_mm": [
+        1.1,
+        1.8
+      ],
+      "jacket_mm": [
+        0,
+        0
+      ]
+    },
+    "Р-2": {
+      "type": "housing",
+      "face": [
+        [
+          "2",
+          "1"
+        ]
+      ],
+      "key": "верх",
+      "turn": "вертикаль",
+      "contacts": [
+        "Г-1"
+      ],
+      "envelope_mm": [
+        28,
+        16
+      ],
+      "entry_for": "изолированный провод",
+      "entry_mm": [
+        1.1,
+        1.8
+      ],
+      "jacket_mm": [
+        0,
+        0
+      ]
+    },
+    "Ш-1": {
+      "type": "contact",
+      "section": [
+        0.2,
+        0.5
+      ],
+      "insulation": [
+        1.1,
+        1.8
+      ],
+      "strip": [
+        2.7,
+        3.3
+      ],
+      "tool": "К-10, матрица 1"
+    },
+    "Г-1": {
+      "type": "contact",
+      "section": [
+        0.2,
+        0.5
+      ],
+      "insulation": [
+        1.1,
+        1.8
+      ],
+      "strip": [
+        2.7,
+        3.3
+      ],
+      "tool": "К-10, матрица 2"
+    },
+    "П-035-КР": {
+      "type": "wire",
+      "section": 0.35,
+      "diameter": 1.5,
+      "color": "КР"
+    },
+    "П-035-Ч": {
+      "type": "wire",
+      "section": 0.35,
+      "diameter": 1.5,
+      "color": "Ч"
+    },
+    "П-035-С": {
+      "type": "wire",
+      "section": 0.35,
+      "diameter": 1.5,
+      "color": "С"
+    },
+    "П-035-Б": {
+      "type": "wire",
+      "section": 0.35,
+      "diameter": 1.5,
+      "color": "Б"
+    },
+    "Л-8": {
+      "type": "tape",
+      "width": 8
+    }
+  }
+}

@@ -1,0 +1,136 @@
+{
+  "code": "КАТ.012",
+  "revision": "1",
+  "items": {
+    "ВЭ-4": {
+      "type": "housing",
+      "face": [
+        [
+          "1",
+          "2"
+        ],
+        [
+          "3",
+          "4"
+        ]
+      ],
+      "key": "слева",
+      "turn": "вертикаль",
+      "contacts": [
+        "Ш-2"
+      ],
+      "envelope_mm": [
+        44,
+        22
+      ],
+      "entry_for": "оболочка кабеля",
+      "entry_mm": [
+        5,
+        6.5
+      ],
+      "jacket_mm": [
+        21,
+        26
+      ]
+    },
+    "РЭ-4": {
+      "type": "housing",
+      "face": [
+        [
+          "2",
+          "1"
+        ],
+        [
+          "4",
+          "3"
+        ]
+      ],
+      "key": "верх",
+      "turn": "горизонталь",
+      "contacts": [
+        "Г-2"
+      ],
+      "envelope_mm": [
+        44,
+        22
+      ],
+      "entry_for": "оболочка кабеля",
+      "entry_mm": [
+        5,
+        6.5
+      ],
+      "jacket_mm": [
+        21,
+        26
+      ]
+    },
+    "Ш-2": {
+      "type": "contact",
+      "section": [
+        0.2,
+        0.5
+      ],
+      "insulation": [
+        1.1,
+        1.8
+      ],
+      "strip": [
+        2.7,
+        3.3
+      ],
+      "tool": "К-20, матрица 1"
+    },
+    "Г-2": {
+      "type": "contact",
+      "section": [
+        0.2,
+        0.5
+      ],
+      "insulation": [
+        1.1,
+        1.8
+      ],
+      "strip": [
+        2.7,
+        3.3
+      ],
+      "tool": "К-20, матрица 2"
+    },
+    "КЭ-4": {
+      "type": "cable",
+      "section": 0.25,
+      "diameter": 5.6,
+      "core_diameter": 1.2,
+      "colors": {
+        "1": "Б",
+        "2": "К",
+        "3": "С",
+        "4": "З"
+      },
+      "shielded": true,
+      "bend_static": 35
+    },
+    "З-4": {
+      "type": "bond",
+      "diameter": [
+        5,
+        6.2
+      ],
+      "housing": "ВЭ-4"
+    },
+    "И-6": {
+      "type": "sleeve",
+      "diameter": [
+        5.3,
+        6.5
+      ]
+    },
+    "И-2": {
+      "type": "sleeve",
+      "diameter": [
+        1.1,
+        1.5
+      ]
+    }
+  }
+}
