@@ -5,6 +5,68 @@ the original publication before changing a control, even on PDF reflow.
 """
 
 SOURCES = {
+    "ГОСТ 2.123-93": ("59125ba1b8145be45265aca41afdfda19960a3352da8ac5506c0dd9cb29c9a7c", """
+B-Automation|!1|3|Плата
+B-CadBase|!3.2|3|Плата
+B-Production|!3.3|3|Плата
+B-Agreement|!3.4|4|Плата
+B-Certified|+3.5|4|Плата
+B-CadTable|>4.1|4|Плата
+B-Additions|+4.2|4|Плата
+B-Software|+4.3|4|Плата
+B-AutoTest|+4.4|4|Плата
+B-VN|!4.5|4|Плата
+B-VNLimit|+4.5|4|Плата
+B-VNLocation|!4.6|4|Плата
+B-SetLocation|!4.7|4|Плата
+B-Constant|+4.8|4|Плата
+B-Variable|+4.9|4|Плата
+B-CadSheets|!4.10|5|Плата
+B-CrossRef|!4.10|5|Плата
+B-CadAssembly|!табл.1|5 6|Плата
+B-DrillTable|!табл.1|6|Плата
+B-CadT1|!табл.1|6|Плата
+B-CadT2|!табл.1|6|Плата
+B-CadT3|!табл.1|6|Плата
+B-CadT4|!табл.1|6|Плата
+B-BaseSpec|!4.11|6|Плата
+B-BothDrawings|!4.12|6|Плата
+B-GroupDoc|+4.13|7|Плата
+B-CadExample|>4.14|7|Плата
+"""),
+    "ГОСТ 2.417-91": ("96a94e668da30cf4ad895801ed5aff6385d3c49588ec6f5b0ba70ac9557ed2a5", """
+B-Scope|!1|2|Плата
+B-Name|!3|2|Плата
+B-Flex|!4|2|Плата
+B-Layers|!5|2|Плата
+B-Dimensions|!7|2 3|Плата
+B-Numbering|!8|3|Плата
+B-SkipGrid|+9|3|Плата
+B-GridView|!10|3|Плата
+B-GridStep|>11|3|Плата
+B-Origin|!12|3|Плата
+B-Round|+13|3|Плата
+B-Radial|!14|3|Плата
+B-Polar|!15|3|Плата
+B-Simplified|+16|3|Плата
+B-Keepout|!17|3|Плата
+B-PartialView|+18|3 4|Плата
+B-Pad|!19|4|Плата
+B-PadSymbol|+19|4|Плата
+B-HoleMark|!20|4|Плата
+B-HoleTable|!21|4|Плата
+B-Oneline|!22|4|Плата
+B-Twoline|+22|4|Плата
+B-Hatch|+23|4|Плата
+B-Pattern|+24|4|Плата
+B-OnlyDrawing|+25|4|Плата
+B-MissingInfo|!26|4|Плата
+B-SharedTerms|+27|4|Плата
+B-Marking|!29|4|Плата
+B-NoCopper|+30|4|Плата
+B-Carrier|!30|4|Плата
+B-Completeness|>31|4|Плата
+"""),
     "ГОСТ 2.721-74": ("7959b7db0b1f74c81a3dde10dc729104ddee179685d34e0f28c0e84127e423eb", """
 U-Test|!табл.6а, п.7|11|Э3 УГО
 U-Earth|!табл.6б, п.1|11|Э3 УГО
