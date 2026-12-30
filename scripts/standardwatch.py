@@ -15,7 +15,7 @@ import os
 import re
 import tempfile
 
-from norms import ROOT, REF, database
+from norms import ROOT, REF, search_database as database
 
 HOST = 'https://protect.gost.ru'
 CARD = r'/(?:gost|rst)/details/[a-fA-F0-9-]{36}'
@@ -885,7 +885,7 @@ def review_plan(rows, cards, issues):
             reasons.append('candidate')
         if not reasons:
             continue
-        affected = [{k: cards[rule][k] for k in ('id', 'clause', 'pages')}
+        affected = [{k: cards[rule][k] for k in ('id', 'clause', 'pages', 'print_pages') if k in cards[rule]}
                     for rule in row.get('rules', ())]
         review.append(dict(name=name, reasons=reasons, changed_fields=sorted(changes),
                            candidates=sorted(row.get('candidates', {})),

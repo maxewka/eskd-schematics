@@ -83,7 +83,48 @@ def norm(text):
 
 # A number in an explanation, a neighbouring clause or even a file hash
 # must never outrank the clause actually supported by a card.
-STANDARD = re.compile(r'(?<![\w.])(гост (?:р )?)?(\d+\.\d{3})(-\d{2,4})?(?![\w.-])')
+_GOST = r'гост (?:р )?(?:(?:мэк|iec|исо|iso|cispr|сиспр) )?'
+# A short number like 7.32 or 11 may also be a clause. Require the prefix
+# or a year in that case. A part number in IEC 61000-4-3 is not a year.
+_BODY = r'\d+(?:[.]\d+)*(?:-(?:\d+[a-z]?|db))*?'
+_YEAR = r'-(?:\d{4}|\d{2})'
+STANDARD = re.compile(
+    r'(?<![\w.-])(?:'
+    r'(?P<prefix>' + _GOST + r'|р |(?:мэк|iec|исо|iso|cispr|сиспр) )(?P<code>' + _BODY
+    + r')(?P<year>' + _YEAR + r')?'
+    + r'|(?P<number>' + _BODY + r')(?P<dated>' + _YEAR + r')'
+    + r'|(?P<short>\d+\.\d{3}|\d{4,5})'
+    + r')(?![\w.-])')
+
+
+def matches_edition(source, designation):
+    """Constrain edition, national prefix and series, including adoption of IEC."""
+    edition = STANDARD.fullmatch(norm(designation))
+    if not edition:
+        return False
+    label = source['prefix']
+    if label and not label.startswith('гост ') and label != 'р ':
+        label = 'гост ' + label
+    code = source['code'] or source['number'] or source['short']
+    year = source['year'] or source['dated']
+    return (code == edition['code'] and (not label or label == edition['prefix'])
+            and (not year or year == edition['year']))
+
+
+def split_reference(query):
+    """Only at an edge. A range like пп. 5.3.27–29 may precede the edition."""
+    for candidate in STANDARD.finditer(query):
+        if candidate.start() and candidate.end() != len(query):
+            continue
+        if candidate.start() and not candidate['prefix']:
+            lead = query[:candidate.start()].rstrip()
+            if (not lead or re.search(r'(?:^|[\s,.])(?:п\.?\s*п?|пункт(?:ы|ов)?|поз(?:иция)?|табл(?:ица)?|разд(?:ел)?)\.?$', lead)
+                    or (candidate['number'] and not re.fullmatch(r'\d+\.\d{3}|\d{4,5}(?:-\d+)*', candidate['number']))):
+                continue
+        return candidate, (query[:candidate.start()] + query[candidate.end():]).strip(' ,:')
+    return None, query
+
+
 CLAUSE = re.compile(r'(?:(?:п(?:ункт)?|разд(?:ел)?)\.?\s*)?((?:[а-я]\.)?\d+(?:\.\d+)*)')
 TABLE = re.compile(r'табл(?:ица)?\.?\s*(\d+(?:\.\d+)*[а-я]?)')
 
@@ -106,11 +147,7 @@ def table_scope(query):
 
 def by_reference(cards, query):
     """Return None for a topic search and an empty list for a missing reference."""
-    source = STANDARD.search(query)
-    if source and (source.start() == 0 or source.end() == len(query)):
-        query = (query[:source.start()] + query[source.end():]).strip(' ,:')
-    else:
-        source = None
+    source, query = split_reference(query)
     table, tail = table_scope(query)
     child = False
     if annex := ANNEX.fullmatch(query):
@@ -145,22 +182,30 @@ def by_reference(cards, query):
             variant = child and reference.startswith(clause) and re.fullmatch('[а-я]', reference[len(clause):])
             if not (in_table or variant):
                 continue
-        if source:
-            edition = STANDARD.fullmatch(norm(row['standard']))
-            if not edition or any(a and a != b for a, b in zip(source.groups(), edition.groups())):
-                continue
+        if source and not matches_edition(source, row['standard']):
+            continue
         hits.append(row)
     return hits
+
+
+def at_locator(cards, locator):
+    """Match the same exact location for a printed edition and an indexed PDF."""
+    if not locator:
+        return []
+    kind, term = locator
+    number = norm(term)
+    if kind == 'clause':
+        if number.startswith(('табл.', 'прил.', 'поз.')):
+            return []
+        return [r for r in cards.values() if norm(r['clause']) == number]
+    prefix = {'table':'табл.', 'position':'поз.', 'annex':'прил. '}.get(kind)
+    return (by_reference(cards, prefix + number) or []) if prefix else []
 
 
 def clause_list(cards, query):
     """Explicit lists within one edition. Missing clauses must stay visible."""
     q = norm(query).rstrip(' .')
-    source = STANDARD.search(q)
-    if source and (source.start() == 0 or source.end() == len(q)):
-        q = (q[:source.start()] + q[source.end():]).strip(' ,:')
-    else:
-        source = None
+    source, q = split_reference(q)
     table, q = table_scope(q)
     prefix = re.match(r'^(?:п\.?\s*п\.?|пункты|пунктов)\s*(?=(?:[а-я]\.)?[0-9])', q)
     if not prefix:

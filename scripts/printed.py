@@ -11,7 +11,8 @@ REF = Path(__file__).resolve().parents[1] / "references"
 HEADER = "id standard clause print_pages kind scope subject rule check".split()
 # Check the reviewed edition/clause/page/force/scope bindings independently of
 # editable wording. Update on deliberate review, never from the input at runtime.
-BINDINGS = "a5103de5bd35d3651d5c5c195cfade18f2ba02c58572a9f3b4fc61524e0d6fe9"
+BINDINGS = "1c2b0b9c5a9f013020165919711cc4ab3cdd84b2b1e961d70a9cf549d853767c"
+ANCHORS = "e1aa4ac87648712f53e1f9fd4c42cc026b59151ead7aa79b426679d9b015d59f"
 
 
 def unique(pairs):
@@ -46,6 +47,11 @@ def sources(ref=REF):
             seen.update((item["source"], item["sha256"]))
             if group == "pages" and not re.fullmatch("[1-9][0-9]*", key):
                 raise ValueError("Проверь печатную страницу "+key)
+    # A syntactically valid, unique SHA-256 or URL can still belong to a
+    # different page. Protect the whole reviewed manifest, including errata.
+    digest = hashlib.sha256(json.dumps(index, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    if digest != ANCHORS:
+        raise ValueError("Изменился указатель сканов. Проверь каждую привязку номера к странице и поправки")
     return index
 
 
@@ -78,15 +84,16 @@ def database(ref=REF):
     return cards
 
 
+def reviewed_pages(cards, locator):
+    from norms import at_locator
+    result = {}
+    for row in at_locator(cards, locator):
+        result.setdefault(row["standard"], {})[row["id"]] = list(map(int, row["print_pages"].split()))
+    return result
+
+
 def locate(cards, doc, locator=None):
-    if not locator:
-        return {}
-    kind, term = locator
-    if kind not in ("clause", "table") or (kind == "clause" and term.lower().startswith("табл.")):
-        return {}
-    target = ("табл." if kind == "table" else "") + term.strip().lower()
-    return {key:[int(p) for p in row["print_pages"].split()] for key, row in cards.items()
-            if row["standard"] == doc and row["clause"] == target}
+    return reviewed_pages(cards, locator).get(doc, {})
 
 
 def identify(path):

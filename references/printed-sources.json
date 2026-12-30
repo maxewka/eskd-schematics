@@ -178,5 +178,103 @@
       }
     },
     "amendments": {}
+  },
+  "ГОСТ 2.739-68": {
+    "source": "https://rags.ru/gosts/gost/43160/",
+    "reviewed": "2026-12-30",
+    "note": "Издание апреля 2010 г. с изменениями № 1 и 2. Считай страницы внутри стандарта. На с. 2 и 3 внизу указана также сквозная пагинация 168 и 169. Последний кадр повторяет с. 3, продолжение табл. 2 здесь не проверено.",
+    "identity": {
+      "cover": {
+        "source": "https://rags.ru/gosts/Data/431/43160/0.png",
+        "sha256": "0f88ae58bc254e23df308ecfc6496cbabfa4c4a8f9ecd0e3ce27fb9d893329b6"
+      }
+    },
+    "pages": {
+      "2": {
+        "source": "https://rags.ru/gosts/Data/431/43160/3.png",
+        "sha256": "398f264bb4de617945c9d7f6f030235c498a207146fd3c3303163dced8c54a21"
+      },
+      "3": {
+        "source": "https://rags.ru/gosts/Data/431/43160/4.png",
+        "sha256": "042b7a7f7f265e0fa3ced60a96b3274b51275549833c410c2ab5c28c03824b01"
+      }
+    },
+    "amendments": {}
+  },
+  "ГОСТ 2.740-89": {
+    "source": "https://rags.ru/gosts/gost/11357/",
+    "reviewed": "2026-12-30",
+    "note": "Издание апреля 2010 г. с изменением № 1 от марта 1994 г. Печатные номера указаны внутри стандарта, отдельно от пагинации сборника.",
+    "identity": {
+      "cover": {
+        "source": "https://rags.ru/gosts/Data/113/11357/0.png",
+        "sha256": "4cf2330abab8ba05fac22c796db46ebf68fbd4bc88945ec64e398183fc4b31a9"
+      },
+      "edition": {
+        "source": "https://rags.ru/gosts/Data/113/11357/7.png",
+        "sha256": "72f2b7f8bb4c02a29d2ff1b9d8777aa355f7eaf4f7a9681e97f6d62cb47ac700"
+      }
+    },
+    "pages": {
+      "2": {
+        "source": "https://rags.ru/gosts/Data/113/11357/3.png",
+        "sha256": "0e483d7d2c8664a9ac696ebc6698469254b6ce4ac529a6e08e9815ffd7e3de5f"
+      },
+      "3": {
+        "source": "https://rags.ru/gosts/Data/113/11357/4.png",
+        "sha256": "17b45beb6163255ec61104a1be07c00d61cf9294531780800394ce41fdf09135"
+      },
+      "4": {
+        "source": "https://rags.ru/gosts/Data/113/11357/5.png",
+        "sha256": "0c05e45228f92c9391dda35dfc4430a8b701179c5683e901954b3caa4b7da930"
+      },
+      "5": {
+        "source": "https://rags.ru/gosts/Data/113/11357/6.png",
+        "sha256": "f58cb4db891ef53b55b4f0ca7b6fd62b89be34ab5ea4e5e9b712420d5f3e29b5"
+      }
+    },
+    "amendments": {}
+  },
+  "ГОСТ 2.749-84": {
+    "source": "https://rags.ru/gosts/gost/39187/",
+    "reviewed": "2026-12-30",
+    "note": "Издание января 2001 г. с изменением № 1 от марта 1987 г. Только для железнодорожной сигнализации, централизации и блокировки. Размеры сверены выборочно по с. 15.",
+    "identity": {
+      "cover": {
+        "source": "https://rags.ru/gosts/Data/391/39187/0.png",
+        "sha256": "bf8ce331ff4f0d2036d77475350759d3e784b2d2ea23f65589f6567f71a02cd1"
+      },
+      "edition": {
+        "source": "https://rags.ru/gosts/Data/391/39187/21.png",
+        "sha256": "26ff2b3434d570d8c4059ae2f03772f420ed6262c0dc602f39f265c0cea5c93f"
+      }
+    },
+    "pages": {
+      "1": {
+        "source": "https://rags.ru/gosts/Data/391/39187/1.png",
+        "sha256": "63d68aae0f717a241520fee1fbe079dca17d9d574f7cf92a140f461e34e1cf28"
+      },
+      "2": {
+        "source": "https://rags.ru/gosts/Data/391/39187/2.png",
+        "sha256": "1350e2cc2039b50a9cb917f18555dd3f88143e08b943b14951d9689440933928"
+      },
+      "3": {
+        "source": "https://rags.ru/gosts/Data/391/39187/3.png",
+        "sha256": "79e09b10bb0b0e390363912e6433b39126b3f8e86980bb0816c7c973f0660be8"
+      },
+      "4": {
+        "source": "https://rags.ru/gosts/Data/391/39187/4.png",
+        "sha256": "ccda8238f97434aad623f714e94b16867fc22010f9146a4375bd05fa7ca4c01a"
+      },
+      "5": {
+        "source": "https://rags.ru/gosts/Data/391/39187/5.png",
+        "sha256": "9c2beb4f0896758aa24cb12def537e2799074e5e68cb3662aed3aba49dda3019"
+      },
+      "15": {
+        "source": "https://rags.ru/gosts/Data/391/39187/15.png",
+        "sha256": "1fa2b07261c9dc8ddba3fa13c1d0636f3539c1ff2f8abdb8cbe442b6e3c95d01"
+      }
+    },
+    "amendments": {}
   }
 }

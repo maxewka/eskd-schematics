@@ -65,6 +65,30 @@ class PrintedSources(unittest.TestCase):
         self.assertFalse(norms.find(self.cards, "ГОСТ Р 2.610-2026, п. 6.7"))
         self.assertFalse(norms.find(self.cards, "ГОСТ Р 2.109-2023, п. 6.7"))
 
+    def test_scanned_table_and_lettered_variants(self):
+        hits=norms.find(self.cards, "ГОСТ 2.739-68, табл. 1, поз. 11")
+        self.assertEqual({r["id"] for r in hits},{"U-PhoneDesk","U-PhoneWall"})
+        one,=lookup.search("", "2.739-68", locator=("table","1, поз. 11 б)"))
+        self.assertEqual(one["print_rule_pages"], {"U-PhoneWall":[2]})
+        self.assertTrue(one["page_sources"]["2"]["source"].endswith("/3.png"))
+        self.assertEqual(one["pages"], [])
+        self.assertFalse(lookup.search("", "2.739-68", locator=("clause","табл.1, п.11б")))
+        self.assertFalse(lookup.search("", "2.739-68", locator=("table","1, поз.11в")))
+        entry,=lookup.search("", "2.749-84", locator=("table","1, поз.1"))
+        self.assertEqual(entry["print_rule_pages"]["U-RailDelay"], [1,2])
+        self.assertEqual(self.pages["U-RailDelay"]["scope"], "СЦБ УГО")
+        self.assertEqual(self.pages["U-RailAux"]["kind"], ">")
+
+    def test_index_hash_and_urls_cannot_be_substituted(self):
+        path=self.root/"printed-sources.json"
+        original=path.read_text(encoding="utf-8")
+        for field,value in (("sha256","c"*64),("source","https://rags.ru/gosts/Data/123/123/456.png")):
+            data=json.loads(original)
+            data[self.main]["pages"]["23"][field]=value
+            path.write_text(json.dumps(data),encoding="utf-8")
+            with self.assertRaisesRegex(ValueError,"указатель сканов"):
+                printed.sources(self.root)
+
     def test_do_not_silently_substitute_a_scan_for_a_pdf_or_table(self):
         self.assertFalse(lookup.search("", self.main, copies=True, locator=("clause","8.3")))
         self.assertFalse(lookup.search("", self.main, locator=("figure","8.3")))

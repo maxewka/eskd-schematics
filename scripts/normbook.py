@@ -152,7 +152,9 @@ def render(scope,docs,rules):
         ("Новые кандидаты",totals["candidates"],"Новые обозначения, найденные вне реестра. Нужна проверка полных карточек и текстов.","Проверить"),
         ("Приняты",totals["future"],"Для каждого документа отдельно проверь дату введения, замену и право досрочного применения.","Переходы"),
         ("Изменения и поправки",totals["notes"],"По одной строке на ссылку в официальной карточке. Полный текст и применимость проверяются отдельно.","Изменения"),
-        ("Правила",len(rules),"Рабочие пересказы для конкретных пунктов. Страницы указаны в индексированных копиях PDF, включая обложку.","Правила"),
+        ("Правила",len(rules),"Рабочие пересказы. Для PDF считай страницы от обложки, для печатного издания используй номер на самой странице.","Правила"),
+        ("Страницы",len({(r["standard"], p) for r in rules.values() for p in r.get("page_sources", {})}),
+         "Сверенные печатные страницы, адреса копий и контрольные суммы изображений. Полнота издания не проверялась.","Страницы"),
         ("Расхождения",len(scope["conflicts"]),"Проверки инструкций, выполненные программой. Ноль не исключает нераспознанного смыслового противоречия.","Расхождения")]:
         _row(main,[label,count,desc],{1:(tab,1)})
     gaps=_sheet(book,"Пробелы","00   /   Чего не удалось подтвердить",
@@ -186,20 +188,39 @@ def render(scope,docs,rules):
     change=_sheet(book,"Переходы","04   /   Переходы и применимость","Связанные редакции и оговорки из карточек. Срок введения не подтверждает автоматическую применимость.",
                   [("Обозначение",30),("В РФ применять",32),("Полная замена",30),("Заменён в части",31),
                    ("Отменён в части",31),("Связанные редакции",38),("Примечание",61)])
-    cards=_sheet(book,"Правила","05   /   Рабочие правила","Сверь применимость пункта, таблиц, рисунков и исключений. Практическая проверка предложена автором навыка.",
-                 [("Ключ",18),("Стандарт",31),("Пункт",19),("Стр. PDF",14),("Характер",24),("Тема",29),
-                  ("Смысл правила",66),("Проверка",55)])
+    cards=_sheet(book,"Правила","05   /   Рабочие правила","Сверь применимость пункта, рисунков и исключений. Номер печатной страницы ведёт к записи об изображении. Графа «Проверка» содержит советы автора.",
+                 [("Ключ",23),("Стандарт",31),("Пункт",22),("Стр. PDF",14),("С. издания",16),("Характер",22),
+                  ("Область",19),("Тема",29),("Смысл правила",66),("Проверка",55)])
+    paper=_sheet(book,"Страницы","05а   /   Указатель печатных страниц",
+                 "Ссылка в первой графе ведёт к реестру. Адрес файла и SHA-256 даны для проверки конкретного изображения. Сверь изменения по карточке Росстандарта.",
+                 [("Стандарт",31),("С. издания",17),("Сверено",18),("Адрес изображения",51),
+                  ("SHA-256 изображения",47),("Издание и границы сверки",70)])
     conflicts=_sheet(book,"Расхождения","06   /   Расхождения в инструкциях","Сигнал сканера требует сверки обоих фрагментов и применимого пункта.",
                      [("Файл",41),("Строка",14),("Сигнал",73),("Фрагмент",64)])
     for item in scope["conflicts"]:
         _row(conflicts,[item["file"],item["line"],item["message"],item.get("excerpt")])
-    for key,c in rules.items():
-        _row(cards,[key,c["standard"],c["clause"],c["pages"],TYPES[c["kind"]],c["subject"],c["rule"],c["check"]],{2:indices[c["standard"]]})
+    stamps, first_rule = {}, {}
+    for c in rules.values():
+        for n, stamp in c.get("page_sources", {}).items():
+            stamps[c["standard"], int(n)] = (stamp, c["reviewed"], c["copy_note"])
+    indexed = {}
+    for (name, n), (stamp, reviewed, note) in sorted(stamps.items()):
+        indexed[name, n] = (paper.title, paper.max_row+1)
+        _row(paper,[name,n,_date(reviewed),stamp["source"],stamp["sha256"],note],{1:indices[name]})
+    for key,c in sorted(rules.items(),key=lambda item:item[1]["standard"]):
+        name = c["standard"]
+        refs = {2:indices[name]}
+        if c.get("print_pages"):
+            refs[5] = indexed[name, int(c["print_pages"].split()[0])]
+        first_rule.setdefault(name, (cards.title, cards.max_row+1))
+        _row(cards,[key,name,c["clause"],c.get("pages"),c.get("print_pages"),TYPES[c["kind"]],
+                    c["scope"],c["subject"],c["rule"],c["check"]],refs)
     for r in rows:
         n,c=r["name"],r["card"]
         _row(register,[n,docs[n]["Группа"],r["title"],c.get("status"),_date(c.get("checked")),_date(c.get("effective")),
-                       _date(r["search"]["checked"]),_line([r["error"],r["search"]["error"]]),_line(r["rules"])],
-                       {1:c.get("url")},mark="FDE1D8" if not c else None)
+                       _date(r["search"]["checked"]),_line([r["error"],r["search"]["error"]]),
+                       ("Открыть · "+str(len(r["rules"]))) if r["rules"] else None],
+                       {1:c.get("url"),9:first_rule.get(n)},mark="FDE1D8" if not c else None)
         for url,label in c.get("sources",{}).items():
             _row(amend,[n,label,"Росстандарт"],{1:indices[n],3:url})
         if r["linked"] or c.get("note","-")!="-" or c.get("status")=="Принят":
@@ -251,7 +272,7 @@ def save(book,path):
 
 
 def build(out,store=None):
-    docs,rules=norms.database()
+    docs,rules=norms.search_database()
     scope=normscope.run({n:["Реестр РФ"] for n in docs},store)
     book=render(scope,docs,rules)
     save(book,out)

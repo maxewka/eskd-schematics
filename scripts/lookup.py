@@ -69,17 +69,9 @@ def reviewed_pages(locator):
     """Add the physical pages cited by cards only for this exact locator and PDF."""
     if not locator or locator[0] not in ("clause", "table", "position", "annex"):
         return {}
-    kind, term = locator
-    number = normalize(term)
-    if kind == "clause" and number.startswith(("табл.", "прил.", "поз.")):
-        return {}
-    from norms import by_reference, database
+    from norms import at_locator, database
     cards = database()[1]
-    if kind == "clause":
-        found = [card for card in cards.values() if normalize(card["clause"]) == number]
-    else:
-        prefix = {"table":"табл.", "position":"поз.", "annex":"прил. "}[kind]
-        found = by_reference(cards, prefix + number) or []
+    found = at_locator(cards, locator)
     by_doc = {}
     for card in found:
         by_doc.setdefault((card["standard"],card["sha256"]), {})[card["id"]] = [
@@ -96,7 +88,7 @@ def search(query, only="", copies=False, locator=None, pdf=None):
     index = json.loads((ROOT / "page-index.json").read_text(encoding="utf-8"))
     reviewed = reviewed_pages(locator)
     scans = printed.sources() if not (copies or pdf) else {}
-    scan_cards = printed.database() if scans and locator else {}
+    paper_refs = printed.reviewed_pages(printed.database(), locator) if scans and locator else {}
     results = []
     with (ROOT / "catalog.csv").open(encoding="utf-8-sig", newline="") as f:
         for row in csv.DictReader(f):
@@ -126,7 +118,7 @@ def search(query, only="", copies=False, locator=None, pdf=None):
                 continue
             pages = sorted({i for group in hits.values() for i in group})
             provenance = {}
-            paper = printed.locate(scan_cards, doc, locator)
+            paper = paper_refs.get(doc, {})
             if doc in scans and (paper or not locator):
                 src = scans[doc]
                 provenance.update(print_review=src["source"], print_note=src["note"])
