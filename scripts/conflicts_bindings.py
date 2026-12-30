@@ -1,5 +1,6 @@
 """Compare documented defaults with literal declarations, without importing a checked copy."""
 import ast
+import csv
 import json
 import re
 
@@ -77,35 +78,78 @@ def transition_bindings(root, sources):
     if not isinstance(cards, dict) or not all(isinstance(c, dict) for c in cards.values()):
         raise ValueError(f"{snapshot}. Нужен справочник карточек")
     expected = {name for name in cards if re.fullmatch(r"ГОСТ Р 2\.\d+-2026", name)}
+    second = "references/eskd-index.csv"
+    records = {}
+    if (root / second).is_file():
+        with (root / second).open(encoding="utf-8-sig", newline="") as stream:
+            for i, row in enumerate(csv.DictReader(stream), 2):
+                if row["name"] in records:
+                    yield Source(second, i, row["name"]), "transition", "Повтор редакции в указателе"
+                records[row["name"]] = (i, row)
     seen = set()
     pattern = re.compile(r"\[(ГОСТ (?:Р )?2\.\d+-\d+)\]\(([^)]+)\)")
 
+    def number(name):
+        return name.rsplit("-", 1)[0].split()[-1]
+
     def evidence(name, key):
+        if name not in cards:
+            i, row = records[name]
+            return Source(second, i, f"{name} · {key} = {row.get(key)}", key)
         start = text.find(json.dumps(name, ensure_ascii=False) + ":")
         n = text.count("\n", 0, max(0, start)) + 1
         return Source(snapshot, n, f"{name} · {key} = {cards[name].get(key)}", key)
 
+    sources = [src for src in sources if src.file == guide]
+    if expected and not any("01.10.2027 с правом досрочного применения" in src.text for src in sources):
+        yield Source(guide, 1, "Дата перехода"), "transition-date", "Сверь дату введения и право досрочного применения"
     for src in sources:
         if src.file != guide or not src.raw.startswith("|") or "[ГОСТ" not in src.raw:
             continue
         cells = [x.strip() for x in src.raw.strip("|").split("|")]
-        pair = [pattern.match(x) for x in cells[:2]]
-        if len(cells) != 4 or not all(pair) or any(m[1] not in cards for m in pair):
+        left, right = pattern.fullmatch(cells[0]), pattern.match(cells[1]) if len(cells) >= 2 else None
+        if (len(cells) != 4 or not right or not cells[2] or (not left and cells[0] != "—")
+                or (left and left[1] not in cards and left[1] not in records)):
             yield src, "transition", "Проверь обе редакции и структуру строки перехода"
             continue
-        (a, b) = (m[1] for m in pair)
-        if b not in expected or b in seen or a.rsplit("-", 1)[0].split()[-1] != b.split()[-1].split("-")[0]:
+        a = left[1] if left else ""
+        b = right[1]
+        if b not in expected or b in seen or (a and number(a) != number(b)):
             yield src, "transition", "Проверь номер стандарта, год и повтор пары редакций"
             continue
         seen.add(b)
-        for link in pair:
-            if link[2] != cards[link[1]].get("url"):
-                yield src, "transition-url", f"Ссылка ведёт не к {link[1]}", evidence(link[1], "url")
-        old, new = cards[a], cards[b]
+        new = cards[b]
+        for field, value in (("status", "Принят"), ("effective", "2027-10-01"),
+                             ("note", "с правом досрочного применения")):
+            if new.get(field) != value:
+                yield src, "transition-date", f"Проверь {field} у {b}", evidence(b, field)
+        if right[2] != new.get("url"):
+            yield src, "transition-url", f"Ссылка ведёт не к {b}", evidence(b, "url")
+        if not a:
+            linked = any(name != b and (number(name) == number(b) or record.get("rf") == b
+                         or record.get("replacement") == b) for entries in
+                         (cards, {k: v for k, (_, v) in records.items()}) for name, record in entries.items())
+            if linked or new.get("supersedes") != "-" or cells[-1] != "Без пары в выборке":
+                yield src, "transition-kind", f"Проверь наличие предшественника у {b}", evidence(b, "supersedes")
+            continue
+        other = records.get(a, (0, {}))[1]
+        old = cards.get(a, other)
+        if left[2] != old.get("url"):
+            yield src, "transition-url", f"Ссылка ведёт не к {a}", evidence(a, "url")
+        if old.get("status") != "Действует":
+            yield src, "transition", f"Проверь статус прежней редакции {a}", evidence(a, "status")
+        if other.get("detail") == "карточка" and a in cards and other.get("rf", "") != old.get("rf", "-").strip("-"):
+            yield src, "transition-kind", f"Расходятся указания по РФ у {a}", evidence(a, "rf")
         # Contradictory or incomplete cross-references cannot be downgraded
         # to a harmless same-number pair.
         key, kind = "replacement", None
-        if old.get("replacement") == b and new.get("supersedes") == a and old.get("rf") == "-":
+        if a not in cards:
+            key = "rf"
+            if (other.get("detail") == "карточка" and other.get("rf") == b
+                    and other.get("until") == new.get("effective") and new.get("supersedes") == "-"
+                    and re.fullmatch(r"https://nd\.gostinfo\.ru/document/\d+\.aspx", left[2])):
+                kind = "Указание по РФ в каталоге института"
+        elif old.get("replacement") == b and new.get("supersedes") == a and old.get("rf") == "-":
             kind = "Прямая замена"
         elif old.get("replacement") == new.get("supersedes") == "-":
             key = "rf"

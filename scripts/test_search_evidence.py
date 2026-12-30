@@ -127,7 +127,11 @@ class ZeroEvidence(unittest.TestCase):
             scope=normscope.filter_report(snap,{n:["Реестр"] for n in docs})
             book=normbook.render(scope,docs,rules)
             try:
-                self.assertEqual(book["Пробелы"].max_row,8)
+                gaps = list(book["Пробелы"].iter_rows(min_row=5, values_only=True))
+                self.assertCountEqual([row[0] for row in gaps if row[1]=="Точная карточка"],
+                                      set(docs)-set(norms.snapshot()))
+                self.assertCountEqual([row[0] for row in gaps if row[1]=="Поиск без года"],
+                                      [watch.family(OLD), watch.family(OTHER)])
                 row=next(c for c in book["Пробелы"].iter_rows(min_row=5) if c[0].value==OLD)
                 self.assertEqual(row[5].hyperlink.target,old["indirect"][RECOMMENDATION]["url"])
                 self.assertIn("0 результатов",row[4].value)

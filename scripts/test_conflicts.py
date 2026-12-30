@@ -63,6 +63,7 @@ class ConflictsTests(unittest.TestCase):
         from conflicts_text import markdown
         ref = self.root / "references"
         shutil.copyfile(conflicts.ROOT / "references/official.json", ref / "official.json")
+        shutil.copyfile(conflicts.ROOT / "references/eskd-index.csv", ref / "eskd-index.csv")
         page = ref / "transitions.md"
         original = (conflicts.ROOT / "references/transitions.md").read_text(encoding="utf-8")
 
@@ -73,7 +74,9 @@ class ConflictsTests(unittest.TestCase):
         self.assertEqual(issues(original), [])
         for label, wrong in [('Прямая замена', 'Применение в РФ'),
                              ('Применение в РФ', 'Прямая замена'),
-                             ('Совпадение номера', 'Прямая замена')]:
+                             ('Совпадение номера', 'Прямая замена'),
+                             ('Указание по РФ в каталоге института', 'Применение в РФ'),
+                             ('Без пары в выборке', 'Совпадение номера')]:
             with self.subTest(label=label):
                 damaged = original.replace(f'| {label} |', f'| {wrong} |', 1)
                 self.assertEqual(issues(damaged), ['transition-kind'])
@@ -82,6 +85,16 @@ class ConflictsTests(unittest.TestCase):
         self.assertEqual(issues(original + '\n' + row), ['transition'])
         self.assertEqual(issues(original.replace('/gost/details/', '/wrong/', 1)), ['transition-url'])
         self.assertIn('transition', issues(original.replace('[ГОСТ 2.605-68]', '[ГОСТ 2.301-68]')))
+        self.assertIn('transition-kind', issues(original.replace(row.split('|')[1], ' — ')))
+        self.assertIn('transition-date', issues(original.replace('01.10.2027', '01.09.2027')))
+        self.assertIn('transition-date', issues(original.replace('с правом досрочного применения', '')))
+        index = ref / "eskd-index.csv"
+        raw = index.read_text(encoding="utf-8")
+        for bad in ["2027-09-01,ГОСТ Р 2.611-2026", "2027-10-01,ГОСТ Р 2.610-2026"]:
+            index.write_text(raw.replace('2027-10-01,ГОСТ Р 2.611-2026', bad), encoding='utf-8')
+            self.assertEqual(issues(original), ["transition-kind"])
+        index.unlink()
+        self.assertIn("transition", issues(original))
 
     def test_inverted_modality_and_lost_exceptions_with_unchanged_kind(self):
         rows={row["id"]:row for _,row in conflicts.cards_from(self.cards)}

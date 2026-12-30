@@ -29,7 +29,7 @@
   },
   "ГОСТ 2.004-88": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1990-01-01",
     "note": "-",
     "partial": "-",
@@ -41,9 +41,27 @@
     "url": "https://protect.gost.ru/gost/details/a11d83eb-d7a6-4a04-8eef-4a077c39a137",
     "withdrawn": "-"
   },
+  "ГОСТ 2.054-2013": {
+    "amendments": [
+      "Поправка к ГОСТ 2.054-2013 · ИУС 7-2015"
+    ],
+    "checked": "2026-12-30",
+    "effective": "2015-07-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {
+      "https://protect.gost.ru/gost/changesdetails/135a581f-76f2-4b35-acfb-5081057d1175": "Поправка к ГОСТ 2.054-2013 · ИУС 7-2015"
+    },
+    "status": "Действует",
+    "supersedes": "-",
+    "url": "https://protect.gost.ru/gost/details/9f693a9b-d9bf-4e64-aaa9-62396dcd42bf",
+    "withdrawn": "-"
+  },
   "ГОСТ 2.055-2014": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "2016-07-01",
     "note": "-",
     "partial": "-",
@@ -60,7 +78,7 @@
       "Поправка к ГОСТ 2.103-2013 · ИУС 10-2016",
       "Поправка к ГОСТ 2.103-2013 · ИУС 7-2015"
     ],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "2015-07-01",
     "note": "-",
     "partial": "-",
@@ -84,7 +102,7 @@
       "Поправка к ГОСТ 2.111-2013 · ИУС 7-2015",
       "Поправка к ГОСТ 2.111-2013 · ИУС 9-2014"
     ],
-    "checked": "2026-12-27",
+    "checked": "2026-12-30",
     "effective": "2014-06-01",
     "note": "-",
     "partial": "-",
@@ -111,7 +129,7 @@
       "Изменение №4 к ГОСТ 2.113-75 · ИУС 12-1985",
       "Изменение №5 к ГОСТ 2.113-75 · ИУС 7-1986"
     ],
-    "checked": "2026-12-27",
+    "checked": "2026-12-30",
     "effective": "1976-07-01",
     "note": "-",
     "partial": "-",
@@ -133,7 +151,7 @@
     "amendments": [
       "Поправка к ГОСТ 2.114-2016 · ИУС 1-2022"
     ],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "2017-04-01",
     "note": "-",
     "partial": "-",
@@ -151,7 +169,7 @@
     "amendments": [
       "Поправка к ГОСТ 2.118-2013 · ИУС 7-2015"
     ],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "2015-07-01",
     "note": "-",
     "partial": "-",
@@ -170,7 +188,7 @@
       "Изменение №0 к ГОСТ 2.119-2013 · ИУС 12-2026",
       "Поправка к ГОСТ 2.119-2013 · ИУС 7-2015"
     ],
-    "checked": "2026-12-27",
+    "checked": "2026-12-30",
     "effective": "2015-07-01",
     "note": "-",
     "partial": "-",
@@ -191,7 +209,7 @@
       "Поправка к ГОСТ 2.120-2013 · ИУС 7-2015",
       "Поправка к ГОСТ 2.120-2013 · ИУС 8-2017"
     ],
-    "checked": "2026-12-27",
+    "checked": "2026-12-30",
     "effective": "2015-07-01",
     "note": "-",
     "partial": "-",
@@ -209,7 +227,7 @@
   },
   "ГОСТ 2.123-93": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1995-01-01",
     "note": "-",
     "partial": "-",
@@ -225,7 +243,7 @@
     "amendments": [
       "Поправка к ГОСТ 2.124-2014 · ИУС 12-2021"
     ],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "2016-07-01",
     "note": "-",
     "partial": "-",
@@ -243,7 +261,7 @@
     "amendments": [
       "Поправка к ГОСТ 2.125-2008 · ИУС 7-2015"
     ],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "2009-07-01",
     "note": "-",
     "partial": "-",
@@ -264,7 +282,7 @@
       "Изменение №2 к ГОСТ 2.301-68 · ИУС 7-1989",
       "Изменение №3 к ГОСТ 2.301-68 · ИУС 9-2006"
     ],
-    "checked": "2026-12-27",
+    "checked": "2026-12-30",
     "effective": "1971-01-01",
     "note": "-",
     "partial": "-",
@@ -371,6 +389,32 @@
     "url": "https://protect.gost.ru/gost/details/cbeccb9a-67df-45fa-9c67-c391a43bbbc9",
     "withdrawn": "-"
   },
+  "ГОСТ 2.306-68": {
+    "amendments": [
+      "Изменение №0 к ГОСТ 2.306-68 · ИУС 12-2026",
+      "Изменение №1 к ГОСТ 2.306-68 · ИУС 11-1980",
+      "Изменение №2 к ГОСТ 2.306-68 · ИУС 12-1987",
+      "Изменение №3 к ГОСТ 2.306-68 · ИУС 7-1989",
+      "Изменение №4 к ГОСТ 2.306-68 · ИУС 9-2006"
+    ],
+    "checked": "2026-12-30",
+    "effective": "1971-01-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "ГОСТ Р 2.306-2026",
+    "sources": {
+      "https://protect.gost.ru/gost/changesdetails/26d120c9-4b04-43f0-b42a-df96f42cbda4": "Изменение №3 к ГОСТ 2.306-68 · ИУС 7-1989",
+      "https://protect.gost.ru/gost/changesdetails/2781d813-d31e-4395-aea8-9225cd3ce6a1": "Изменение №1 к ГОСТ 2.306-68 · ИУС 11-1980",
+      "https://protect.gost.ru/gost/changesdetails/35d164b0-48d0-4b6f-8c3b-c1c200be976b": "Изменение №0 к ГОСТ 2.306-68 · ИУС 12-2026",
+      "https://protect.gost.ru/gost/changesdetails/4ebf46b6-a65c-4fdb-887c-eb8dc7f919cf": "Изменение №4 к ГОСТ 2.306-68 · ИУС 9-2006",
+      "https://protect.gost.ru/gost/changesdetails/e354ad91-2bc1-4d7c-8d8a-8a1bcb599b42": "Изменение №2 к ГОСТ 2.306-68 · ИУС 12-1987"
+    },
+    "status": "Действует",
+    "supersedes": "ГОСТ 3455-59;ГОСТ 11633-65",
+    "url": "https://protect.gost.ru/gost/details/150d6790-3ea9-4022-b6bc-3282b62f230d",
+    "withdrawn": "-"
+  },
   "ГОСТ 2.307-2011": {
     "amendments": [
       "Изменение №0 к ГОСТ 2.307-2011 · ИУС 12-2026",
@@ -397,11 +441,95 @@
     "url": "https://protect.gost.ru/gost/details/62de9da6-e1a7-4023-955e-7dd9777eaab6",
     "withdrawn": "-"
   },
+  "ГОСТ 2.309-73": {
+    "amendments": [
+      "Изменение №0 к ГОСТ 2.309-73 · ИУС 12-2026",
+      "Изменение №1 к ГОСТ 2.309-73 · ИУС 11-1980",
+      "Изменение №2 к ГОСТ 2.309-73 · ИУС 12-1984",
+      "Изменение №3 к ГОСТ 2.309-73 · ИУС 3-2003"
+    ],
+    "checked": "2026-12-30",
+    "effective": "1975-01-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "ГОСТ Р 2.309-2026",
+    "sources": {
+      "https://protect.gost.ru/gost/changesdetails/2e131020-872f-45fd-92f0-cb47cd65b454": "Изменение №3 к ГОСТ 2.309-73 · ИУС 3-2003",
+      "https://protect.gost.ru/gost/changesdetails/4713d771-a547-4e98-895f-8df985d59974": "Изменение №0 к ГОСТ 2.309-73 · ИУС 12-2026",
+      "https://protect.gost.ru/gost/changesdetails/a1d58a1f-a308-4908-95a8-33147f2b777a": "Изменение №1 к ГОСТ 2.309-73 · ИУС 11-1980",
+      "https://protect.gost.ru/gost/changesdetails/e7bf32f6-052c-4f00-84a3-126ee62ce771": "Изменение №2 к ГОСТ 2.309-73 · ИУС 12-1984"
+    },
+    "status": "Действует",
+    "supersedes": "ГОСТ 2.309-68",
+    "url": "https://protect.gost.ru/gost/details/757ee9f1-6974-4c87-b285-45b3719ca5e7",
+    "withdrawn": "-"
+  },
+  "ГОСТ 2.310-2022": {
+    "amendments": [
+      "Поправка к ГОСТ 2.310-2022 · ИУС 2-2026",
+      "Поправка к ГОСТ 2.310-2022 · ИУС 9-2023"
+    ],
+    "checked": "2026-12-30",
+    "effective": "2023-01-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {
+      "https://protect.gost.ru/gost/changesdetails/977d461e-9926-4bac-8b2d-5ea6626d63be": "Поправка к ГОСТ 2.310-2022 · ИУС 9-2023",
+      "https://protect.gost.ru/gost/changesdetails/f595dfd7-e310-47b5-af00-ed11b39296bf": "Поправка к ГОСТ 2.310-2022 · ИУС 2-2026"
+    },
+    "status": "Действует",
+    "supersedes": "ГОСТ 2.310-68",
+    "url": "https://protect.gost.ru/gost/details/88531957-af80-47b4-a61b-6de1fc1fe977",
+    "withdrawn": "-"
+  },
+  "ГОСТ 2.311-68": {
+    "amendments": [
+      "Изменение №0 к ГОСТ 2.311-68 · ИУС 12-2026",
+      "Изменение №1 к ГОСТ 2.311-68 · ИУС 7-1987"
+    ],
+    "checked": "2026-12-30",
+    "effective": "1971-01-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "ГОСТ Р 2.311-2026",
+    "sources": {
+      "https://protect.gost.ru/gost/changesdetails/8c17658a-0be5-405e-85bb-f054e3c5cc17": "Изменение №0 к ГОСТ 2.311-68 · ИУС 12-2026",
+      "https://protect.gost.ru/gost/changesdetails/f14fc963-1bfa-444e-a854-aeccd1d7ff01": "Изменение №1 к ГОСТ 2.311-68 · ИУС 7-1987"
+    },
+    "status": "Действует",
+    "supersedes": "ГОСТ 3459-59",
+    "url": "https://protect.gost.ru/gost/details/75b396ab-4b3e-4305-a871-9809188c6bc4",
+    "withdrawn": "-"
+  },
+  "ГОСТ 2.312-72": {
+    "amendments": [
+      "Изменение №0 к ГОСТ 2.312-72 · ИУС 12-2026",
+      "Изменение №1 к ГОСТ 2.312-72 · ИУС 10-1991"
+    ],
+    "checked": "2026-12-30",
+    "effective": "1973-01-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "ГОСТ Р 2.312-2026",
+    "sources": {
+      "https://protect.gost.ru/gost/changesdetails/2db514cf-d684-4f78-b09c-5ac4791be863": "Изменение №0 к ГОСТ 2.312-72 · ИУС 12-2026",
+      "https://protect.gost.ru/gost/changesdetails/9dc07985-a72e-4098-9201-df9bafc6dded": "Изменение №1 к ГОСТ 2.312-72 · ИУС 10-1991"
+    },
+    "status": "Действует",
+    "supersedes": "ГОСТ 2.312-68",
+    "url": "https://protect.gost.ru/gost/details/8147a9e3-f05e-4d2e-8b97-cf2b351714b2",
+    "withdrawn": "-"
+  },
   "ГОСТ 2.313-82": {
     "amendments": [
       "Изменение №0 к ГОСТ 2.313-82 · ИУС 12-2026"
     ],
-    "checked": "2026-12-27",
+    "checked": "2026-12-30",
     "effective": "1984-01-01",
     "note": "-",
     "partial": "-",
@@ -415,12 +543,56 @@
     "url": "https://protect.gost.ru/gost/details/90ad449d-56ba-4ace-8242-b221f16bc9bf",
     "withdrawn": "-"
   },
+  "ГОСТ 2.314-68": {
+    "amendments": [
+      "Изменение №0 к ГОСТ 2.314-68 · ИУС 12-2026",
+      "Изменение №1 к ГОСТ 2.314-68 · ИУС 11-1969",
+      "Изменение №2 к ГОСТ 2.314-68 · ИУС 10-1980"
+    ],
+    "checked": "2026-12-30",
+    "effective": "1971-01-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "ГОСТ Р 2.314-2026",
+    "sources": {
+      "https://protect.gost.ru/gost/changesdetails/75f2ef78-9647-420e-991c-d83065a37b96": "Изменение №2 к ГОСТ 2.314-68 · ИУС 10-1980",
+      "https://protect.gost.ru/gost/changesdetails/ccd7a1b7-ff05-405b-9843-b875ad50f8e1": "Изменение №0 к ГОСТ 2.314-68 · ИУС 12-2026",
+      "https://protect.gost.ru/gost/changesdetails/d8a7478d-2c36-491c-ac02-4524eab61ffc": "Изменение №1 к ГОСТ 2.314-68 · ИУС 11-1969"
+    },
+    "status": "Действует",
+    "supersedes": "-",
+    "url": "https://protect.gost.ru/gost/details/d201ffdb-53dc-43e1-9afb-7bd25ff80b61",
+    "withdrawn": "-"
+  },
+  "ГОСТ 2.315-68": {
+    "amendments": [
+      "Изменение №0 к ГОСТ 2.315-68 · ИУС 12-2026",
+      "Изменение №1 к ГОСТ 2.315-68 · ИУС 3-1981",
+      "Изменение №2 к ГОСТ 2.315-68 · ИУС 7-1998"
+    ],
+    "checked": "2026-12-30",
+    "effective": "1971-01-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "ГОСТ Р 2.315-2026",
+    "sources": {
+      "https://protect.gost.ru/gost/changesdetails/746eabc8-25ac-4ec2-bc4c-dc82b90b0f53": "Изменение №0 к ГОСТ 2.315-68 · ИУС 12-2026",
+      "https://protect.gost.ru/gost/changesdetails/7e08195e-a03d-48ce-9c79-ce9217ee5081": "Изменение №1 к ГОСТ 2.315-68 · ИУС 3-1981",
+      "https://protect.gost.ru/gost/changesdetails/b27721a0-918a-42c7-98cd-3b8dfcdae3ef": "Изменение №2 к ГОСТ 2.315-68 · ИУС 7-1998"
+    },
+    "status": "Действует",
+    "supersedes": "ГОСТ 3465-52",
+    "url": "https://protect.gost.ru/gost/details/3b62896e-afd0-4f3a-8d7f-88dee62898ef",
+    "withdrawn": "-"
+  },
   "ГОСТ 2.317-2011": {
     "amendments": [
       "Изменение №0 к ГОСТ 2.317-2011 · ИУС 12-2026",
       "Поправка к ГОСТ 2.317-2011 · ИУС 1-2021"
     ],
-    "checked": "2026-12-27",
+    "checked": "2026-12-30",
     "effective": "2012-01-01",
     "note": "-",
     "partial": "-",
@@ -435,11 +607,49 @@
     "url": "https://protect.gost.ru/gost/details/6296b3a7-9962-4004-bbbd-3552415160f2",
     "withdrawn": "-"
   },
+  "ГОСТ 2.318-81": {
+    "amendments": [
+      "Изменение №0 к ГОСТ 2.318-81 · ИУС 12-2026",
+      "Изменение №1 к ГОСТ 2.318-81 · ИУС 12-1987"
+    ],
+    "checked": "2026-12-30",
+    "effective": "1982-01-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "ГОСТ Р 2.318-2026",
+    "sources": {
+      "https://protect.gost.ru/gost/changesdetails/22ae3979-0027-4549-b33b-713de1186c2e": "Изменение №0 к ГОСТ 2.318-81 · ИУС 12-2026",
+      "https://protect.gost.ru/gost/changesdetails/2b9fe2aa-4b01-49de-902d-a63537b5e23b": "Изменение №1 к ГОСТ 2.318-81 · ИУС 12-1987"
+    },
+    "status": "Действует",
+    "supersedes": "-",
+    "url": "https://protect.gost.ru/gost/details/86bda19d-e06d-4b74-b175-5541c3c7515b",
+    "withdrawn": "-"
+  },
+  "ГОСТ 2.320-82": {
+    "amendments": [
+      "Изменение №0 к ГОСТ 2.320-82 · ИУС 12-2026"
+    ],
+    "checked": "2026-12-30",
+    "effective": "1984-01-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "ГОСТ Р 2.320-2026",
+    "sources": {
+      "https://protect.gost.ru/gost/changesdetails/e2e6bdbf-3987-4b34-8e77-487b11ca892f": "Изменение №0 к ГОСТ 2.320-82 · ИУС 12-2026"
+    },
+    "status": "Действует",
+    "supersedes": "-",
+    "url": "https://protect.gost.ru/gost/details/0bc1cb06-4926-43dc-9fef-df5d0380f940",
+    "withdrawn": "-"
+  },
   "ГОСТ 2.321-84": {
     "amendments": [
       "Изменение №0 к ГОСТ 2.321-84 · ИУС 12-2026"
     ],
-    "checked": "2026-12-27",
+    "checked": "2026-12-30",
     "effective": "1985-01-01",
     "note": "-",
     "partial": "-",
@@ -453,11 +663,207 @@
     "url": "https://protect.gost.ru/gost/details/969f6afe-dbc4-4ae5-bbbe-dff551f5f6b5",
     "withdrawn": "-"
   },
+  "ГОСТ 2.401-68": {
+    "amendments": [
+      "Изменение №1 к ГОСТ 2.401-68 · ИУС 4-1980",
+      "Изменение №2 к ГОСТ 2.401-68 · ИУС 6-1981",
+      "Изменение №3 к ГОСТ 2.401-68 · ИУС 11-1990",
+      "Изменение №4 к ГОСТ 2.401-68 · ИУС 9-1998"
+    ],
+    "checked": "2026-12-30",
+    "effective": "1971-01-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {
+      "https://protect.gost.ru/gost/changesdetails/080d681c-5d5f-4656-9ec4-bf2f34b8776a": "Изменение №3 к ГОСТ 2.401-68 · ИУС 11-1990",
+      "https://protect.gost.ru/gost/changesdetails/083ab9a2-8b85-40ba-b3e4-f8a764b9e20d": "Изменение №1 к ГОСТ 2.401-68 · ИУС 4-1980",
+      "https://protect.gost.ru/gost/changesdetails/714d0668-8a1e-49ff-8f5e-19e53af94421": "Изменение №4 к ГОСТ 2.401-68 · ИУС 9-1998",
+      "https://protect.gost.ru/gost/changesdetails/d7c93d50-48d7-4fd7-b514-236df63c2a7a": "Изменение №2 к ГОСТ 2.401-68 · ИУС 6-1981"
+    },
+    "status": "Действует",
+    "supersedes": "ГОСТ 3461-59;ГОСТ 4444-60",
+    "url": "https://protect.gost.ru/gost/details/a8f7172c-d8f6-4580-835a-3a96dd3a24e3",
+    "withdrawn": "-"
+  },
+  "ГОСТ 2.402-68": {
+    "amendments": [],
+    "checked": "2026-12-30",
+    "effective": "1971-01-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {},
+    "status": "Действует",
+    "supersedes": "ГОСТ 3460-59",
+    "url": "https://protect.gost.ru/gost/details/9ce4a3de-b38f-4f31-b86d-e0d3a5efbd8c",
+    "withdrawn": "-"
+  },
+  "ГОСТ 2.403-75": {
+    "amendments": [
+      "Изменение №1 к ГОСТ 2.403-75 · ИУС 3-1981"
+    ],
+    "checked": "2026-12-30",
+    "effective": "1976-01-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {
+      "https://protect.gost.ru/gost/changesdetails/d1cc0ea2-dbb6-4301-83e1-7a28b634050b": "Изменение №1 к ГОСТ 2.403-75 · ИУС 3-1981"
+    },
+    "status": "Действует",
+    "supersedes": "ГОСТ 2.403-68",
+    "url": "https://protect.gost.ru/gost/details/42d7145c-10b3-4ee6-a9e6-a1d397cd1f95",
+    "withdrawn": "-"
+  },
+  "ГОСТ 2.404-75": {
+    "amendments": [
+      "Изменение №1 к ГОСТ 2.404-75 · ИУС 3-1981"
+    ],
+    "checked": "2026-12-30",
+    "effective": "1976-01-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {
+      "https://protect.gost.ru/gost/changesdetails/4bcb1921-14cd-4977-9994-27e7593c9620": "Изменение №1 к ГОСТ 2.404-75 · ИУС 3-1981"
+    },
+    "status": "Действует",
+    "supersedes": "ГОСТ 2.404-68",
+    "url": "https://protect.gost.ru/gost/details/39abdefc-d53a-40eb-8366-dff147df0fbd",
+    "withdrawn": "-"
+  },
+  "ГОСТ 2.405-75": {
+    "amendments": [
+      "Изменение №1 к ГОСТ 2.405-75 · ИУС 3-1981"
+    ],
+    "checked": "2026-12-30",
+    "effective": "1976-01-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {
+      "https://protect.gost.ru/gost/changesdetails/7adb8d4c-40c0-4192-95f4-8c644eab02c4": "Изменение №1 к ГОСТ 2.405-75 · ИУС 3-1981"
+    },
+    "status": "Действует",
+    "supersedes": "ГОСТ 2.405-68",
+    "url": "https://protect.gost.ru/gost/details/e16b0d8b-8d89-45eb-8f81-e01de84c1013",
+    "withdrawn": "-"
+  },
+  "ГОСТ 2.406-76": {
+    "amendments": [
+      "Изменение №1 к ГОСТ 2.406-76 · ИУС 3-1981"
+    ],
+    "checked": "2026-12-30",
+    "effective": "1977-07-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {
+      "https://protect.gost.ru/gost/changesdetails/c86176cc-fd04-4fce-89b0-92d1acef4435": "Изменение №1 к ГОСТ 2.406-76 · ИУС 3-1981"
+    },
+    "status": "Действует",
+    "supersedes": "ГОСТ 2.406-68",
+    "url": "https://protect.gost.ru/gost/details/ad7546d4-f85f-4322-8a2b-1e9169dccced",
+    "withdrawn": "-"
+  },
+  "ГОСТ 2.407-75": {
+    "amendments": [],
+    "checked": "2026-12-30",
+    "effective": "1976-01-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {},
+    "status": "Действует",
+    "supersedes": "ГОСТ 2.407-68",
+    "url": "https://protect.gost.ru/gost/details/d329fe9f-7b0e-49c7-8750-6c7ad3a88a70",
+    "withdrawn": "-"
+  },
+  "ГОСТ 2.408-68": {
+    "amendments": [
+      "Изменение №1 к ГОСТ 2.408-68 · ИУС 1-1988",
+      "Изменение №2 к ГОСТ 2.408-68 · ИУС 10-1996",
+      "Поправка к ГОСТ 2.408-68 · ИУС 2-2012"
+    ],
+    "checked": "2026-12-30",
+    "effective": "1971-01-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {
+      "https://protect.gost.ru/gost/changesdetails/032f6c3a-5a72-4453-8578-4d19e5b177f4": "Поправка к ГОСТ 2.408-68 · ИУС 2-2012",
+      "https://protect.gost.ru/gost/changesdetails/99d4597d-63fc-4d55-ae7a-4e6e162d12a5": "Изменение №1 к ГОСТ 2.408-68 · ИУС 1-1988",
+      "https://protect.gost.ru/gost/changesdetails/ddd441cc-bb9f-45e7-8b05-cfd5f056ff98": "Изменение №2 к ГОСТ 2.408-68 · ИУС 10-1996"
+    },
+    "status": "Действует",
+    "supersedes": "-",
+    "url": "https://protect.gost.ru/gost/details/728dd1d0-1413-4161-b13f-471fdaca6216",
+    "withdrawn": "-"
+  },
+  "ГОСТ 2.409-74": {
+    "amendments": [
+      "Изменение №1 к ГОСТ 2.409-74 · ИУС 10-1980"
+    ],
+    "checked": "2026-12-30",
+    "effective": "1975-01-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {
+      "https://protect.gost.ru/gost/changesdetails/598a7c1b-b1e3-4105-b600-dd59060c73c4": "Изменение №1 к ГОСТ 2.409-74 · ИУС 10-1980"
+    },
+    "status": "Действует",
+    "supersedes": "ГОСТ 2.409-68",
+    "url": "https://protect.gost.ru/gost/details/104c9633-58bc-498d-9c0c-50d6bfc7d93b",
+    "withdrawn": "-"
+  },
+  "ГОСТ 2.410-68": {
+    "amendments": [
+      "Изменение №1 к ГОСТ 2.410-68 · ИУС 3-1978"
+    ],
+    "checked": "2026-12-30",
+    "effective": "1971-01-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {
+      "https://protect.gost.ru/gost/changesdetails/a51abba3-fe21-4f98-bb0e-91eec42de162": "Изменение №1 к ГОСТ 2.410-68 · ИУС 3-1978"
+    },
+    "status": "Действует",
+    "supersedes": "-",
+    "url": "https://protect.gost.ru/gost/details/ebc1bd00-72a9-45a3-acc6-597b3f4286ba",
+    "withdrawn": "-"
+  },
+  "ГОСТ 2.411-72": {
+    "amendments": [],
+    "checked": "2026-12-30",
+    "effective": "1974-01-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {},
+    "status": "Действует",
+    "supersedes": "ГОСТ 2.411-68",
+    "url": "https://protect.gost.ru/gost/details/91d57ba9-7835-4bdd-9679-4c5c3bd28fc3",
+    "withdrawn": "-"
+  },
   "ГОСТ 2.412-81": {
     "amendments": [
       "Изменение №1 к ГОСТ 2.412-81 · ИУС 1-1988"
     ],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1983-01-01",
     "note": "-",
     "partial": "-",
@@ -511,7 +917,7 @@
     "amendments": [
       "Изменение №1 к ГОСТ 2.415-68 · ИУС 4-1980"
     ],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1971-01-01",
     "note": "-",
     "partial": "-",
@@ -529,7 +935,7 @@
     "amendments": [
       "Изменение №1 к ГОСТ 2.416-68 · ИУС 6-1981"
     ],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1971-01-01",
     "note": "-",
     "partial": "-",
@@ -545,7 +951,7 @@
   },
   "ГОСТ 2.417-91": {
     "amendments": [],
-    "checked": "2026-12-27",
+    "checked": "2026-12-30",
     "effective": "1992-07-01",
     "note": "-",
     "partial": "-",
@@ -557,13 +963,187 @@
     "url": "https://protect.gost.ru/gost/details/1fdcd27c-286f-4cdf-a668-a3cf7924caca",
     "withdrawn": "-"
   },
+  "ГОСТ 2.418-2008": {
+    "amendments": [],
+    "checked": "2026-12-30",
+    "effective": "2009-07-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {},
+    "status": "Действует",
+    "supersedes": "ГОСТ 2.418-77",
+    "url": "https://protect.gost.ru/gost/details/9d11998d-32b0-4092-8d40-d1a8dad4e279",
+    "withdrawn": "-"
+  },
+  "ГОСТ 2.419-68": {
+    "amendments": [
+      "Изменение №1 к ГОСТ 2.419-68 · ИУС 10-1985",
+      "Изменение №2 к ГОСТ 2.419-68 · ИУС 6-1991"
+    ],
+    "checked": "2026-12-30",
+    "effective": "1971-01-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {
+      "https://protect.gost.ru/gost/changesdetails/92b96c9f-7b65-4a21-8a83-8ff88a48ae16": "Изменение №2 к ГОСТ 2.419-68 · ИУС 6-1991",
+      "https://protect.gost.ru/gost/changesdetails/fe33f997-f04a-42d6-b21f-859a2bba575e": "Изменение №1 к ГОСТ 2.419-68 · ИУС 10-1985"
+    },
+    "status": "Действует",
+    "supersedes": "ГОСТ 2146-57",
+    "url": "https://protect.gost.ru/gost/details/14f42e7b-be82-4736-9beb-fd38bf1ccb23",
+    "withdrawn": "-"
+  },
+  "ГОСТ 2.420-69": {
+    "amendments": [
+      "Изменение №1 к ГОСТ 2.420-69 · ИУС 6-1981",
+      "Изменение №2 к ГОСТ 2.420-69 · ИУС 7-1998"
+    ],
+    "checked": "2026-12-30",
+    "effective": "1971-01-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {
+      "https://protect.gost.ru/gost/changesdetails/a1ed00ad-2705-4362-9ed0-52085558a6e7": "Изменение №2 к ГОСТ 2.420-69 · ИУС 7-1998",
+      "https://protect.gost.ru/gost/changesdetails/a393baac-8ee6-41bc-ba7d-ba941b3c3fec": "Изменение №1 к ГОСТ 2.420-69 · ИУС 6-1981"
+    },
+    "status": "Действует",
+    "supersedes": "-",
+    "url": "https://protect.gost.ru/gost/details/983dd095-9660-498f-9ab8-39fc20ff92d1",
+    "withdrawn": "-"
+  },
+  "ГОСТ 2.421-75": {
+    "amendments": [
+      "Изменение №1 к ГОСТ 2.421-75 · ИУС 1-1988"
+    ],
+    "checked": "2026-12-30",
+    "effective": "1976-01-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {
+      "https://protect.gost.ru/gost/changesdetails/bc38d441-befa-4053-91d7-87a46f1f185a": "Изменение №1 к ГОСТ 2.421-75 · ИУС 1-1988"
+    },
+    "status": "Действует",
+    "supersedes": "ГОСТ 2.421-70",
+    "url": "https://protect.gost.ru/gost/details/77aeae3a-82b3-49bb-b5b2-8d9db6f49b90",
+    "withdrawn": "-"
+  },
+  "ГОСТ 2.422-70": {
+    "amendments": [],
+    "checked": "2026-12-30",
+    "effective": "1971-01-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {},
+    "status": "Действует",
+    "supersedes": "-",
+    "url": "https://protect.gost.ru/gost/details/c8e8deec-9ea9-4d14-b79d-587403ea2ba2",
+    "withdrawn": "-"
+  },
+  "ГОСТ 2.424-80": {
+    "amendments": [
+      "Изменение №1 к ГОСТ 2.424-80 · ИУС 12-1987"
+    ],
+    "checked": "2026-12-30",
+    "effective": "1981-07-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {
+      "https://protect.gost.ru/gost/changesdetails/41aa7e4e-915e-46af-a7d3-687e4cf76d82": "Изменение №1 к ГОСТ 2.424-80 · ИУС 12-1987"
+    },
+    "status": "Действует",
+    "supersedes": "ГОСТ 2.424-74",
+    "url": "https://protect.gost.ru/gost/details/41d24ce7-a83f-4bb9-8f07-0e1692afbf61",
+    "withdrawn": "-"
+  },
+  "ГОСТ 2.425-74": {
+    "amendments": [],
+    "checked": "2026-12-30",
+    "effective": "1975-07-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {},
+    "status": "Действует",
+    "supersedes": "-",
+    "url": "https://protect.gost.ru/gost/details/6660d4a6-6a07-484a-b24c-68c0285778d9",
+    "withdrawn": "-"
+  },
+  "ГОСТ 2.426-74": {
+    "amendments": [],
+    "checked": "2026-12-30",
+    "effective": "1975-07-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {},
+    "status": "Действует",
+    "supersedes": "-",
+    "url": "https://protect.gost.ru/gost/details/61121222-bc85-48fa-b3d2-aed169ca55ff",
+    "withdrawn": "-"
+  },
+  "ГОСТ 2.427-75": {
+    "amendments": [],
+    "checked": "2026-12-30",
+    "effective": "1976-01-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {},
+    "status": "Действует",
+    "supersedes": "-",
+    "url": "https://protect.gost.ru/gost/details/90f5b940-0127-4e2f-a96c-7e5b01a5a4fe",
+    "withdrawn": "-"
+  },
+  "ГОСТ 2.428-84": {
+    "amendments": [],
+    "checked": "2026-12-30",
+    "effective": "1986-01-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {},
+    "status": "Действует",
+    "supersedes": "-",
+    "url": "https://protect.gost.ru/gost/details/ec9e6a09-f6bc-46f3-b914-63d333b74b12",
+    "withdrawn": "-"
+  },
+  "ГОСТ 2.431-2008": {
+    "amendments": [],
+    "checked": "2026-12-30",
+    "effective": "2009-07-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {},
+    "status": "Действует",
+    "supersedes": "ГОСТ 2.431-2002",
+    "url": "https://protect.gost.ru/gost/details/68b81553-49f2-4f65-bd25-9bd65b5dd0e6",
+    "withdrawn": "-"
+  },
   "ГОСТ 2.501-2013": {
     "amendments": [
       "Изменение №0 к ГОСТ 2.501-2013 · ИУС не указан",
       "Поправка к ГОСТ 2.501-2013 · ИУС 1-2021",
       "Поправка к ГОСТ 2.501-2013 · ИУС 7-2023"
     ],
-    "checked": "2026-12-27",
+    "checked": "2026-12-30",
     "effective": "2014-06-01",
     "note": "-",
     "partial": "-",
@@ -579,13 +1159,35 @@
     "url": "https://protect.gost.ru/gost/details/a8b25ace-6666-48f7-bf56-f03c0cae9019",
     "withdrawn": "-"
   },
+  "ГОСТ 2.502-2013": {
+    "amendments": [
+      "Поправка к ГОСТ 2.502-2013 · ИУС 1-2021",
+      "Поправка к ГОСТ 2.502-2013 · ИУС 1-2022",
+      "Поправка к ГОСТ 2.502-2013 · ИУС 9-2019"
+    ],
+    "checked": "2026-12-30",
+    "effective": "2014-06-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {
+      "https://protect.gost.ru/gost/changesdetails/1eb42be9-8289-4c23-bb8a-9614e70fb704": "Поправка к ГОСТ 2.502-2013 · ИУС 1-2022",
+      "https://protect.gost.ru/gost/changesdetails/49ce931e-29b1-4822-9e1f-714da701b772": "Поправка к ГОСТ 2.502-2013 · ИУС 1-2021",
+      "https://protect.gost.ru/gost/changesdetails/936bbd9f-640f-4847-ab87-7e5dcb62b2cf": "Поправка к ГОСТ 2.502-2013 · ИУС 9-2019"
+    },
+    "status": "Действует",
+    "supersedes": "ГОСТ 2.502-68",
+    "url": "https://protect.gost.ru/gost/details/19bc7319-35b1-4a28-afb7-848619beeab2",
+    "withdrawn": "-"
+  },
   "ГОСТ 2.511-2011": {
     "amendments": [
       "Изменение №0 к ГОСТ 2.511-2011 · ИУС не указан",
       "Изменение №1 к ГОСТ 2.511-2011 · ИУС 12-2016",
       "Поправка к ГОСТ 2.511-2011 · ИУС 2-2014"
     ],
-    "checked": "2026-12-27",
+    "checked": "2026-12-30",
     "effective": "2012-01-01",
     "note": "-",
     "partial": "-",
@@ -605,7 +1207,7 @@
     "amendments": [
       "Изменение №0 к ГОСТ 2.512-2011 · ИУС не указан"
     ],
-    "checked": "2026-12-27",
+    "checked": "2026-12-30",
     "effective": "2012-01-01",
     "note": "-",
     "partial": "-",
@@ -625,7 +1227,7 @@
       "Поправка к ГОСТ 2.602-2013 · ИУС 12-2014",
       "Поправка к ГОСТ 2.602-2013 · ИУС 9-2023"
     ],
-    "checked": "2026-12-27",
+    "checked": "2026-12-30",
     "effective": "2014-06-01",
     "note": "-",
     "partial": "-",
@@ -641,12 +1243,52 @@
     "url": "https://protect.gost.ru/gost/details/838cdaf5-a6b0-4ffb-ab7e-aef9f95c95b0",
     "withdrawn": "-"
   },
+  "ГОСТ 2.603-68": {
+    "amendments": [
+      "Изменение №0 к ГОСТ 2.603-68 · ИУС не указан",
+      "Изменение №1 к ГОСТ 2.603-68 · ИУС 9-2006"
+    ],
+    "checked": "2026-12-30",
+    "effective": "1971-01-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "ГОСТ Р 2.603-2026",
+    "sources": {
+      "https://protect.gost.ru/gost/changesdetails/2fbf22e7-3b48-4547-9b9c-eaed8d741e0c": "Изменение №1 к ГОСТ 2.603-68 · ИУС 9-2006",
+      "https://protect.gost.ru/gost/changesdetails/b5e856b4-221f-468b-8699-56a964bb75b5": "Изменение №0 к ГОСТ 2.603-68 · ИУС не указан"
+    },
+    "status": "Действует",
+    "supersedes": "-",
+    "url": "https://protect.gost.ru/gost/details/e6363433-3aa2-4e6e-b0d8-38d346151a0c",
+    "withdrawn": "-"
+  },
+  "ГОСТ 2.604-2000": {
+    "amendments": [
+      "Изменение №1 к ГОСТ 2.604-2000 · ИУС 9-2006",
+      "Поправка к ГОСТ 2.604-2000 · ИУС 12-2008"
+    ],
+    "checked": "2026-12-30",
+    "effective": "2001-07-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {
+      "https://protect.gost.ru/gost/changesdetails/6333773d-a1c2-4d5a-9d82-e8cb70b8ce07": "Поправка к ГОСТ 2.604-2000 · ИУС 12-2008",
+      "https://protect.gost.ru/gost/changesdetails/c1c8c6d5-ff1e-471b-8aed-764342c75866": "Изменение №1 к ГОСТ 2.604-2000 · ИУС 9-2006"
+    },
+    "status": "Действует",
+    "supersedes": "ГОСТ 2.604-68",
+    "url": "https://protect.gost.ru/gost/details/e8766e7d-d9aa-4c79-a043-f57e19455ad6",
+    "withdrawn": "-"
+  },
   "ГОСТ 2.605-68": {
     "amendments": [
       "Изменение №1 к ГОСТ 2.605-68 · ИУС 4-1985",
       "Изменение №2 к ГОСТ 2.605-68 · ИУС 9-2006"
     ],
-    "checked": "2026-12-27",
+    "checked": "2026-12-30",
     "effective": "1971-01-01",
     "note": "-",
     "partial": "-",
@@ -659,6 +1301,44 @@
     "status": "Действует",
     "supersedes": "-",
     "url": "https://protect.gost.ru/gost/details/9d5ab685-06dd-4de3-8eaf-395658282986",
+    "withdrawn": "-"
+  },
+  "ГОСТ 2.608-78": {
+    "amendments": [
+      "Изменение №1 к ГОСТ 2.608-78 · ИУС 12-1985"
+    ],
+    "checked": "2026-12-30",
+    "effective": "1979-07-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {
+      "https://protect.gost.ru/gost/changesdetails/8a7ec37e-4ef4-4138-bc4b-a678c2d74348": "Изменение №1 к ГОСТ 2.608-78 · ИУС 12-1985"
+    },
+    "status": "Действует",
+    "supersedes": "-",
+    "url": "https://protect.gost.ru/gost/details/7bda03dc-ce40-4652-8854-65f018c624f0",
+    "withdrawn": "-"
+  },
+  "ГОСТ 2.612-2011": {
+    "amendments": [
+      "Поправка к ГОСТ 2.612-2011 · ИУС 1-2021",
+      "Поправка к ГОСТ 2.612-2011 · ИУС 2-2014"
+    ],
+    "checked": "2026-12-30",
+    "effective": "2012-01-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {
+      "https://protect.gost.ru/gost/changesdetails/3c00d30b-ce33-4e6b-b970-eb41839108a4": "Поправка к ГОСТ 2.612-2011 · ИУС 1-2021",
+      "https://protect.gost.ru/gost/changesdetails/662e8baf-91f4-4788-a515-ebd88071d555": "Поправка к ГОСТ 2.612-2011 · ИУС 2-2014"
+    },
+    "status": "Действует",
+    "supersedes": "-",
+    "url": "https://protect.gost.ru/gost/details/cf6850ce-484d-48df-b4c1-181f4c39f590",
     "withdrawn": "-"
   },
   "ГОСТ 2.701-2008": {
@@ -701,7 +1381,7 @@
     "amendments": [
       "Поправка к ГОСТ 2.703-2011 · ИУС 1-2021"
     ],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "2012-01-01",
     "note": "-",
     "partial": "-",
@@ -719,7 +1399,7 @@
     "amendments": [
       "Поправка к ГОСТ 2.704-2011 · ИУС 1-2021"
     ],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "2012-01-01",
     "note": "-",
     "partial": "-",
@@ -735,7 +1415,7 @@
   },
   "ГОСТ 2.705-70": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1972-01-01",
     "note": "-",
     "partial": "-",
@@ -749,7 +1429,7 @@
   },
   "ГОСТ 2.707-84": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1985-01-01",
     "note": "-",
     "partial": "-",
@@ -763,7 +1443,7 @@
   },
   "ГОСТ 2.708-81": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1982-01-01",
     "note": "-",
     "partial": "-",
@@ -812,7 +1492,7 @@
       "Изменение №0 к ГОСТ 2.711-82 · ИУС не указан",
       "Изменение №1 к ГОСТ 2.711-82 · ИУС 9-2006"
     ],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1983-07-01",
     "note": "-",
     "partial": "-",
@@ -857,7 +1537,7 @@
       "Изменение №2 к ГОСТ 2.722-68 · ИУС 10-1991",
       "Изменение №3 к ГОСТ 2.722-68 · ИУС 5-1994"
     ],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1971-01-01",
     "note": "-",
     "partial": "-",
@@ -879,7 +1559,7 @@
       "Изменение №2 к ГОСТ 2.723-68 · ИУС 10-1991",
       "Изменение №3 к ГОСТ 2.723-68 · ИУС 5-1994"
     ],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1971-01-01",
     "note": "-",
     "partial": "-",
@@ -897,7 +1577,7 @@
   },
   "ГОСТ 2.725-68": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1971-01-01",
     "note": "-",
     "partial": "ГОСТ 2.755-74, кроме п. 4, подпунктов 17, 18, 21 , п. 6, подпунктов 19 - 22, п. 7; ГОСТ 2.756-76 в части п. 9 (обозначения обмоток реле, контакторов и магнитных пускателей)",
@@ -911,7 +1591,7 @@
   },
   "ГОСТ 2.726-68": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1971-01-01",
     "note": "-",
     "partial": "-",
@@ -928,7 +1608,7 @@
       "Изменение №1 к ГОСТ 2.727-68 · ИУС 3-1981",
       "Изменение №2 к ГОСТ 2.727-68 · ИУС 5-1994"
     ],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1971-01-01",
     "note": "-",
     "partial": "-",
@@ -948,7 +1628,7 @@
       "Изменение №1 к ГОСТ 2.728-74 · ИУС 11-1980",
       "Изменение №2 к ГОСТ 2.728-74 · ИУС 10-1991"
     ],
-    "checked": "2026-12-27",
+    "checked": "2026-12-30",
     "effective": "1975-07-01",
     "note": "-",
     "partial": "-",
@@ -969,7 +1649,7 @@
       "Изменение №2 к ГОСТ 2.729-68 · ИУС 1-1991",
       "Изменение №3 к ГОСТ 2.729-68 · ИУС 5-1994"
     ],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1971-01-01",
     "note": "-",
     "partial": "ГОСТ 2.728-74 в части п. 12",
@@ -992,7 +1672,7 @@
       "Изменение №3 к ГОСТ 2.730-73 · ИУС 6-1989",
       "Изменение №4 к ГОСТ 2.730-73 · ИУС 10-1991"
     ],
-    "checked": "2026-12-27",
+    "checked": "2026-12-30",
     "effective": "1974-07-01",
     "note": "-",
     "partial": "-",
@@ -1013,7 +1693,7 @@
     "amendments": [
       "Изменение №1 к ГОСТ 2.731-81 · ИУС 7-1987"
     ],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1981-07-01",
     "note": "-",
     "partial": "-",
@@ -1033,7 +1713,7 @@
       "Изменение №2 к ГОСТ 2.732-68 · ИУС 7-1987",
       "Изменение №3 к ГОСТ 2.732-68 · ИУС 5-1994"
     ],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1971-01-01",
     "note": "-",
     "partial": "-",
@@ -1140,7 +1820,7 @@
       "Изменение №3 к ГОСТ 2.737-68 · ИУС 7-1987",
       "Изменение №4 к ГОСТ 2.737-68 · ИУС 5-1994"
     ],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1971-01-01",
     "note": "-",
     "partial": "-",
@@ -1162,7 +1842,7 @@
       "Изменение №1 к ГОСТ 2.739-68 · ИУС 11-1980",
       "Изменение №2 к ГОСТ 2.739-68 · ИУС 5-1994"
     ],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1971-01-01",
     "note": "-",
     "partial": "-",
@@ -1181,7 +1861,7 @@
     "amendments": [
       "Изменение №1 к ГОСТ 2.740-89 · ИУС 5-1994"
     ],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1990-01-01",
     "note": "-",
     "partial": "-",
@@ -1201,7 +1881,7 @@
       "Изменение №2 к ГОСТ 2.741-68 · ИУС 7-1987",
       "Изменение №3 к ГОСТ 2.741-68 · ИУС 5-1994"
     ],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1971-01-01",
     "note": "-",
     "partial": "-",
@@ -1219,7 +1899,7 @@
   },
   "ГОСТ 2.743-91": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1993-01-01",
     "note": "-",
     "partial": "-",
@@ -1233,7 +1913,7 @@
   },
   "ГОСТ 2.744-68": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1971-01-01",
     "note": "-",
     "partial": "-",
@@ -1250,7 +1930,7 @@
       "Изменение №1 к ГОСТ 2.745-68 · ИУС 3-1981",
       "Изменение №2 к ГОСТ 2.745-68 · ИУС 7-1987"
     ],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1971-01-01",
     "note": "-",
     "partial": "-",
@@ -1271,7 +1951,7 @@
       "Изменение №2 к ГОСТ 2.746-68 · ИУС 7-1987",
       "Изменение №3 к ГОСТ 2.746-68 · ИУС 10-1991"
     ],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1971-01-01",
     "note": "-",
     "partial": "-",
@@ -1419,7 +2099,7 @@
     "amendments": [
       "Изменение №1 к ГОСТ 2.759-82 · ИУС 7-1987"
     ],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1983-07-01",
     "note": "-",
     "partial": "-",
@@ -1439,7 +2119,7 @@
       "Изменение №2 к ГОСТ 2.761-84 · ИУС 7-1987",
       "Изменение №3 к ГОСТ 2.761-84 · ИУС 10-1991"
     ],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1985-07-01",
     "note": "-",
     "partial": "-",
@@ -1459,7 +2139,7 @@
     "amendments": [
       "Изменение №1 к ГОСТ 2.762-85 · ИУС 5-1994"
     ],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1987-01-01",
     "note": "-",
     "partial": "-",
@@ -1477,7 +2157,7 @@
     "amendments": [
       "Изменение №1 к ГОСТ 2.763-85 · ИУС 5-1994"
     ],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1986-07-01",
     "note": "-",
     "partial": "-",
@@ -1493,7 +2173,7 @@
   },
   "ГОСТ 2.764-86": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1987-01-01",
     "note": "-",
     "partial": "-",
@@ -1507,7 +2187,7 @@
   },
   "ГОСТ 2.765-87": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1988-01-01",
     "note": "-",
     "partial": "-",
@@ -1521,7 +2201,7 @@
   },
   "ГОСТ 2.766-88": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1989-01-01",
     "note": "-",
     "partial": "-",
@@ -1538,7 +2218,7 @@
       "Изменение №1 к ГОСТ 2.767-89 · ИУС 5-1994",
       "Поправка к ГОСТ 2.767-89 · ИУС 3-91"
     ],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1990-01-01",
     "note": "-",
     "partial": "-",
@@ -1555,7 +2235,7 @@
   },
   "ГОСТ 2.768-90": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1992-01-01",
     "note": "-",
     "partial": "-",
@@ -1571,7 +2251,7 @@
     "amendments": [
       "Изменение №1 к ГОСТ 2.770-68 · ИУС 2-1982"
     ],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1971-01-01",
     "note": "-",
     "partial": "-",
@@ -1587,7 +2267,7 @@
   },
   "ГОСТ 2.780-96": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1998-01-01",
     "note": "-",
     "partial": "-",
@@ -1601,7 +2281,7 @@
   },
   "ГОСТ 2.781-96": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1998-01-01",
     "note": "-",
     "partial": "-",
@@ -1615,7 +2295,7 @@
   },
   "ГОСТ 2.782-96": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1998-01-01",
     "note": "-",
     "partial": "-",
@@ -1629,7 +2309,7 @@
   },
   "ГОСТ 2.784-96": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1998-01-01",
     "note": "-",
     "partial": "-",
@@ -1643,7 +2323,7 @@
   },
   "ГОСТ 2.785-70": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1971-01-01",
     "note": "-",
     "partial": "-",
@@ -1657,7 +2337,7 @@
   },
   "ГОСТ 2.787-71": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1972-01-01",
     "note": "-",
     "partial": "-",
@@ -1671,7 +2351,7 @@
   },
   "ГОСТ 2.788-74": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1975-01-01",
     "note": "-",
     "partial": "-",
@@ -1685,7 +2365,7 @@
   },
   "ГОСТ 2.789-74": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1975-01-01",
     "note": "-",
     "partial": "ГОСТ 2.793-79 в части приложения",
@@ -1699,7 +2379,7 @@
   },
   "ГОСТ 2.790-74": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1975-01-01",
     "note": "-",
     "partial": "-",
@@ -1713,7 +2393,7 @@
   },
   "ГОСТ 2.791-74": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1975-01-01",
     "note": "-",
     "partial": "-",
@@ -1727,7 +2407,7 @@
   },
   "ГОСТ 2.792-74": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1975-01-01",
     "note": "-",
     "partial": "-",
@@ -1743,7 +2423,7 @@
     "amendments": [
       "Изменение №1 к ГОСТ 2.793-79 · ИУС 6-1981"
     ],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1981-01-01",
     "note": "-",
     "partial": "-",
@@ -1759,7 +2439,7 @@
   },
   "ГОСТ 2.794-79": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1981-01-01",
     "note": "-",
     "partial": "-",
@@ -1773,7 +2453,7 @@
   },
   "ГОСТ 2.795-80": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1982-01-01",
     "note": "-",
     "partial": "-",
@@ -1787,7 +2467,7 @@
   },
   "ГОСТ 2.796-95": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1997-01-01",
     "note": "-",
     "partial": "-",
@@ -1804,7 +2484,7 @@
       "Поправка к ГОСТ 2.797-2016 · ИУС 1-2021",
       "Поправка к ГОСТ 2.797-2016 · ИУС 4-2019"
     ],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "2017-09-01",
     "note": "-",
     "partial": "-",
@@ -1821,7 +2501,7 @@
   },
   "ГОСТ 2.797-81": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1983-01-01",
     "note": "-",
     "partial": "-",
@@ -1831,6 +2511,60 @@
     "status": "Заменен",
     "supersedes": "-",
     "url": "https://protect.gost.ru/gost/details/787526ed-814f-42d8-94d7-c45574a2000f",
+    "withdrawn": "-"
+  },
+  "ГОСТ 2.801-74": {
+    "amendments": [
+      "Изменение №1 к ГОСТ 2.801-74 · ИУС 5-1985"
+    ],
+    "checked": "2026-12-30",
+    "effective": "1975-07-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {
+      "https://protect.gost.ru/gost/changesdetails/f4a50cab-ce9b-4cca-a7df-10ec76e8c38d": "Изменение №1 к ГОСТ 2.801-74 · ИУС 5-1985"
+    },
+    "status": "Действует",
+    "supersedes": "-",
+    "url": "https://protect.gost.ru/gost/details/744eed78-d2d6-443d-aadd-c5ea659b1112",
+    "withdrawn": "-"
+  },
+  "ГОСТ 2.802-74": {
+    "amendments": [
+      "Изменение №1 к ГОСТ 2.802-74 · ИУС 2-1985"
+    ],
+    "checked": "2026-12-30",
+    "effective": "1975-07-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {
+      "https://protect.gost.ru/gost/changesdetails/e9be06ad-7bb2-4ae8-9925-47b54e083ac1": "Изменение №1 к ГОСТ 2.802-74 · ИУС 2-1985"
+    },
+    "status": "Действует",
+    "supersedes": "-",
+    "url": "https://protect.gost.ru/gost/details/cf1b9150-85b1-4dff-90dd-964d657a7a84",
+    "withdrawn": "-"
+  },
+  "ГОСТ 2.803-77": {
+    "amendments": [
+      "Изменение №1 к ГОСТ 2.803-77 · ИУС 5-1985"
+    ],
+    "checked": "2026-12-30",
+    "effective": "1978-07-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {
+      "https://protect.gost.ru/gost/changesdetails/784d5083-df72-40c2-b404-f09c65feb304": "Изменение №1 к ГОСТ 2.803-77 · ИУС 5-1985"
+    },
+    "status": "Действует",
+    "supersedes": "-",
+    "url": "https://protect.gost.ru/gost/details/5caf1dc0-21e9-4a6b-b3e7-faa53922c9f7",
     "withdrawn": "-"
   },
   "ГОСТ 21.208-2013": {
@@ -1909,7 +2643,7 @@
     "amendments": [
       "Изменение №1 к ГОСТ 25874-83 · ИУС 2-1985"
     ],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1984-01-01",
     "note": "-",
     "partial": "-",
@@ -1925,7 +2659,7 @@
   },
   "ГОСТ 26284-84": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1986-01-01",
     "note": "-",
     "partial": "-",
@@ -1939,7 +2673,7 @@
   },
   "ГОСТ 29137-91": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "1993-01-01",
     "note": "-",
     "partial": "-",
@@ -1956,7 +2690,7 @@
       "Поправка к ГОСТ 34100.3-2017 · ИУС 12-2024",
       "Поправка к ГОСТ 34100.3-2017 · ИУС 8-2023"
     ],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "2018-09-01",
     "note": "-",
     "partial": "-",
@@ -1977,7 +2711,7 @@
       "Поправка к ГОСТ 7.32-2017 · ИУС 2-2019",
       "Поправка к ГОСТ 7.32-2017 · ИУС 3-2020"
     ],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "2018-07-01",
     "note": "-",
     "partial": "-",
@@ -2016,7 +2750,7 @@
       "Поправка к ГОСТ 8.417-2002 · ИУС 12-2003",
       "Поправка к ГОСТ 8.417-2002 · ИУС 2-2019"
     ],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "2003-09-01",
     "note": "-",
     "partial": "-",
@@ -2053,7 +2787,7 @@
   },
   "ГОСТ IEC 60027-1-2015": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "2016-10-01",
     "note": "-",
     "partial": "-",
@@ -2069,7 +2803,7 @@
     "amendments": [
       "Поправка к ГОСТ IEC 60027-2-2015 · ИУС 6-2021"
     ],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "2016-10-01",
     "note": "-",
     "partial": "-",
@@ -2085,7 +2819,7 @@
   },
   "ГОСТ IEC 61082-1-2014": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "2015-10-01",
     "note": "-",
     "partial": "-",
@@ -2101,7 +2835,7 @@
     "amendments": [
       "Поправка к ГОСТ IEC 61293-2016 · ИУС 8-2023"
     ],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "2017-09-01",
     "note": "-",
     "partial": "-",
@@ -2117,7 +2851,7 @@
   },
   "ГОСТ Р 2.001-2023": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "2024-03-01",
     "note": "-",
     "partial": "-",
@@ -2129,9 +2863,23 @@
     "url": "https://protect.gost.ru/gost/details/edfb5cc2-2d7a-4024-ab8d-233b0aeed47b",
     "withdrawn": "-"
   },
+  "ГОСТ Р 2.002-2019": {
+    "amendments": [],
+    "checked": "2026-12-30",
+    "effective": "2020-02-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {},
+    "status": "Действует",
+    "supersedes": "-",
+    "url": "https://protect.gost.ru/gost/details/d4938233-2e1d-4cf1-905a-3c28e5adcec4",
+    "withdrawn": "-"
+  },
   "ГОСТ Р 2.005-2023": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "2024-03-01",
     "note": "-",
     "partial": "-",
@@ -2145,7 +2893,7 @@
   },
   "ГОСТ Р 2.051-2023": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "2024-03-01",
     "note": "-",
     "partial": "-",
@@ -2159,7 +2907,7 @@
   },
   "ГОСТ Р 2.052-2024": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "2026-01-01",
     "note": "-",
     "partial": "-",
@@ -2173,7 +2921,7 @@
   },
   "ГОСТ Р 2.053-2023": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "2024-03-01",
     "note": "-",
     "partial": "-",
@@ -2183,6 +2931,34 @@
     "status": "Действует",
     "supersedes": "-",
     "url": "https://protect.gost.ru/gost/details/d111b3a2-0c81-4e9a-99ba-a7989302acf7",
+    "withdrawn": "-"
+  },
+  "ГОСТ Р 2.056-2024": {
+    "amendments": [],
+    "checked": "2026-12-30",
+    "effective": "2026-01-01",
+    "note": "с правом досрочного применения",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {},
+    "status": "Действует",
+    "supersedes": "-",
+    "url": "https://protect.gost.ru/gost/details/8b21934f-82b1-41d9-9996-78a3534405db",
+    "withdrawn": "-"
+  },
+  "ГОСТ Р 2.057-2024": {
+    "amendments": [],
+    "checked": "2026-12-30",
+    "effective": "2026-01-01",
+    "note": "с правом досрочного применения",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {},
+    "status": "Действует",
+    "supersedes": "ГОСТ Р 2.057-2019",
+    "url": "https://protect.gost.ru/gost/details/d9b70578-ac78-4e17-aae9-a5380b6dd099",
     "withdrawn": "-"
   },
   "ГОСТ Р 2.058-2023": {
@@ -2285,7 +3061,7 @@
   },
   "ГОСТ Р 2.105-2026": {
     "amendments": [],
-    "checked": "2026-12-27",
+    "checked": "2026-12-30",
     "effective": "2027-10-01",
     "note": "с правом досрочного применения",
     "partial": "-",
@@ -2337,7 +3113,7 @@
   },
   "ГОСТ Р 2.111-2026": {
     "amendments": [],
-    "checked": "2026-12-27",
+    "checked": "2026-12-30",
     "effective": "2027-10-01",
     "note": "с правом досрочного применения",
     "partial": "-",
@@ -2351,7 +3127,7 @@
   },
   "ГОСТ Р 2.119-2026": {
     "amendments": [],
-    "checked": "2026-12-27",
+    "checked": "2026-12-30",
     "effective": "2027-10-01",
     "note": "с правом досрочного применения",
     "partial": "-",
@@ -2365,7 +3141,7 @@
   },
   "ГОСТ Р 2.120-2026": {
     "amendments": [],
-    "checked": "2026-12-27",
+    "checked": "2026-12-30",
     "effective": "2027-10-01",
     "note": "с правом досрочного применения",
     "partial": "-",
@@ -2382,7 +3158,7 @@
       "Изменение №0 к ГОСТ Р 2.201-2023 · ИУС 6-2024",
       "Поправка к ГОСТ Р 2.201-2023 · ИУС 7-2024"
     ],
-    "checked": "2026-12-27",
+    "checked": "2026-12-30",
     "effective": "2024-03-01",
     "note": "-",
     "partial": "-",
@@ -2399,7 +3175,7 @@
   },
   "ГОСТ Р 2.301-2026": {
     "amendments": [],
-    "checked": "2026-12-27",
+    "checked": "2026-12-30",
     "effective": "2027-10-01",
     "note": "с правом досрочного применения",
     "partial": "-",
@@ -2413,7 +3189,7 @@
   },
   "ГОСТ Р 2.302-2026": {
     "amendments": [],
-    "checked": "2026-12-27",
+    "checked": "2026-12-30",
     "effective": "2027-10-01",
     "note": "с правом досрочного применения",
     "partial": "-",
@@ -2427,7 +3203,7 @@
   },
   "ГОСТ Р 2.303-2026": {
     "amendments": [],
-    "checked": "2026-12-27",
+    "checked": "2026-12-30",
     "effective": "2027-10-01",
     "note": "с правом досрочного применения",
     "partial": "-",
@@ -2441,7 +3217,7 @@
   },
   "ГОСТ Р 2.304-2026": {
     "amendments": [],
-    "checked": "2026-12-27",
+    "checked": "2026-12-30",
     "effective": "2027-10-01",
     "note": "с правом досрочного применения",
     "partial": "-",
@@ -2467,6 +3243,20 @@
     "url": "https://protect.gost.ru/gost/details/1922e193-7fd8-4e15-8e2b-93912a456452",
     "withdrawn": "-"
   },
+  "ГОСТ Р 2.306-2026": {
+    "amendments": [],
+    "checked": "2026-12-30",
+    "effective": "2027-10-01",
+    "note": "с правом досрочного применения",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {},
+    "status": "Принят",
+    "supersedes": "-",
+    "url": "https://protect.gost.ru/gost/details/298e1ad4-7fd2-4399-a2db-790bd52dd2eb",
+    "withdrawn": "-"
+  },
   "ГОСТ Р 2.307-2026": {
     "amendments": [],
     "checked": "2026-12-30",
@@ -2481,6 +3271,66 @@
     "url": "https://protect.gost.ru/gost/details/eddb3107-58be-4811-b237-5ab1d0d4c4d5",
     "withdrawn": "-"
   },
+  "ГОСТ Р 2.308-2023": {
+    "amendments": [
+      "Поправка к ГОСТ Р 2.308-2023 · ИУС 8-2025"
+    ],
+    "checked": "2026-12-30",
+    "effective": "2024-03-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {
+      "https://protect.gost.ru/gost/changesdetails/2e9006bc-f194-4647-9f23-82fdf4a54f95": "Поправка к ГОСТ Р 2.308-2023 · ИУС 8-2025"
+    },
+    "status": "Действует",
+    "supersedes": "-",
+    "url": "https://protect.gost.ru/gost/details/41ac4e79-c383-42de-bae3-88f76054b981",
+    "withdrawn": "-"
+  },
+  "ГОСТ Р 2.309-2026": {
+    "amendments": [],
+    "checked": "2026-12-30",
+    "effective": "2027-10-01",
+    "note": "с правом досрочного применения",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {},
+    "status": "Принят",
+    "supersedes": "-",
+    "url": "https://protect.gost.ru/gost/details/3f5698ca-65e9-410f-ab4c-db649ac28f0f",
+    "withdrawn": "-"
+  },
+  "ГОСТ Р 2.311-2026": {
+    "amendments": [],
+    "checked": "2026-12-30",
+    "effective": "2027-10-01",
+    "note": "с правом досрочного применения",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {},
+    "status": "Принят",
+    "supersedes": "-",
+    "url": "https://protect.gost.ru/gost/details/b7c30962-8dcd-46b3-a5a5-b947d0f7f8bc",
+    "withdrawn": "-"
+  },
+  "ГОСТ Р 2.312-2026": {
+    "amendments": [],
+    "checked": "2026-12-30",
+    "effective": "2027-10-01",
+    "note": "с правом досрочного применения",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {},
+    "status": "Принят",
+    "supersedes": "-",
+    "url": "https://protect.gost.ru/gost/details/c95b23d5-3509-401f-9780-0e5a10d084d8",
+    "withdrawn": "-"
+  },
   "ГОСТ Р 2.313-2026": {
     "amendments": [],
     "checked": "2026-12-27",
@@ -2493,6 +3343,34 @@
     "status": "Принят",
     "supersedes": "-",
     "url": "https://protect.gost.ru/gost/details/25659aca-69a2-40c1-9735-cdde81a569a8",
+    "withdrawn": "-"
+  },
+  "ГОСТ Р 2.314-2026": {
+    "amendments": [],
+    "checked": "2026-12-30",
+    "effective": "2027-10-01",
+    "note": "с правом досрочного применения",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {},
+    "status": "Принят",
+    "supersedes": "-",
+    "url": "https://protect.gost.ru/gost/details/16208bae-bc0c-4848-99b9-65fe3faee5f7",
+    "withdrawn": "-"
+  },
+  "ГОСТ Р 2.315-2026": {
+    "amendments": [],
+    "checked": "2026-12-30",
+    "effective": "2027-10-01",
+    "note": "с правом досрочного применения",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {},
+    "status": "Принят",
+    "supersedes": "-",
+    "url": "https://protect.gost.ru/gost/details/ba3f9358-de31-4f55-9075-b1f62d3d7031",
     "withdrawn": "-"
   },
   "ГОСТ Р 2.316-2023": {
@@ -2527,6 +3405,34 @@
     "url": "https://protect.gost.ru/gost/details/be434d2c-631b-46a1-b2f5-5f5499752506",
     "withdrawn": "-"
   },
+  "ГОСТ Р 2.318-2026": {
+    "amendments": [],
+    "checked": "2026-12-30",
+    "effective": "2027-10-01",
+    "note": "с правом досрочного применения",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {},
+    "status": "Принят",
+    "supersedes": "-",
+    "url": "https://protect.gost.ru/gost/details/2fd45ba4-cb18-4f30-86f6-fb4a65ad7895",
+    "withdrawn": "-"
+  },
+  "ГОСТ Р 2.320-2026": {
+    "amendments": [],
+    "checked": "2026-12-30",
+    "effective": "2027-10-01",
+    "note": "с правом досрочного применения",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {},
+    "status": "Принят",
+    "supersedes": "-",
+    "url": "https://protect.gost.ru/gost/details/cfd61834-e27a-4f9a-a7d5-f2bb384fd11f",
+    "withdrawn": "-"
+  },
   "ГОСТ Р 2.321-2026": {
     "amendments": [],
     "checked": "2026-12-27",
@@ -2543,7 +3449,7 @@
   },
   "ГОСТ Р 2.501-2026": {
     "amendments": [],
-    "checked": "2026-12-27",
+    "checked": "2026-12-30",
     "effective": "2027-10-01",
     "note": "с правом досрочного применения",
     "partial": "-",
@@ -2560,7 +3466,7 @@
       "Поправка к ГОСТ Р 2.503-2023 · ИУС 12-2024",
       "Поправка к ГОСТ Р 2.503-2023 · ИУС 8-2025"
     ],
-    "checked": "2026-12-27",
+    "checked": "2026-12-30",
     "effective": "2024-03-01",
     "note": "-",
     "partial": "-",
@@ -2577,7 +3483,7 @@
   },
   "ГОСТ Р 2.504-2021": {
     "amendments": [],
-    "checked": "2026-12-27",
+    "checked": "2026-12-30",
     "effective": "2022-06-01",
     "note": "-",
     "partial": "-",
@@ -2591,7 +3497,7 @@
   },
   "ГОСТ Р 2.511-2026": {
     "amendments": [],
-    "checked": "2026-12-27",
+    "checked": "2026-12-30",
     "effective": "2027-10-01",
     "note": "с правом досрочного применения",
     "partial": "-",
@@ -2605,7 +3511,7 @@
   },
   "ГОСТ Р 2.512-2026": {
     "amendments": [],
-    "checked": "2026-12-27",
+    "checked": "2026-12-30",
     "effective": "2027-10-01",
     "note": "с правом досрочного применения",
     "partial": "-",
@@ -2621,7 +3527,7 @@
     "amendments": [
       "Изменение №0 к ГОСТ Р 2.521-2021 · ИУС 3-2025"
     ],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "2022-06-01",
     "note": "-",
     "partial": "-",
@@ -2635,9 +3541,23 @@
     "url": "https://protect.gost.ru/gost/details/f4dd5b6b-1e40-4e0b-be20-654ae2140671",
     "withdrawn": "-"
   },
+  "ГОСТ Р 2.525-2024": {
+    "amendments": [],
+    "checked": "2026-12-30",
+    "effective": "2025-03-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {},
+    "status": "Действует",
+    "supersedes": "-",
+    "url": "https://protect.gost.ru/gost/details/73b0301e-6a80-4275-9f2b-aef89a50e396",
+    "withdrawn": "-"
+  },
   "ГОСТ Р 2.531-2023": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "2024-03-01",
     "note": "-",
     "partial": "-",
@@ -2679,7 +3599,7 @@
   },
   "ГОСТ Р 2.602-2026": {
     "amendments": [],
-    "checked": "2026-12-27",
+    "checked": "2026-12-30",
     "effective": "2027-10-01",
     "note": "с правом досрочного применения",
     "partial": "-",
@@ -2691,9 +3611,23 @@
     "url": "https://protect.gost.ru/gost/details/17f3be6d-e111-4252-b807-8c667af50231",
     "withdrawn": "-"
   },
+  "ГОСТ Р 2.603-2026": {
+    "amendments": [],
+    "checked": "2026-12-30",
+    "effective": "2027-10-01",
+    "note": "с правом досрочного применения",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {},
+    "status": "Принят",
+    "supersedes": "-",
+    "url": "https://protect.gost.ru/gost/details/1ab6b507-6584-459d-a10d-1d105013217d",
+    "withdrawn": "-"
+  },
   "ГОСТ Р 2.605-2026": {
     "amendments": [],
-    "checked": "2026-12-27",
+    "checked": "2026-12-30",
     "effective": "2027-10-01",
     "note": "с правом досрочного применения",
     "partial": "-",
@@ -2733,9 +3667,51 @@
     "url": "https://protect.gost.ru/gost/details/0f40504b-2890-4a8e-ade2-66c4bdfdace3",
     "withdrawn": "-"
   },
+  "ГОСТ Р 2.611-2026": {
+    "amendments": [],
+    "checked": "2026-12-30",
+    "effective": "2027-10-01",
+    "note": "с правом досрочного применения",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {},
+    "status": "Принят",
+    "supersedes": "-",
+    "url": "https://protect.gost.ru/gost/details/69992166-20fb-4e08-985f-41198cea8ae2",
+    "withdrawn": "-"
+  },
+  "ГОСТ Р 2.620-2026": {
+    "amendments": [],
+    "checked": "2026-12-30",
+    "effective": "2027-10-01",
+    "note": "с правом досрочного применения",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {},
+    "status": "Принят",
+    "supersedes": "-",
+    "url": "https://protect.gost.ru/gost/details/5f4a20e2-2337-49d7-a615-dd5b6f78b608",
+    "withdrawn": "-"
+  },
+  "ГОСТ Р 2.621-2024": {
+    "amendments": [],
+    "checked": "2026-12-30",
+    "effective": "2025-03-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {},
+    "status": "Действует",
+    "supersedes": "-",
+    "url": "https://protect.gost.ru/gost/details/00887c49-c62a-4c5b-ad6d-319cc0bbb15d",
+    "withdrawn": "-"
+  },
   "ГОСТ Р 2.711-2019": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "2020-02-01",
     "note": "-",
     "partial": "-",
@@ -2749,7 +3725,7 @@
   },
   "ГОСТ Р 2.711-2023": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "2024-03-01",
     "note": "-",
     "partial": "-",
@@ -2761,9 +3737,55 @@
     "url": "https://protect.gost.ru/gost/details/556df15b-b652-46b9-b071-e5b1d0fb8238",
     "withdrawn": "-"
   },
+  "ГОСТ Р 2.810-2023": {
+    "amendments": [],
+    "checked": "2026-12-30",
+    "effective": "2024-03-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {},
+    "status": "Действует",
+    "supersedes": "ГОСТ Р 58301-2018",
+    "url": "https://protect.gost.ru/gost/details/2bec2fef-a378-48a8-a13f-443c35dc8186",
+    "withdrawn": "-"
+  },
+  "ГОСТ Р 2.820-2023": {
+    "amendments": [],
+    "checked": "2026-12-30",
+    "effective": "2024-03-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {},
+    "status": "Действует",
+    "supersedes": "-",
+    "url": "https://protect.gost.ru/gost/details/f4777ea5-bc00-49eb-a523-4595bd60de9c",
+    "withdrawn": "-"
+  },
+  "ГОСТ Р 2.901-99": {
+    "amendments": [
+      "Поправка к ГОСТ Р 2.901-99 · ИУС 9-2003"
+    ],
+    "checked": "2026-12-30",
+    "effective": "2000-07-01",
+    "note": "-",
+    "partial": "-",
+    "replacement": "-",
+    "rf": "-",
+    "sources": {
+      "https://protect.gost.ru/gost/changesdetails/e16a8d77-9e3e-447e-8b0e-36b4aae296c8": "Поправка к ГОСТ Р 2.901-99 · ИУС 9-2003"
+    },
+    "status": "Действует",
+    "supersedes": "-",
+    "url": "https://protect.gost.ru/gost/details/d8c44166-bc38-4d7d-b160-c15199d1c2d4",
+    "withdrawn": "-"
+  },
   "ГОСТ Р 71264-2024": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "2024-04-01",
     "note": "-",
     "partial": "-",
@@ -2777,7 +3799,7 @@
   },
   "ГОСТ Р 71265-2024": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "2024-04-01",
     "note": "-",
     "partial": "-",
@@ -2793,7 +3815,7 @@
     "amendments": [
       "Поправка к ГОСТ Р 8.736-2011 · ИУС 10-2022"
     ],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "2013-01-01",
     "note": "-",
     "partial": "-",
@@ -2809,7 +3831,7 @@
   },
   "ГОСТ Р МЭК 60027-3-2016": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "2017-02-01",
     "note": "-",
     "partial": "-",
@@ -2823,7 +3845,7 @@
   },
   "ГОСТ Р МЭК 60194-2-2019": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "2020-06-01",
     "note": "-",
     "partial": "-",
@@ -2837,7 +3859,7 @@
   },
   "ГОСТ Р МЭК 60617-DB-12M-2015": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "2016-02-01",
     "note": "-",
     "partial": "-",
@@ -2851,7 +3873,7 @@
   },
   "ГОСТ Р МЭК 61188-7-2017": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "2018-07-01",
     "note": "-",
     "partial": "-",
@@ -2865,7 +3887,7 @@
   },
   "ГОСТ Р МЭК 62023-2016": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "2017-06-01",
     "note": "-",
     "partial": "-",
@@ -2879,7 +3901,7 @@
   },
   "ГОСТ Р МЭК 80000-13-2016": {
     "amendments": [],
-    "checked": "2026-12-25",
+    "checked": "2026-12-30",
     "effective": "2017-02-01",
     "note": "-",
     "partial": "-",
