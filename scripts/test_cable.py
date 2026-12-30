@@ -58,7 +58,7 @@ class WorkshopTests(unittest.TestCase):
         records=connections(d,parts)
         self.assertEqual(4,len(records))
         self.assertTrue(all(not r[1] and not r[4] for r in records))
-        self.assertEqual(("поз. 8","поз. 8"),records[-1][2:4])
+        self.assertEqual(("поз. 7","поз. 7"),records[-1][2:4])
         tt=" ".join(requirements(d))
         self.assertIn("560±1",tt)
         self.assertIn("XP4 соединить с корпусом",tt)
@@ -119,7 +119,7 @@ class WorkshopTests(unittest.TestCase):
 
     def test_reject_foreign_records(self):
         base=self.observations()
-        for field,value in ((0,"00"),(1,"ПРИМЕР.011"),(2,"2"),(3,"XP3:7"),
+        for field,value in ((0,"00"),(1,"ПРИМЕР.011"),(2,"3"),(3,"XP3:7"),
                             (5,"замена"),(6,"хорошо"),(7,"другой"),(8,""),(9,"=BAD()")):
             with self.subTest(field=field):
                 rows=deepcopy(base)

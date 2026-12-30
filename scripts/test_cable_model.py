@@ -33,7 +33,7 @@ class CableModel(unittest.TestCase):
         self.assertEqual(1,len(cable["cuts"]))
         self.assertEqual(560,cable["cuts"][0]["nominal_mm"])
         self.assertEqual(3,cable["sections"][0]["conductors"])
-        self.assertEqual(2,cable["consumption"][8])
+        self.assertEqual(2,cable["consumption"][7])
 
     def mutations(self,base,checks):
         for path,value,code in checks:
@@ -75,15 +75,15 @@ class CableModel(unittest.TestCase):
     def test_cable_defects(self):
         self.mutations(self.cable,[
             ("#0/cable/blank",[550,2],"CUT_SHORT"),("#0/cable/blank",[570,2],"CUT_LONG"),
-            ("#0/cable/shield/XP4/pos",7,None),("#0/cable/shield/XS5/pos",8,"SHIELD_FIT"),
-            ("#0/cable/spares/4/XS5",7,"SPARE_FIT"),("#0/cable/spares/4",{"XS5":8},None),
+            ("#0/cable/shield/XP4/pos",6,None),("#0/cable/shield/XS5/pos",7,"SHIELD_FIT"),
+            ("#0/cable/spares/4/XS5",6,"SPARE_FIT"),("#0/cable/spares/4",{"XS5":7},None),
             ("#1/shield/XP4","изолировать","SHIELD"),("#1/spare_cores",[],"SPARE_CORE"),
             ("#0/cable/jackets/XS5",[26,1],"JACKET"),("#0/cable/jackets/XP4",[26,1],"ENTRY_GRIP"),
             ("#0/cable/jackets/XP4",[2,1],"STRIP_JACKET"),("#0/cable/jackets/XS5",[540,1],"JACKET_LENGTH"),
             ("#0/wires/#0/core","4","SPARE_LIVE"),("#0/wires/#0/core","2","CORE_TWICE"),
             ("#0/wires/#0/core","5","CORES"),("#0/wires/#0/color","З","COLOR"),
-            ("#2/#6/part/housing","РЭ-4","BOND"),("#2/#5/part/diameter",7,"ENTRY"),
-            ("#2/#5/quantity",1680,"MATERIAL"),("#2/#8/quantity",1,"MATERIAL"),
+            ("#2/#5/part/housing","РЭ-4","BOND"),("#2/#8/part/diameter",7,"ENTRY"),
+            ("#2/#8/quantity",1680,"MATERIAL"),("#2/#7/quantity",1,"MATERIAL"),
             ("#0/ports/XS5/key","верх","KEY"),("#0/ports/XS5/view",[["2","1"],["4","3"]],"MIRROR"),
             ("#0/ports/XP4/pos",1.0,None),("#0/cable/blank",[560,False],None),
             ("#0/wires/#1/no",True,None)])
@@ -129,20 +129,20 @@ class CableModel(unittest.TestCase):
 
     def test_reject_bad_inputs(self):
         for filename,old,new in (
-                ("assembly.json",'"revision": "1"','"revision": "2"'),
-                ("control.json",'"revision": "1"','"revision": 1'),
+                ("assembly.json",'"revision": "2"','"revision": "1"'),
+                ("control.json",'"revision": "2"','"revision": 1'),
                 ("control.json",'"source_revision": "2"','"source_revision": "1"'),
                 ("catalog.json",'"revision": "1"','"revision": "2"'),
                 ("catalog.json",'"turn": "вертикаль"','"turn": "ось"'),
                 ("catalog.json",'"strip": [','"strip": [false,'),
                 ("catalog.json",'"type": "cable"','"type": "wire"'),
                 ("catalog.json",'"shielded": true','"shielded": 1'),
-                ("assembly.json",'"revision": "1"','"revision": "1", "revision": "1"'),
+                ("assembly.json",'"revision": "2"','"revision": "1", "revision": "1"'),
                 ("assembly.json",'"mass_g": 71','"mass_g": NaN'),
                 ("assembly.json",'"mass_g": 71','"mass_g": 1e500'),
                 ("assembly.json",'"organization":','"typo":'),
                 ("parts.csv","560,мм","560,шт."),("parts.csv","560,мм","-560,мм"),
-                ("parts.csv","Вилка с кожухом","=BAD()"),("parts.csv","ПРИМЕР.012,1","ПРИМЕР.012,2"),
+                ("parts.csv","Вилка с кожухом","=BAD()"),("parts.csv","ПРИМЕР.012,2","ПРИМЕР.012,1"),
                 ("wiring.csv","Кабель,1,1,1","Кабель,1,1,"),
                 ("wiring.csv","Кабель,1,1,1","Кабель,2,1,1")):
             with self.subTest(file=filename,change=old),tempfile.TemporaryDirectory() as tmp:

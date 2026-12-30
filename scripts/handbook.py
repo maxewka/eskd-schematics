@@ -50,6 +50,7 @@ CHAPTERS = [
                                'Проверка листа и предел доказательств']),
         ('installation', ['Как различить МЧ, МЭ, СБ жгута, Э4, Э5 и ИМ',
                           'Проверка монтажного чертежа', 'Инструкция по монтажу или раздел РЭ']),
+        ('specification', ['Как проверить состав на одно изделие']),
         ('cable', ['От схемы до заготовки']),
         ('mounting', ['Как выбрать документ', 'Инженерная проверка']),
     ]),
@@ -156,7 +157,8 @@ def material():
             '| Область | Источник | Решение | Как проверить |','|---|---|---|---|']
     for key, r in cards.items():
         if key.startswith(('D-', 'N-', 'V-', 'M-', 'B-')) or key in ('E1', 'E2', 'S-Path', 'P-Inline', 'P-Zone'):
-            cells = (r['scope'], r['standard']+', п. '+r['clause'], r['rule'], r['check'])
+            anchor = r['clause'].replace('табл.', 'табл. ') if r['clause'].startswith('табл.') else 'п. '+r['clause']
+            cells = (r['scope'], r['standard']+', '+anchor, r['rule'], r['check'])
             rows.append('| '+' | '.join(cell.replace('|', r'\|') for cell in cells)+' |')
     parts.append('\n'.join(rows))
     if definitions:

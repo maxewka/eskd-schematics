@@ -1,6 +1,6 @@
 {
   "organization": "Учебный пример",
-  "revision": "1",
+  "revision": "2",
   "source": "ПРИМЕР.010Э4",
   "source_revision": "2",
   "group": "1",
@@ -106,7 +106,7 @@
     }
   ],
   "cable": {
-    "pos": 5,
+    "pos": 8,
     "blank": [
       560,
       1
@@ -124,17 +124,17 @@
     "shield": {
       "XP4": {
         "action": "корпус",
-        "pos": 6
+        "pos": 5
       },
       "XS5": {
         "action": "изолировать",
-        "pos": 7
+        "pos": 6
       }
     },
     "spares": {
       "4": {
-        "XP4": 8,
-        "XS5": 8
+        "XP4": 7,
+        "XS5": 7
       }
     }
   }

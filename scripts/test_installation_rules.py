@@ -51,6 +51,18 @@ class InstallationRules(unittest.TestCase):
             with self.subTest(query=query):
                 self.assertTrue(lookup.search(query)[0]["document"].endswith(source))
 
+    def test_decimal_table_and_recommended_annex(self):
+        for phrase in ("табл. 4.1", "таблица 4.1"):
+            hits=norms.find(self.cards,"ГОСТ Р 2.106-2019, "+phrase)
+            self.assertEqual([(h["id"],h["pages"]) for h in hits],[("D-SPMatrix","10 37")])
+        self.assertFalse(norms.find(self.cards,"ГОСТ Р 2.106-2019, табл. 4.10"))
+        self.assertEqual(norms.find(self.cards,"ГОСТ Р 2.201-2023, п. А.2")[0]["kind"],"~")
+        hits,miss=norms.clause_list(self.cards,"ГОСТ Р 2.201–2023, пп. А.1–А.3")
+        self.assertEqual([r["id"] for r in hits],["D-ProductName","D-DocName"])
+        self.assertEqual(len(miss),1)
+        with self.assertRaises(ValueError):
+            norms.clause_list(self.cards,"ГОСТ Р 2.201–2023, пп. А.1–Б.3")
+
     def test_page_and_force_drift(self):
         seen = set()
         for code, spec, digest, pages, scope in conflicts_installation.checks():

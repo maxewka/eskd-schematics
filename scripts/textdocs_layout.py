@@ -16,11 +16,8 @@ from printfont import check_face
 from textdocs_trace import gap
 
 
-# Обычный пробел в числе с единицей заменяется неразрывным в обоих носителях.
-_UNIT = re.compile(
-    r"(?<=\d) +(?=(?:°[CС]|%|(?:мк|[пнмкМГТpuµμnmkMG])?"
-    r"(?:Ом|Вт|Гн|Гц|Ф|В|А|с|м|F|Ω|V|A|W|H|Hz|s|m))(?=$|[\s,.:;!?)/]))"
-)
+from measuretext import UNIT as _UNIT
+
 _HEIGHT = {"title": 5, "heading": 5, "entry": 3.5, "text": 3.5}
 _STEP = {"title": 11, "heading": 10, "entry": 8, "text": 7}
 _BEFORE = {"title": 0, "heading": 4, "entry": 2, "text": 1}

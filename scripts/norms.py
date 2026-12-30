@@ -81,8 +81,8 @@ def norm(text):
 # A number in an explanation, a neighbouring clause or even a file hash
 # must never outrank the clause actually supported by a card.
 STANDARD = re.compile(r'(?<![\w.])(гост (?:р )?)?(\d+\.\d{3})(-\d{2,4})?(?![\w.-])')
-CLAUSE = re.compile(r'(?:(?:п(?:ункт)?|разд(?:ел)?)\.?\s*)?(\d+(?:\.\d+)*)')
-TABLE = re.compile(r'табл(?:ица)?\.?\s*(\d+[а-я]?)')
+CLAUSE = re.compile(r'(?:(?:п(?:ункт)?|разд(?:ел)?)\.?\s*)?((?:[а-я]\.)?\d+(?:\.\d+)*)')
+TABLE = re.compile(r'табл(?:ица)?\.?\s*(\d+(?:\.\d+)*[а-я]?)')
 
 
 def by_reference(cards, query):
@@ -121,12 +121,12 @@ def clause_list(cards, query):
         q = (q[:source.start()] + q[source.end():]).strip(' ,:')
     else:
         source = None
-    prefix = re.match(r'^(?:п\.?\s*п\.?|пункты|пунктов)\s*(?=[0-9])', q)
+    prefix = re.match(r'^(?:п\.?\s*п\.?|пункты|пунктов)\s*(?=(?:[а-я]\.)?[0-9])', q)
     if not prefix:
         return None
     requests = []
     for expr in re.split(r'\s*[,;]\s*|\s+и\s+', q[prefix.end():]):
-        m = re.fullmatch(r'([0-9]+(?:\.[0-9]+)*)(?:\s*-\s*([0-9]+(?:\.[0-9]+)*))?', expr)
+        m = re.fullmatch(r'((?:[а-я]\.)?[0-9]+(?:\.[0-9]+)*)(?:\s*-\s*((?:[а-я]\.)?[0-9]+(?:\.[0-9]+)*))?', expr)
         if not m:
             raise ValueError(f'Проверь запись перечня пунктов около {expr!r}')
         left, right = m.groups()

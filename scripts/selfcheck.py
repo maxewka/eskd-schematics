@@ -122,7 +122,12 @@ def run(out, native=False, clearance=False, office=False, font=None):
     interconnect=demo/"interconnect"
     for name,pairs,count in [("loom",28,4),("cable",36,1)]:
         script("cable",interconnect/name,out/name,"--print-svg")
-        document(out/name/"SB.pdf","A3","E3","1")
+        document(out/name/"SB.pdf","A3","E3","1" if name=="loom" else "2")
+        spec=out/f"{name}-spec"
+        script("specification",interconnect/name/"spec.json",spec,"--assembly",interconnect/name)
+        document(spec/"SP.pdf","A4","SP","1" if name=="loom" else "2")
+        if json.loads((spec/"checks.json").read_bytes())["assembly"]["positions"]!=(9 if name=="loom" else 8):
+            raise ValueError(f"Проверь спецификацию {name}")
         verified=json.loads((out/name/"checks.json").read_bytes())
         if not verified["ok"] or verified["forms"]["pairs"]!=pairs or len(verified["cuts"])!=count:
             raise ValueError(f"Проверь раскрой и карту контроля {name}")

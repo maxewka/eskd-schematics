@@ -112,6 +112,9 @@ def check_frame(page, form, first=True, electronic=False, zones=False, grid=None
         segments.extend(extra)
     elif form == "TE4":
         segments.extend((f"графа ТЭ4 x={a}",a,5,a,20) for a in (46,79,112,165))
+    if form == "SP":
+        segments.extend((f"графа СП x={a}",a,5,a,top) for a in (26,32,40,110,173,183))
+        segments.append(("головка СП",20,20,205,20))
     if form == "PE3":
         segments.extend((f"графа ПЭ3 x={a}",a,5,a,top) for a in ((28,48,158,168) if zones else (40,150,160)))
     data = pix.samples_mv
@@ -154,7 +157,7 @@ if __name__ == "__main__":
     cli.add_argument("--visible-only", action="store_true",
                      help="Для меток и --version учитывать только видимые полные надписи")
     cli.add_argument("--paper-tolerance", action="store_true", help="Допуски сторон по таблице 3 ГОСТ 2.301-68")
-    cli.add_argument("--form", choices=["E3","PE3","TE4"], help="Проверить рамку и часть граф, раздельные PDF")
+    cli.add_argument("--form", choices=["E3","PE3","TE4","SP"], help="Проверить рамку и часть граф, раздельные PDF")
     cli.add_argument("--electronic", action="store_true", help="Проверить линии графы 35 вместе с --form")
     cli.add_argument("--zones", action="store_true", help="ПЭ3 с дополнительной графой Зона")
     cli.add_argument("--version", help="Ожидаемая версия в графе 35, подразумевает --electronic")
@@ -191,7 +194,7 @@ if __name__ == "__main__":
             print(f"Ожидалось листов {args.pages}, найдено {len(doc)}")
             warnings += 1
         for i, page in enumerate(doc, 1):
-            size, refs, notes = inspect(page, args.format or ("A4" if args.form in ("PE3","TE4") else None),
+            size, refs, notes = inspect(page, args.format or ("A4" if args.form in ("PE3","TE4","SP") else None),
                                         None if args.paper_tolerance else .5, visible_only=args.visible_only, requested=requested, matched=matched)
             if args.form:
                 full = i == 1 or i in args.form1_pages

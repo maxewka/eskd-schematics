@@ -14,6 +14,7 @@ from listdata import HEADER, Item, read_items
 
 from fontTools.ttLib import TTFont as FontMetrics, TTLibError
 from reportlab.lib.units import mm
+from measuretext import keep_units
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont, TTFError
 from reportlab.pdfgen.canvas import Canvas
@@ -64,7 +65,7 @@ class Lettering:
     def wrap(self, text, width, height=3.5):
         """Wrap at word boundaries without clipping an unbreakable token."""
         lines = []
-        for paragraph in text.splitlines():
+        for paragraph in keep_units(text).splitlines():
             line = ""
             # Keep each value with its unit, and respect explicit non-breaking spaces.
             words = re.findall(r"[^ \t]+", paragraph.strip())
