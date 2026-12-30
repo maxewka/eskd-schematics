@@ -40,6 +40,15 @@ def outcome(rep,category="outside"):
 
 
 class MechanicalProfile(unittest.TestCase):
+    def test_round_area_is_a_necessary_condition_only(self):
+        for size in (3.4,4.499999,4.5):
+            task=run(size,wires=bundle(count=9),overlap_pct=60)
+            self.assertIn("Loom-DRef",outcome(task,"review"))
+            self.assertIn("площадей",task["results"][0]["checks"][0]["detail"])
+        self.assertNotIn("Loom-DRef",outcome(run(4.500001,wires=bundle(count=9),overlap_pct=60),"review"))
+        mixed=bundle(count=3,outside=2)+bundle(count=4,outside=1)
+        self.assertIn("Loom-DRef",outcome(run(4,wires=mixed,overlap_pct=60),"review"))
+
     def test_complete_branch_inventory(self):
         data=ll.load(TASK)
         original=deepcopy(data)

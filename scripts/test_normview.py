@@ -68,6 +68,25 @@ class ReferenceExport(unittest.TestCase):
         self.assertGreaterEqual(len(ids),10)
         self.assertTrue(all(self.data["cards"][k]["standard"]==data["standard"] for k in ids))
 
+    def test_harness_source_and_table4_missing_interval(self):
+        import re
+        data=self.data["loom"]
+        self.assertEqual(data["standard"],"ГОСТ 23586-96")
+        self.assertEqual(set(data["ranges"]),{1,2,3,4})
+        self.assertEqual(data["ranges"][4][-2],(25,None,None,False))
+        html=view.render(self.data)
+        self.assertIn("function loomAdvice(",html)
+        self.assertNotIn("/* loom-tools */",html)
+        ids=set(re.findall(r'"(Loom-[a-zA-Z]+)"',(view.ASSETS/"loom.js").read_text(encoding="utf-8")))
+        for i,k in data["table"].items():
+            self.assertEqual(self.data["cards"][k]["clause"],"табл."+str(i))
+            ids.add(k)
+        self.assertGreaterEqual(len(ids),15)
+        for key in ids:
+            src=self.data["cards"][key]
+            self.assertEqual(src["standard"],data["standard"])
+            self.assertTrue(src["print_pages"] and src["page_sources"])
+
     def test_json_is_inert_and_no_network_clients(self):
         probe = {'s': '</script><img src="x" onerror="alert(1)"> & \u2028 \u2029'}
         encoded = view.as_script(probe)

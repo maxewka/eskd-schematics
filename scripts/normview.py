@@ -13,6 +13,7 @@ import atlasdata as data
 import normatlas as atlas
 import norms
 import pcb_limits
+import loom_limits
 import ugocheck
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -90,6 +91,8 @@ def dataset():
     return dict(audit=a.audit(), old=old, compare=list(compare(a, old)), topics=a.topics, routes=a.routes,
                 groups={k: [v.title, v.url] for k, v in a.groups.items()}, entries=records, details=bases,
                 library=library, verified=verified, cards=rules, pcb=pcb_limits.interactive_data(),
+                loom=dict(standard=loom_limits.STANDARD, ranges=loom_limits.RANGES,
+                          table=loom_limits.TABLE, scope=loom_limits.SCOPE),
                 statuses={k: sorted(v) for k, v in atlas.STATES.items() if k != 'all'})
 
 
@@ -103,11 +106,14 @@ def as_script(content):
 def render(content):
     base = (ASSETS / 'index.html').read_text(encoding='utf-8')
     js = (ASSETS / 'view.js').read_text(encoding='utf-8')
-    if js.count('/* pcb-tools */') != 1:
-        raise ValueError('Проверь место вставки расчёта параметров платы')
-    parts = {'CSS': '\n'.join((ASSETS / name).read_text(encoding='utf-8') for name in ('style.css','pcb.css')),
-             'CODE': js.replace('/* pcb-tools */', (ASSETS / 'pcb.js').read_text(encoding='utf-8')),
-             'DATA': as_script(content)}
+    for tool in ('pcb','loom'):
+        marker = f'/* {tool}-tools */'
+        if js.count(marker) != 1:
+            raise ValueError('Проверь место вставки расчёта '+tool)
+        js = js.replace(marker, (ASSETS / (tool+'.js')).read_text(encoding='utf-8'))
+    css = ('style.css', 'pcb.css', 'loom.css')
+    parts = {'CSS': '\n'.join((ASSETS / name).read_text(encoding='utf-8') for name in css),
+             'CODE': js, 'DATA': as_script(content)}
     if sorted(re.findall(r'@@([A-Z]+)@@', base)) != sorted(parts):
         raise ValueError('Проверь шаблон интерактивного справочника')
     return re.sub(r'@@([A-Z]+)@@', lambda m: parts[m[1]], base)

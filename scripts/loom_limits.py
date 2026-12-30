@@ -206,6 +206,10 @@ def segment(item, pair, wires):
             add(False,"Loom-DRef","Введённый диаметр жгута меньше наружного диаметра одного провода.")
         elif len(pair_width)==2 and sum(pair_width)>size:
             add(None,"Loom-DRef","Геометрическая проверка. Сумма диаметров двух крупнейших недеформированных проводов превышает размер сечения.")
+        elif total>1 and sum(n*od*od for (_,od),n in wires.items())>=size*size:
+            # The common pi/4 cancels. Multiple circular sections cannot
+            # tile a disk without gaps. Passing is only a necessary condition.
+            add(None,"Loom-DRef","Геометрическая проверка. Сумма площадей круглых проводов по изоляции не оставляет места для зазоров в сечении.")
         if "binding" in item:
             check_binding(item["binding"],size,areas,add)
         if "mount" in item:

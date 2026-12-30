@@ -49,7 +49,7 @@ const rows = db.entries.map(([name,title,status,id,oks,series]) => {
   return {name,title,status,id,oks,series,x,cards,category:groups[status],hay:clean([name,title,x.section,...oks,text].join(" "))};
 });
 const byName = new Map(rows.map(r => [r.name,r]));
-const tabs = {home:"Обзор",list:"Стандарты",profiles:"По изделию",symbols:"УГО",pcb:"Платы",chosen:"Выбранное"};
+const tabs = {home:"Обзор",list:"Стандарты",profiles:"По изделию",symbols:"УГО",pcb:"Платы",loom:"Жгуты",chosen:"Выбранное"};
 const state = {tab:"home", profile:"board", chosen:new Set(), page:0, size:40, modal:"", history:[]};
 const fresh = () => ({q:"",scope:"all",oks:"",level:"all",status:"active",pnst:false,profile:""});
 let f = fresh();
@@ -364,6 +364,7 @@ function openModal(kind,key="",back=false){
  dialog.querySelector("[autofocus]").focus({preventScroll:true});
 }
 /* pcb-tools */
+/* loom-tools */
 
 function changeTab(k, hash=false){
  if($("detail").open)$("detail").close();
@@ -373,8 +374,9 @@ function changeTab(k, hash=false){
    $(t).hidden=t!==k;
    if(t!==k)$(t).replaceChildren();
  }
- $(k).innerHTML=({home,list:catalog,profiles,symbols,pcb,chosen})[k]();
+ $(k).innerHTML=({home,list:catalog,profiles,symbols,pcb,loom,chosen})[k]();
  if(k==="pcb")pcbCompute();
+ if(k==="loom")loomCompute();
  if(k==="list"||k==="chosen")results();
  if(k==="symbols")gallery();
  if(k==="profiles"){
