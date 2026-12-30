@@ -47,7 +47,7 @@ def cable_usage(rows):
     return partial
 
 
-def plan(rows):
+def plan(rows, *, branched=False):
     """Keep terminal pairs together. Split large groups without reusing a pin."""
     groups, routes, cables, used, labels = {}, {}, {}, set(), set()
     for wire in rows:
@@ -63,14 +63,27 @@ def plan(rows):
         if wire.group:
             if not re.fullmatch(r"[1-9][0-9]*", wire.group):
                 raise ValueError(f"Для этой графики нужен номер группы, получено {wire.title}")
-            if routes.setdefault(key, pair) != pair:
+            previous = routes.setdefault(key, pair)
+            if previous != pair and not (branched and wire.kind=="Жгут" and pair[0]==previous[0]):
                 raise ValueError(f"{wire.title} требует единой пары позиций и направления")
             if wire.kind == "Кабель" and cables.setdefault(key, data) != data:
                 raise ValueError(f"Разные данные жил одного кабеля {wire.group}")
-        groups.setdefault(key + pair, []).append(wire)
+        route_key = key if branched and wire.kind=="Жгут" else key + pair
+        groups.setdefault(route_key, []).append(wire)
 
     pages, free = [[]], USABLE
     for group in groups.values():
+        legs = Counter(endpoint(w.values[2])[0] for w in group)
+        if len(legs)>1:
+            if len(legs)!=2 or len(group)>8 or max(legs.values())>6 or len({w.values[3] for w in group})!=1:
+                raise ValueError("Развилка Э4 требует двух ветвей одного жгута, до шести проводов в ветви и восьми всего")
+            height = 15 + ROW*(len(group)+2) + 24
+            if height > free:
+                pages.append([])
+                free = USABLE
+            pages[-1].append((group,height,1,1))
+            free -= height
+            continue
         for offset in range(0, len(group), MAX_ROWS):
             block = group[offset:offset+MAX_ROWS]
             height = 15 + ROW*(len(block)+1)
@@ -185,7 +198,63 @@ class Sheet(PrintCircuit):
             if common:
                 self.field(MID, y+5, common, 2*(MID-last)-5)
 
+    def fork(self, block, pins, y, index):
+        """One connector table at the root and two at the branches. No junction dot."""
+        first=block[0]
+        self.data.append(f'<g id="route-{index}" data-harness="{first.group}" data-layout="fork">')
+        self.field(MID,y-5,first.title,68,(3.5,))
+        legs={}
+        for w in block:
+            legs.setdefault(endpoint(w.values[2])[0],[]).append(w)
+        root_y=y+(ROW+24)/2
+        centre=root_y+ROW*(1+len(block)/2)
+        left,right=LEFT,2*MID-LEFT
+        self.terminals(block,pins,root_y,1,left)
+        tree={}
+        self.stroke((TRUNK,centre),(221,centre),.85)
+        self.field(195,centre+6,first.values[3],47)
+        for k,leg in enumerate(legs.values()):
+            self.terminals(leg,pins,y,2,right)
+            h=y+ROW*(1+len(leg)/2)
+            corner=221+abs(h-centre)
+            self.stroke((221,centre),(corner,h),.85)
+            self.stroke((corner,h),(2*MID-TRUNK,h),.85)
+            y+=ROW*(len(leg)+1)+24
+            for i,w in enumerate(leg):
+                tree[w.order]=(i,len(leg),h)
+            # Place the number at the end of each run, clear of the individual leads.
+            shelves=[(corner+4,h,-1,-10 if k==0 else 14)]
+            if k==0:
+                shelves.append((185,centre,1,-10))
+            for x,v,direction,rise in shelves:
+                elbow=x+direction*5
+                self.stroke((x,v),(elbow,v+rise),.35)
+                self.stroke((elbow,v+rise),(elbow+direction*13,v+rise),.35)
+                self.field(elbow+direction*6.5,v+rise-4,first.group,11)
+        for i,w in enumerate(block):
+            mark,a,b,_,_=w.values
+            self.data.append(f'<g id="link-{index}-{i+1}" data-from="{a}" data-to="{b}" '
+                             f'data-mark="{escape(mark)}" data-order="{w.order}">')
+            for (j,n,cy),x,sign in (((i,len(block),centre),left,1),(tree[w.order],right,-1)):
+                v=cy+ROW*(j-(n-1)/2)
+                self.field(x+sign*9,v-ROW/2,mark,14,(HEIGHT,))
+                off=3*(abs(2*j+1-n)-int(j<n//2))
+                end=TRUNK+off if sign==1 else 2*MID-TRUNK-off
+                if v==cy:
+                    self.stroke((x,v),(end,v))
+                else:
+                    bend=end-4*sign
+                    cut=cy+(4 if v>cy else -4)
+                    self.stroke((x,v),(bend,v))
+                    self.stroke((bend,v),(bend,cut))
+                    self.stroke((bend,cut),(end,cy))
+            self.data.append("</g>")
+        self.data.append("</g>")
+
     def route(self, block, pins, y, part, total, index, occupied):
+        if len({endpoint(w.values[2])[0] for w in block})>1:
+            self.fork(block,pins,y,index)
+            return
         first = block[0]
         title = first.title or "Отдельные провода"
         if total > 1:
@@ -319,7 +388,8 @@ def check_page(page, form, first, version, code):
 
 
 def generate(source, destination, name, code, *, reference=None, version="", organization="",
-             te4=False, instructions=(), double_head=False, font_path=None, draft_osifont=False, print_svg=False):
+             te4=False, instructions=(), double_head=False, font_path=None, draft_osifont=False, print_svg=False,
+             assemblies=()):
     if destination.exists() or destination.is_symlink():
         raise FileExistsError(f"Нужен новый каталог {destination}")
     if not code.endswith("Э4") or code.endswith("ТЭ4") or not code[:-2].strip():
@@ -333,6 +403,11 @@ def generate(source, destination, name, code, *, reference=None, version="", org
     sources = {"wiring": source}
     if reference:
         sources["reference"] = reference
+    if assemblies:
+        if reference:
+            raise ValueError("Эталон контактов уже задан контрольными документами сборок")
+        import e4assembly
+        sources.update(e4assembly.sources(assemblies))
 
     def sources_hash():
         return {key: sha256(path.read_bytes()).hexdigest() for key, path in sources.items()}
@@ -340,7 +415,10 @@ def generate(source, destination, name, code, *, reference=None, version="", org
     inputs = sources_hash()
     pins = read_pins(reference) if reference else None
     rows = read_schedule(source, pins)
-    pages = plan(rows)
+    if assemblies:
+        pins,checked_assemblies=e4assembly.validate(assemblies,rows,code,version)
+        instructions=[*instructions,*e4assembly.notes(checked_assemblies)]
+    pages = plan(rows,branched=bool(assemblies))
     occupied = cable_usage(rows)
     table = code[:-2] + "ТЭ4" if te4 else ""
     report = dict(**settings, code=code, version=version, input_sha256=inputs, contacts=2*len(rows),
@@ -348,6 +426,9 @@ def generate(source, destination, name, code, *, reference=None, version="", org
                   occupied_in_partial_cables=occupied,
                   harnesses=len({r.group for r in rows if r.kind == "Жгут"}),
                   cables=len({r.group for r in rows if r.kind == "Кабель"}))
+    if assemblies:
+        report["assemblies"]=checked_assemblies
+        report["instructions"]=instructions
     destination.parent.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
         folder = Path(tmp).resolve()
@@ -396,8 +477,18 @@ def generate(source, destination, name, code, *, reference=None, version="", org
                     copy = svg.with_name(svg.stem+"-print.svg")
                     if inspect_tables(copy, page, check_text=True, font_path=font_path) != tables:
                         raise ValueError(f"Э4. Изменились таблицы в печатной копии листа {i+1}")
-                if len(tables)!=2*len(pages[i]):
-                    raise ValueError(f"Э4. Проверь число таблиц на листе {i+1}")
+                expected=[]
+                for block,_,_,_ in pages[i]:
+                    for side in (1,2):
+                        refs={}
+                        for wire in block:
+                            ref,number=endpoint(wire.values[side])
+                            refs.setdefault(ref,[]).append(number)
+                        expected.extend((ref,"right" if side==1 else "left",numbers)
+                                        for ref,numbers in refs.items())
+                actual=[(row["ref"],row["side"],list(row["pins"])) for row in tables]
+                if actual!=expected:
+                    raise ValueError(f"Э4. Проверь состав, стороны и порядок контактов таблиц на листе {i+1}")
                 report["connectors"].extend(dict(page=i+1,**row) for row in tables)
         if table:
             blocks = table_pages(rows, font)
@@ -425,6 +516,8 @@ if __name__ == "__main__":
     cli.add_argument("--name", required=True)
     cli.add_argument("--code", required=True)
     cli.add_argument("--reference", type=Path, help="Эталон только монтажных контактов")
+    cli.add_argument("--assembly",dest="assemblies",action="append",default=[],type=Path,
+                     help="Каталог проверяемой сборки. Повтори для каждой группы этой Э4")
     cli.add_argument("--version", default="")
     cli.add_argument("--organization", default="")
     cli.add_argument("--te4", action="store_true", help="Одновременно собрать отдельную ТЭ4")

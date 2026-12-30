@@ -119,6 +119,23 @@ def run(out, native=False, clearance=False, office=False, font=None):
         tables=json.loads((out/folder/"checks.json").read_text(encoding="utf-8"))["connectors"]
         if [(t["width"],t["height"],t["header"]) for t in tables]!=[(width,24,"single")]*6:
             raise ValueError(f"Проверь таблицы Э4 в {folder}")
+    interconnect=demo/"interconnect"
+    for name,pairs,count in [("loom",28,4),("cable",36,1)]:
+        script("cable",interconnect/name,out/name,"--print-svg")
+        document(out/name/"SB.pdf","A3","E3","1")
+        verified=json.loads((out/name/"checks.json").read_bytes())
+        if not verified["ok"] or verified["forms"]["pairs"]!=pairs or len(verified["cuts"])!=count:
+            raise ValueError(f"Проверь раскрой и карту контроля {name}")
+    script("e4",interconnect/"wiring.csv",out/"parent","--name","Блок индикации",
+           "--code","ПРИМЕР.010Э4","--version","2","--organization","Учебный пример",
+           "--assembly",interconnect/"loom","--assembly",interconnect/"cable",
+           "--te4","--double-head","--print-svg",
+           "--instruction","В графах «Примечание» указана расцветка проводов и жил.")
+    document(out/"parent/E4.pdf","A3","E3","2")
+    document(out/"parent/TE4.pdf","A4","TE4","2")
+    parent=json.loads((out/"parent/checks.json").read_bytes())
+    if parent["table_connections_checked"]!=7 or len(parent["connectors"])!=5:
+        raise ValueError("Проверь Э4 с разветвлённым жгутом")
     script("plot",demo/"plot.csv",out/"response","--x","f_Hz","--xlabel","Частота, Гц",
            "--y","C100_dB","C = 100 нФ","--ylabel","Коэффициент передачи, дБ","--log-x","--a4")
     document(out/"response.pdf","A4")

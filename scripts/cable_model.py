@@ -357,6 +357,7 @@ def audit(d,control,parts,rows):
         require(len(addresses)==2,net+". В этом профиле цепь имеет ровно две точки")
     require(nets,"Нет активных цепей")
 
+    wires=array(d["wires"],"Проводники",1,2048)
     cable=d["cable"]
     stock=None
     cores=set()
@@ -379,6 +380,12 @@ def audit(d,control,parts,rows):
         shield=ports if stock["shielded"] else {}
         fields(cable["shield"],shield,"Заделка экрана")
         fields(control["shield"],shield,"Контрольная заделка экрана")
+        for ref,action in control["shield"].items():
+            require(action in ("корпус","изолировать"),ref+". Проверь контрольную заделку экрана")
+        for core in control["spare_cores"]:
+            require(core not in {w.get("mark") for w in d["wires"]
+                                 if isinstance(w,dict) and isinstance(w.get("mark"),str)},
+                    "Обозначение резервной жилы совпало с рабочим проводником")
         jacket_total=0
         for ref,port in ports.items():
             body=housings[ref]
@@ -417,7 +424,7 @@ def audit(d,control,parts,rows):
 
     schedule={r.order:r.values for r in rows}
     seqs,marks=set(),set()
-    for i,w in enumerate(array(d["wires"],"Проводники",1,2048),1):
+    for i,w in enumerate(wires,1):
         place=f"Проводник {i}"
         fields(w,"no mark a b color "+("pos blank" if loom else "core"),place)
         seq=integer(w["no"],place)
