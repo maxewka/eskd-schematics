@@ -42,7 +42,7 @@ CHECKS = {
     "l_core": "табл. 2, поз. 8",
     "l_powder": "табл. 2, поз. 5",
     "l_tap": "табл. 2, поз. 3",
-    "xfmr": "табл. 2, поз. 16",
+    "xfmr": "построение по п. 4, табл. 1, поз. 1 и 2а",
     "earth": "табл. 6б, поз. 1",
     "chassis": "табл. 6б, поз. 4",
     "tee": "табл. 6в, поз. 6",
@@ -651,7 +651,7 @@ RECORDERS = {
 CHECKS.update(dict.fromkeys(POWER_MARKS, "табл. 1, поз. 1, примечание и табл. 6, поз. 1"))
 CHECKS.update({k: f"табл. 1, поз. 2{p} и табл. 6, поз. 2" for k, (_, p, _) in TAPS.items()})
 for form, meters in (("а", METERS), ("б", RECORDERS)):
-    CHECKS.update({k: f"поз. 1{form}, прим. 2{p} и ГОСТ 2.747-68, поз. 10"
+    CHECKS.update({k: f"поз. 1{form}, прим. 2{p}" + (" и ГОСТ 2.747-68, поз. 10" if form == "а" else "")
                    for k, (_, p, _) in meters.items()})
 
 

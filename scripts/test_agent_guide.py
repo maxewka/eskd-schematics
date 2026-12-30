@@ -90,11 +90,21 @@ class AgentGuideTests(unittest.TestCase):
         _, cards = norms.database()
         for row in cards.values():
             source, clause = row["standard"], row["clause"]
-            prefix = clause.replace('табл.', 'табл. ') if clause.startswith('табл.') else 'п. ' + clause
+            if clause.startswith(('табл.','поз.')):
+                prefix = clause.replace('.', '. ', 1)
+            else:
+                prefix = 'п. ' + clause
+            # A request for an entire table includes all of its numbered
+            # rows. A parent position includes its lettered subpositions.
+            exact = re.escape(clause)
+            if clause.startswith("табл.") and ',' not in clause:
+                exact += r'(?:, п\.\d+(?:\.\d+)*[а-я]?)?'
+            elif clause.startswith(('табл.', 'поз.')) and clause[-1].isdigit():
+                exact += '[а-я]?'
             for reference in (clause, prefix, f'{source}, {prefix}', f'{prefix} {source}', f'{source} {clause}'):
                 with self.subTest(reference=reference):
                     results = norms.find(cards, reference)
-                    expected = [item for item in cards.values() if item["clause"] == clause and
+                    expected = [item for item in cards.values() if re.fullmatch(exact, item["clause"]) and
                                 (source not in reference or item["standard"] == source)]
                     self.assertIn(row, results)
                     self.assertEqual(results, expected)

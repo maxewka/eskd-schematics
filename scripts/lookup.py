@@ -67,19 +67,24 @@ def normalize(s):
 
 def reviewed_pages(locator):
     """Add the physical pages cited by cards only for this exact locator and PDF."""
-    if not locator or locator[0] not in ("clause", "table"):
+    if not locator or locator[0] not in ("clause", "table", "position"):
         return {}
     kind, term = locator
     number = normalize(term)
     if kind == "clause" and number.startswith("табл."):
         return {}
-    target = ("табл." if kind == "table" else "") + number
-    from norms import database
+    from norms import by_reference, database
+    cards = database()[1]
+    if kind == "clause":
+        found = [card for card in cards.values() if normalize(card["clause"]) == number
+                 and not number.startswith("поз.")]
+    else:
+        prefix = "табл." if kind == "table" else "поз."
+        found = by_reference(cards, prefix + number) or []
     by_doc = {}
-    for card in database()[1].values():
-        if normalize(card["clause"]) == target:
-            by_doc.setdefault((card["standard"],card["sha256"]), {})[card["id"]] = [
-                int(n) for n in card["pages"].split()]
+    for card in found:
+        by_doc.setdefault((card["standard"],card["sha256"]), {})[card["id"]] = [
+            int(n) for n in card["pages"].split()]
     return by_doc
 
 
@@ -161,11 +166,12 @@ if __name__ == "__main__":
     cli.add_argument("--pdf", type=Path, help="Сверить точную копию по SHA-256 и искать только в ней")
     selector = cli.add_mutually_exclusive_group()
     selector.add_argument("--clause", help="Пункт, например 5.3.28")
-    selector.add_argument("--table", help="Таблица, например 6в")
+    selector.add_argument("--table", help="Таблица, например 6в или 4, поз. 2а")
+    selector.add_argument("--position", help="Позиция в таблице без номера, например 1а")
     selector.add_argument("--figure", help="Номер рисунка или чертежа")
     selector.add_argument("--cites", help="Упоминание ГОСТ, например 2.709, без года")
     args = cli.parse_args()
-    locator = next(((k,getattr(args,k)) for k in ("clause","table","figure","cites")
+    locator = next(((k,getattr(args,k)) for k in ("clause","table","position","figure","cites")
                     if getattr(args,k)),None)
     if args.limit < 1:
         cli.error("--limit должен быть положительным")

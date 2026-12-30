@@ -88,7 +88,11 @@ CLAUSE = re.compile(r'(?:(?:п(?:ункт)?|разд(?:ел)?)\.?\s*)?((?:[а-я
 TABLE = re.compile(r'табл(?:ица)?\.?\s*(\d+(?:\.\d+)*[а-я]?)')
 
 
-ITEM = re.compile(r'(?:п(?:ункт)?|поз(?:иция)?)\.?\s*([0-9]+)')
+# Table entries can be nested (1.2) or have lettered variants (2а).
+# Keep unnumbered tables distinct from clauses and from numbered tables.
+_ROW = r'([0-9]+(?:\.[0-9]+)*)(?:\s*([а-я])\)?)?'
+POSITION = re.compile(r'поз(?:иция)?\.?\s*'+_ROW)
+ITEM = re.compile(r'(?:п(?:ункт)?|поз(?:иция)?)\.?\s*'+_ROW)
 
 
 def table_scope(query):
@@ -107,13 +111,18 @@ def by_reference(cards, query):
     else:
         source = None
     table, tail = table_scope(query)
+    child = False
     if table:
         if not tail:
             clause = table
         elif item := ITEM.fullmatch(tail):
-            clause = f"{table}, п.{item[1]}"
+            clause = f"{table}, п.{item[1]}{item[2] or ''}"
+            child = not item[2]
         else:
             return []
+    elif pos := POSITION.fullmatch(query):
+        clause = f"поз.{pos[1]}{pos[2] or ''}"
+        child = not pos[2]
     elif number := CLAUSE.fullmatch(query):
         clause = number[1]
     elif source and not query:
@@ -125,7 +134,9 @@ def by_reference(cards, query):
     for row in cards.values():
         reference = norm(row['clause'])
         if clause and reference != clause:
-            if not (table and clause == table and reference.startswith(table+', п.')):
+            in_table = table and clause == table and reference.startswith(table+', п.')
+            variant = child and reference.startswith(clause) and re.fullmatch('[а-я]', reference[len(clause):])
+            if not (in_table or variant):
                 continue
         if source:
             edition = STANDARD.fullmatch(norm(row['standard']))

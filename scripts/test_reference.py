@@ -63,6 +63,8 @@ class ReferenceTests(unittest.TestCase):
         for row in norms.database()[1].values():
             name, number = row['standard'], row['clause']
             loc = ('table',number[5:]) if number.startswith('табл.') else ('clause',number)
+            if number.startswith('поз.'):
+                loc = ('position',number[4:])
             with self.subTest(card=row['id']):
                 entry, = lookup.search('',name,locator=loc)
                 pages = [int(p) for p in row['pages'].split()]
