@@ -27,6 +27,10 @@ python -B scripts/boardreview.py examples/pcb/board.kicad_pcb ../check-demo --re
 
 Для [учебного альбома](references/workshop.md) после подготовки шрифта и средств экспорта выполните `python -B scripts/workshop.py ../workshop`. Откройте `../workshop/index.html`. Полная самопроверка ниже отдельно проверяет архив после упаковки.
 
+## Реквизиты электронного документа
+
+Сверь [пример выгрузки](references/requisites.md) с заданием для Э3. Команда `python -B scripts/requisites.py examples/requisites.json --title examples/title.json` не изменяет файлы. Стадия разработки указывается отдельно от ревизии платы.
+
 ## Проверка на небольших примерах
 
 Из каталога навыка выбери нужную команду. В Bash команда mktemp ниже создаёт новую папку для вывода.

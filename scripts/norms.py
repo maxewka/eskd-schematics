@@ -1,5 +1,6 @@
 """Offline clause cards. This checks traceability, never a standard's legal status."""
 import argparse
+from functools import lru_cache
 import textrevisions
 import csv
 import json
@@ -76,6 +77,7 @@ def payload(r, docs, official):
                 modality=KINDS[r["kind"]])
 
 
+@lru_cache(maxsize=16384)
 def norm(text):
     text = re.sub(r'[‐‑–—−]', '-', text.casefold().replace('ё', 'е'))
     return ' '.join(text.split())
@@ -97,13 +99,18 @@ STANDARD = re.compile(
     + r')(?![\w.-])')
 
 
+@lru_cache(maxsize=1024)
+def _edition(designation):
+    return STANDARD.fullmatch(norm(designation))
+
+
 def matches_edition(source, designation):
     """Constrain edition, national prefix and series, including adoption of IEC."""
-    edition = STANDARD.fullmatch(norm(designation))
+    edition = _edition(designation)
     if not edition:
         return False
     label = source['prefix']
-    if label and not label.startswith('гост ') and label != 'р ':
+    if label and not label.startswith('гост '):
         label = 'гост ' + label
     code = source['code'] or source['number'] or source['short']
     year = source['year'] or source['dated']
@@ -126,14 +133,14 @@ def split_reference(query):
 
 
 CLAUSE = re.compile(r'(?:(?:п(?:ункт)?|разд(?:ел)?)\.?\s*)?((?:[а-я]\.)?\d+(?:\.\d+)*)')
-TABLE = re.compile(r'табл(?:ица)?\.?\s*(\d+(?:\.\d+)*[а-я]?)')
+TABLE = re.compile(r'табл(?:ица)?\.?\s*((?:[а-я]\.)?\d+(?:\.\d+)*[а-я]?)')
 
 
 # Table entries can be nested (1.2) or have lettered variants (2а).
 # Keep unnumbered tables distinct from clauses and from numbered tables.
 _ROW = r'([0-9]+(?:\.[0-9]+)*)(?:\s*([а-я])\)?)?'
 POSITION = re.compile(r'поз(?:иция)?\.?\s*'+_ROW)
-ITEM = re.compile(r'(?:п(?:ункт)?|поз(?:иция)?)\.?\s*'+_ROW)
+ITEM = re.compile(r'(?:п(?:ункт)?|поз(?:иция)?|строк[аи]|граф[аыу])\.?\s*'+_ROW)
 ANNEX = re.compile(r'прил(?:ожение)?\.?\s*(\d+|[а-я](?![а-я]))?(?:\s*,?\s*поз(?:иция)?\.?\s*'+_ROW+r')?')
 
 

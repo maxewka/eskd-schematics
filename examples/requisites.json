@@ -1,0 +1,16 @@
+{
+  "stage": "prototype",
+  "customer": "general",
+  "title_block": {"field2": "УЧ.01.00.000.Э3", "field4": "", "field35": "2"},
+  "document": {
+    "designator": "УЧ.01.00.000.Э3",
+    "title": "Учебный блок. Схема электрическая принципиальная",
+    "legal_owner": {"organization_name": "Учебная лаборатория"},
+    "language": ["ru"],
+    "version": {"version_id": "2", "version_date": "2026-03-02"},
+    "revision": {"revision_id": "1", "revision_date": "02.03.2026"},
+    "doc_handling": [{"handling_type": "Изменил", "handling_date": "2026-03-02"}],
+    "status": [{"status_type": "В разработке", "status_date": "2026-03-01"}],
+    "registration": [{"reg_number": "УЧЕБНЫЙ-001", "reg_date": "2026-03-02"}]
+  }
+}
