@@ -20,6 +20,16 @@ class PrintedSources(unittest.TestCase):
         cls.pages = printed.database()
         cls.main = "ГОСТ Р 2.109-2023"
 
+    def test_evidence_for_folders_and_remote_supply(self):
+        for part,count in (("8.1",5),("8.2",12),("8.3",5)):
+            hits,missing=norms.clause_list(self.cards,f"ГОСТ Р 2.601-2019, пп. {part}.1–{part}.{count}")
+            self.assertFalse(missing)
+            self.assertEqual(len(hits),count)
+        self.assertIn("не более 500 листов",self.cards["ED-500"]["rule"])
+        self.assertEqual(self.cards["ED-Folder"]["print_pages"],"13 14")
+        self.assertEqual(self.cards["ED-Supply"]["print_pages"],"14 15")
+        self.assertTrue(self.cards["ED-500"]["page_sources"]["14"]["source"].endswith("/16.png"))
+
     def test_operating_documents_register(self):
         found,missing=norms.clause_list(self.cards,"ГОСТ Р 2.610-2019, пп. 15.1–15.5")
         self.assertFalse(missing)

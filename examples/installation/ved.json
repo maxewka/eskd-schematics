@@ -1,0 +1,121 @@
+{
+  "profile": "Учебный пример. Для производства не применять",
+  "designation": "ПРИМЕР.020ВЭ",
+  "revision": "1",
+  "product": "ПРИМЕР.020",
+  "unit_revision": "1",
+  "basis": "ЗД.020 ред. 1",
+  "medium": "бумажный комплект",
+  "paper": {"printing": "односторонняя печать", "temporary_changes": false},
+  "layout": "ГОСТ Р 2.610-2019",
+  "selection": {
+    "basis": "ГОСТ Р 2.601-2019",
+    "separate": ["РЭ", "ИМ", "ПС"],
+    "record": "ПС",
+    "ongoing_entries": false,
+    "reason": "Показатели прибора подтверждают при передаче. Состав сведений мал. Последующие записи параметров в эксплуатации не предусмотрены."
+  },
+  "title": {
+    "product_name": "Индикатор щитовой",
+    "organization": "Учебный пример",
+    "classification": null
+  },
+  "general": [
+    {
+      "role": "basis",
+      "document": "ПРИМЕР.020ВЭ ред. 1",
+      "name": "Ведомость эксплуатационных документов",
+      "count": 2,
+      "copies": [{"number": 1, "place": "П1"}, {"number": 2, "place": "П2"}]
+    },
+    {
+      "role": "assembly",
+      "document": "ПРИМЕР.012СБ ред. 2",
+      "name": "Кабель датчика. Сборочный чертёж",
+      "count": 1,
+      "copies": [{"number": 1, "place": "П1"}]
+    },
+    {
+      "role": "mount",
+      "document": "ПРИМЕР.020МЧ ред. 1",
+      "name": "Монтажный чертёж",
+      "count": 1,
+      "copies": [{"number": 1, "place": "П1"}]
+    },
+    {
+      "role": "diagram",
+      "document": "ПРИМЕР.020Э5 ред. 1",
+      "name": "Схема электрическая подключения",
+      "count": 1,
+      "copies": [{"number": 1, "place": "П1"}]
+    },
+    {
+      "role": "operating",
+      "document": "ПРИМЕР.020РЭ ред. 1",
+      "name": "Руководство по эксплуатации",
+      "count": 2,
+      "copies": [{"number": 1, "place": "П1"}, {"number": 2, "place": "П2"}]
+    },
+    {
+      "role": "manual",
+      "document": "ПРИМЕР.020ИМ ред. 1",
+      "name": "Инструкция по монтажу, пуску, регулированию и обкатке изделия",
+      "count": 1,
+      "copies": [{"number": 1, "place": "П1"}]
+    },
+    {
+      "role": "passport",
+      "document": "ПРИМЕР.020ПС ред. 1",
+      "name": "Паспорт",
+      "count": 1,
+      "copies": [{"number": 1, "place": "П2"}]
+    },
+    {
+      "role": "assignment",
+      "document": "ЗД.020 ред. 1",
+      "name": "Задание на монтаж",
+      "count": 1,
+      "copies": [{"number": 1, "place": "П1"}]
+    },
+    {
+      "role": "hardware",
+      "document": "КАТ.020 ред. 1",
+      "name": "Крепёж и скобы",
+      "count": 1,
+      "copies": [{"number": 1, "place": "П1"}]
+    },
+    {
+      "role": "testing",
+      "document": "МП.020 ред. 1",
+      "name": "Методика проверки",
+      "count": 1,
+      "copies": [{"number": 1, "place": "П1"}]
+    },
+    {
+      "role": "workplace",
+      "document": "ОТ.020 ред. 1",
+      "name": "Безопасность работ на участке",
+      "count": 1,
+      "copies": [{"number": 1, "place": "П1"}]
+    }
+  ],
+  "component": {
+    "position": 2,
+    "name": "Модуль индикации с четырьмя шпильками М4",
+    "supplier_id": "МОД.021",
+    "basis": "ЗД.020 ред. 1",
+    "document": {
+      "role": "module",
+      "document": "МОД.021ПС ред. 1",
+      "name": "Модуль индикации. Паспорт",
+      "count": 1,
+      "copies": [{"number": 1, "place": "П2"}]
+    }
+  },
+  "outside": "Коробка № 1",
+  "containers": [
+    {"type": "Папка", "index": 1, "copy": 1, "place": "Ф1"},
+    {"type": "Папка", "index": 2, "copy": 1, "place": "Ф1"},
+    {"type": "Футляр", "index": 1, "copy": null, "place": "коробка"}
+  ]
+}

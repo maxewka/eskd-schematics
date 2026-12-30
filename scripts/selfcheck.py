@@ -227,6 +227,13 @@ def run(out, native=False, clearance=False, office=False, font=None):
         len(im["printing"]["pages"])!=7 or len(im["printing"]["form"])!=8 or
         sum(row["empty"] for row in im["printing"]["form"])!=2*im["form_rows"]):
         raise ValueError("Проверь комплект ИМ, число доступных пар и пустые клетки протокола")
+    script("ved",station,out/"ved","--cable",interconnect/"cable","--im",out/"instruction",
+           "--mount",out/"station","--e5",out/"station-e5","--sb",out/"cable","--font",face.resolve())
+    ve=json.loads((out/"ved/checks.json").read_bytes())
+    if (not ve["ok"] or ve["complete"] or ve["verified_drafts"]!=4 or len(ve["missing"])!=7 or
+        len(ve["printing"]["pages"])!=2 or len(ve["printing"]["folders"])!=4 or
+        ve["printing"]["packing"][0]["empty"]!=68 or [f["minimum"] for f in ve["folders"]]!=[21,8]):
+        raise ValueError("Проверь ВЭ, непредъявленные документы и минимальный состав папок")
     wiring_shop=demo/"electromount/shop"
     script("electromount_shop",wiring_shop,out/"mount-wires","--print-svg")
     script("electromount_shop",wiring_shop,out/"mount-verify","--verify",out/"mount-wires")

@@ -121,6 +121,22 @@
       "9": {
         "source": "https://rags.ru/gosts/Data/708/70828/11.png",
         "sha256": "d7e89d8d9787c649e28eb42388eb5630bbec31b6306c2f6e844d57c1246c2fe1"
+      },
+      "12": {
+        "source": "https://rags.ru/gosts/Data/708/70828/14.png",
+        "sha256": "eff228d3e3ceb6cdf159bb666adbb0e93d3295839b95ea8c3990f67f2826a8b9"
+      },
+      "13": {
+        "source": "https://rags.ru/gosts/Data/708/70828/15.png",
+        "sha256": "acecfe0b3759fa206f4f210c752150cf021d5d3368a07a862875103288cd4797"
+      },
+      "14": {
+        "source": "https://rags.ru/gosts/Data/708/70828/16.png",
+        "sha256": "ab364ee1ea8841c2b7fb872335b33f5d1405eca1d4e92dd267814075df1ab09b"
+      },
+      "15": {
+        "source": "https://rags.ru/gosts/Data/708/70828/17.png",
+        "sha256": "37aa5f60c561d0d41619c80363a138cad2b5470632403101c6a246b0852e5afa"
       }
     },
     "amendments": {}
