@@ -281,7 +281,8 @@ function clause(key, singled=false){
  const r=db.cards[key];
  const print=r.print_pages;
  const loc=/^\d/.test(r.clause)?"п. "+r.clause:r.clause.replace(/(табл\.|поз\.|п\.|прил\.)(?=\d)/g,"$1 ").replace(", п. ",", поз. ");
- const more=(r.revisions||[]).map(x=>`<div class="small">${external(x.url,x.label)} · с ${day(x.effective)} · с. ${x.page}</div>`).join("");
+ const more=(r.revisions||[]).map(x=>`<div class="small">${external(x.url,x.label)} · с ${day(x.effective)} · с. ${x.page}</div>`).join("")
+   +Object.entries(r.amendment_sources||{}).map(([label,v])=>`<div class="small">Поправка · ${external(v.source,label)}</div>`).join("");
  return `<article class="clause ${singled?"highlight":""}" data-card="${esc(key)}">
  <span class="kicker">${esc(r.standard)} · ${esc(loc)} · ${esc(r.modality)}</span>
  <h3>${esc(r.subject)}</h3><p>${esc(r.rule)}</p>

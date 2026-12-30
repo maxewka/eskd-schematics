@@ -9,10 +9,18 @@ import re
 
 REF = Path(__file__).resolve().parents[1] / "references"
 HEADER = "id standard clause print_pages kind scope subject rule check".split()
+# Bind a re-reviewed card to the exact wording AND the actual erratum.
+# A new card touching the same clause must go through its own review.
+AMENDED = {
+    "AS-Class": (
+        "ГОСТ Р МЭК 61191-1-2017", "4.3",
+        {"ИУС 10-2025": "a56063f5ce1810383e62b30c15667774fcd01c751f78a56284b5847c617cae6c"},
+        "1dacd53b6bc0ba14e7a07ce2eb1ee894f97be953501bb383000c01b2f47e4e24"),
+}
 # Check the reviewed edition/clause/page/force/scope bindings independently of
 # editable wording. Update on deliberate review, never from the input at runtime.
-BINDINGS = "79886e808312bac75882d97275354136bad24a4f76147c1fed16ce8ee5a76e8d"
-ANCHORS = "63f05c2858d4b457671984464f7913667987a246e16fd9092b8954d8c8304c2b"
+BINDINGS = "a402dca14b8cff1a20eea68ac03e445b0f7055e609991d01d135eb7f35e5e9bb"
+ANCHORS = "4f295d4d8beff0f1409ad6814b3283af8e4a48666e4afa692a84762530924f81"
 
 
 def unique(pairs):
@@ -72,12 +80,19 @@ def database(ref=REF):
             numbers = r["print_pages"].split()
             if len(numbers) != len(set(numbers)) or not set(numbers) <= source["pages"].keys():
                 raise ValueError("Нет однозначной страницы для "+code)
-            if any(r["clause"] in corr["clauses"] for corr in source["amendments"].values()):
-                raise ValueError("Сверь изменение пункта и заново подтверди карточку "+code)
+            changes = {k:v for k,v in source["amendments"].items() if r["clause"] in v["clauses"]}
+            if changes or code in AMENDED:
+                wording = hashlib.sha256(json.dumps(r, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+                if (doc, r["clause"], {k:v["sha256"] for k,v in changes.items()}, wording) != AMENDED.get(code):
+                    raise ValueError("Сверь изменение пункта и заново подтверди карточку "+code)
             bindings[code] = [r[k] for k in HEADER[1:6]]
             cards[code] = dict(r, page_sources={n:source["pages"][n] for n in numbers},
                                source=source["source"], copy_note=source["note"],
                                reviewed=source["reviewed"], evidence_type="printed_pages")
+            if changes:
+                cards[code]["amendment_sources"] = changes
+    if not AMENDED.keys() <= cards.keys():
+        raise ValueError("Не найдена карточка с проверенной поправкой")
     digest = hashlib.sha256(json.dumps(bindings, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
     if digest != BINDINGS:
         raise ValueError("Изменились привязки карточек к печатным страницам, проверь редакцию, пункт и область")

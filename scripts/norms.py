@@ -344,6 +344,8 @@ if __name__ == '__main__':
                 print("  "+textrevisions.caption(change)+" · "+change["url"])
             if r.get("page_sources"):
                 print("  "+r["source"])
+            for label, change in r.get("amendment_sources", {}).items():
+                print("  Поправка "+label+" · "+change["source"])
             print(r['scope'],r['subject'],sep=' · ')
             print(r['rule'],r['check'])
     raise SystemExit(1 if not hits or missing or (batch is not None and len(hits)<len(all_hits)) else 0)

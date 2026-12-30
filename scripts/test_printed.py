@@ -148,3 +148,18 @@ class PrintedSources(unittest.TestCase):
                 path.write_text(json.dumps(altered),encoding="utf-8")
                 with self.assertRaises(ValueError):
                     printed.database(self.root)
+
+    def test_amended_class_clause_links_and_exact_wording(self):
+        name = "ГОСТ Р МЭК 61191-1-2017"
+        card, = norms.find(self.cards, name+", п. 4.3")
+        hit, = lookup.search("", name, locator=("clause", "4.3"))
+        changes = hit["amendment_sources"]
+        self.assertEqual(changes,card["amendment_sources"])
+        self.assertEqual(changes["ИУС 10-2025"]["source"], "https://rags.ru/gosts/Data/853/85379/0.png")
+        self.assertIn("3.2", card["rule"])
+        self.assertNotIn("amendment_sources", self.cards["AS-User"])
+        path=self.root/"printed-cards.csv"
+        initial=path.read_text(encoding="utf-8")
+        path.write_text(initial.replace(card["rule"],card["rule"].replace("3.2","3.5")), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError,"AS-Class"):
+            printed.database(self.root)

@@ -90,7 +90,8 @@ def search(query, only="", copies=False, locator=None, pdf=None):
     index = json.loads((ROOT / "page-index.json").read_text(encoding="utf-8"))
     reviewed = reviewed_pages(locator)
     scans = printed.sources() if not (copies or pdf) else {}
-    paper_refs = printed.reviewed_pages(printed.database(), locator) if scans and locator else {}
+    paper_cards = printed.database() if scans and locator else {}
+    paper_refs = printed.reviewed_pages(paper_cards, locator) if paper_cards else {}
     results = []
     with (ROOT / "catalog.csv").open(encoding="utf-8-sig", newline="") as f:
         for row in csv.DictReader(f):
@@ -128,6 +129,10 @@ def search(query, only="", copies=False, locator=None, pdf=None):
                     page_set = sorted({n for numbers in paper.values() for n in numbers})
                     provenance.update(print_rule_pages=paper, print_pages=page_set,
                                       page_sources={str(n):src["pages"][str(n)] for n in page_set})
+                    corrections = {k:v for code in paper for k,v in
+                                   paper_cards[code].get("amendment_sources", {}).items()}
+                    if corrections:
+                        provenance["amendment_sources"] = corrections
             if locator:
                 kind, value = locator
                 indexed = entry.get(kind,{}).get(normalize(value),[])
@@ -197,6 +202,10 @@ if __name__ == "__main__":
                     print(" ", change["url"])
             if row.get("print_pages"):
                 print("  С. по изданию", ", ".join(map(str, row["print_pages"])))
+            for label, change in row.get("amendment_sources", {}).items():
+                print("  Поправка", label)
+                if args.links:
+                    print(" ", change["source"])
             if row.get("print_note"):
                 print(" ", row["print_note"])
             if row["note"]:
