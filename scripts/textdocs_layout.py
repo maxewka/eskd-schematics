@@ -40,6 +40,13 @@ def _indent(blocks):
 
 def word(destination, blocks, family, italic, ratio):
     doc = Document()
+    # A manual break ends a paragraph line in the input, including in Word.
+    compat = doc.settings.element.find(qn("w:compat"))
+    if compat is None:
+        compat = OxmlElement("w:compat")
+        doc.settings.element.append(compat)
+    if compat.find(qn("w:doNotExpandShiftReturn")) is None:
+        compat.append(OxmlElement("w:doNotExpandShiftReturn"))
     section = doc.sections[0]
     section.page_width, section.page_height = Mm(210), Mm(297)
     section.left_margin, section.right_margin = Mm(25), Mm(10)
@@ -65,6 +72,8 @@ def word(destination, blocks, family, italic, ratio):
     expected = []
     for (role, text), indent in zip(blocks, _indent(blocks)):
         para = doc.add_paragraph(style={"heading": "Heading 1", "entry": "Heading 2"}.get(role, "Normal"))
+        if role == "text":
+            para.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
         expected.append(_prepare(text))
         format_font(para.add_run(expected[-1]), _HEIGHT[role])
         layout = para.paragraph_format
@@ -92,6 +101,45 @@ class Line:
     y: int
     text: str
     height: float
+    extra_space: float = 0
+
+
+def _paragraph(part, font, width, height):
+    """Minimise excessive spacing. Keep hard spaces inside a word on reflow."""
+    greedy = font.wrap(part, width, height)
+    if len(greedy) < 2:
+        return [(line, 0) for line in greedy]
+    tokens = re.findall(r"[^ \t]+", part.strip())
+    words = [word.replace("\u00a0"," ").replace("\u202f"," ") for word in tokens]
+    # The final line never needs justification. Penalise avoidable lone words
+    # and large gaps, without scaling the font to fit a column.
+    best = [None] * (len(words)+1)
+    best[-1] = (0,0,"",0)
+    widths = {}
+    for i in reversed(range(len(words))):
+        for j in range(i+1, len(words)+1):
+            line = " ".join(words[i:j])
+            if line not in widths:
+                a,_,c,_ = font.bounds(line,height)
+                widths[line] = c-a
+            free = width-widths[line]
+            if free < 0:
+                break
+            final = j == len(words)
+            space = free/max(1,line.count(" "))
+            cost = 1 + best[j][0]
+            if final:
+                cost += 2 if j-i == 1 else 0
+            else:
+                cost += space**2
+            if best[i] is None or cost < best[i][0]:
+                best[i] = (cost,j,line,0 if final or j-i==1 or space>height else space)
+    result = []
+    i = 0
+    while i < len(words):
+        _,i,line,space = best[i]
+        result.append((line,space))
+    return result
 
 
 def _layout(blocks, font):
@@ -102,10 +150,13 @@ def _layout(blocks, font):
             lines = []
             for part in _prepare(text).split("\n"):
                 if part.strip():
-                    lines.extend(font.wrap(part, 174-indent, _HEIGHT[role]))
-                elif lines and lines[-1]:
+                    if role == "text":
+                        lines.extend(_paragraph(part, font, 174-indent, _HEIGHT[role]))
+                    else:
+                        lines.extend((s,0) for s in font.wrap(part, 174-indent, _HEIGHT[role]))
+                elif lines and lines[-1][0]:
                     # Сохраняем отбивку абзацев без пустых листов.
-                    lines.append("")
+                    lines.append(("",0))
         except ValueError as exc:
             raise ValueError(str(exc).replace("исходном CSV", "исходном JSON")) from exc
         if not lines:
@@ -152,10 +203,10 @@ def _layout(blocks, font):
             count = min(left, (bottom-y)//step + 1)
             if left-count == 1 and count >= 2:
                 count -= 1
-            for line in wrapped[i][offset:offset+count]:
+            for line, extra in wrapped[i][offset:offset+count]:
                 if not line and not pages[-1]:
                     continue
-                pages[-1].append(Line(i, 25+indents[i], y, line, _HEIGHT[role]))
+                pages[-1].append(Line(i, 25+indents[i], y, line, _HEIGHT[role], extra))
                 y += step
             offset += count
             if offset < len(wrapped[i]):
@@ -207,7 +258,7 @@ def render_pdf(destination, blocks, kind, product, doc, font, postscript, anchor
                 canvas.addOutlineEntry(text, key, level=int(role == "entry"))
             last_block = row.block
             sheet.label(row.x, row.y, 200-row.x, row.text, (row.height,), left=True,
-                        room=9 if row.height == 5 else 6.5)
+                        room=9 if row.height == 5 else 6.5, word_space=row.extra_space)
         top = 252 if i == 1 else 277
         sheet.line(20, top, 205, top)
         name = product.get("stamp_name") or product["name"]

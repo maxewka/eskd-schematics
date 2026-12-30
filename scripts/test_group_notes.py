@@ -96,6 +96,100 @@ class Groups(unittest.TestCase):
             self.assertEqual(group["total_notes"][0]["result"], expected)
         self.assertFalse(sample(["5"]*2, ["Параллельно двигателю"]*2)[0]["total_notes"])
 
+    def test_explicit_sum_written_once_check_only_named_capacitors(self):
+        for scope in ("C1, C2", "C1…C2", "C1...C2", "C1 – C2"):
+            for value, result in ((94,"same"), (141,"different")):
+                note = f"{scope} Σ {value} нФ"
+                main, bank = sample(["47n"]*3, [note, "", ""], kind="C")
+                self.assertEqual(main["total_notes"][0]["result"],"partial")
+                self.assertEqual(bank["total_notes"][0]["result"],result)
+                self.assertEqual(bank["total_notes"][0]["refs"],["C1"])
+                self.assertEqual(bank["refs"],["C1","C2"])
+        mixed = sample(["10"]*5,["R1…R2, R4, R5 Σ 2,5 Ом"]+[""]*4)
+        self.assertEqual(mixed[1]["total_notes"][0]["result"],"same")
+
+    def test_series_subset_must_be_contiguous(self):
+        values = ["50","15","10","40"]
+        for note, count in (("R2, R3 Σ 25 Ом",2),("R2, R4 Σ 55 Ом",1)):
+            groups=sample(values,["",note,"",""],series=True)
+            self.assertEqual(len(groups),count)
+            if count == 2:
+                self.assertEqual(groups[1]["mode"],"series_named")
+                self.assertEqual(groups[1]["nodes"],["node2","node4"])
+                self.assertEqual(groups[1]["total_notes"][0]["result"],"same")
+
+    def test_no_total_from_repeated_or_unqualified_words(self):
+        for text in ("10 Ом или 10 Ом", "до 10 Ом", "10 Ом при настройке", "1–10 Ом", "?"):
+            trial, = sample([text, "10"], ["R1, R2 Σ 5 Ом",""])
+            self.assertEqual(trial["unknown_refs"],["R1"])
+            self.assertEqual(trial["total_notes"][0]["result"],"unknown")
+
+    def test_scoped_row_status_and_witnesses_survive_brief(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            xml, table = [Path(tmp)/s for s in ("in.xml", "table.csv")]
+            components = ''.join(f'<comp ref="C{i}"><value>47n</value>'
+                                 '<units><unit><pins><pin num="1"/><pin num="2"/></pins></unit></units></comp>'
+                                 for i in (1,2,3))
+            nets = ''.join(f'<net name="A{p}" code="{p}">' +
+                           ''.join(f'<node ref="C{i}" pin="{p}"/>' for i in (1,2,3)) +
+                           '</net>' for p in (1,2))
+            xml.write_text(f'<export><components>{components}</components><nets>{nets}</nets></export>',
+                           encoding="utf-8")
+            def verify(note, *, excluded=None, repeat=False):
+                with table.open("w",encoding="utf-8",newline="") as out:
+                    csv.writer(out).writerows([HEADER]+[
+                        [f"C{i}","47 нФ",1,note if i==1 or (i==2 and repeat) else ""] for i in (1,2,3)])
+                return brief(review(xml,table=table,expected_dnp=excluded))
+            valid=verify("C1, C2 Σ 94 нФ")
+            self.assertFalse(valid["review"])
+            self.assertEqual(valid["total_checks"][0]["result"],"same")
+            invalid=verify("C1…C2 Σ 141 нФ",repeat=True)
+            problem,=invalid["review"]
+            self.assertEqual((problem["code"],problem["refs"],problem["expected_si"]),
+                             ("total_mismatch",["C1","C2"],"9.4E-8"))
+            self.assertEqual([x["result"] for x in invalid["total_checks"]], ["different"]*2)
+            for scope in ("C2,C3", "C1-C2,C2", "C1-C3,C4…C4", "C2–C1", "C1–C999999", "R1, R2"):
+                self.assertEqual(verify(f"{scope} Σ 94 нФ")["review"][0]["code"],"total_scope")
+            self.assertEqual(verify("C1,C9 Σ 94 нФ")["review"][0]["absent"],["C9"])
+            self.assertEqual(verify("C1,C2 Σ 94 нФ",excluded=["C2"])["review"][0]["excluded"],["C2"])
+            self.assertEqual(verify("C1,C2 Последовательно 94 нФ")["review"][0]["reason"],"direction")
+            self.assertEqual(verify("Σ 94 нФ")["review"][0]["reason"],"partial")
+            self.assertEqual(verify("C1,C2 Σ 94 Ом")["review"][0]["reason"],"unknown")
+
+    def test_issue_and_repeat_check_group_witnesses(self):
+        import json
+        import issuecad
+        from listdata import Item
+        parts = {f"C{i}":dict(value="47n",mpn="",dnp="no",in_bom="yes",on_board="yes")
+                 for i in (1,2,3)}
+        netlist = dict(contacts=[dict(reference=ref,pin=pin,net="line"+pin)
+                                 for ref in parts for pin in ("1","2")],discrepancies=[])
+        items = [Item("C",i,i,"47 нФ","C1, C2 Σ 141 нФ" if i==1 else "","") for i in (1,2,3)]
+        data = dict(parts=parts,bom_rows={})
+        trial = issuecad.group_review(data,netlist,items)
+        self.assertEqual(trial,json.loads(json.dumps(trial)))
+        level, code, location, message = next(issuecad.group_findings(trial))
+        self.assertEqual((level,code,location),("review","total_mismatch","C1, C2 · ПЭ3"))
+        self.assertIn("94 нФ",message)
+        original = items[0]
+        items[0] = Item("C",1,1,"47 нФ","C1, C2 Σ 94 нФ","")
+        items[-1] = Item("C",3,3,"47 нФ","C2, C3 Σ 94 нФ","")
+        overlap = issuecad.group_review(data,netlist,items)
+        self.assertEqual([x["result"] for x in overlap["total_checks"]], ["same", "same"])
+        warning, = issuecad.group_findings(overlap)
+        self.assertEqual(warning[1:3], ("total_overlap","C2 · ПЭ3"))
+        self.assertIn("C1, C2 / C2, C3", warning[-1])
+        items[0] = original
+        items[-1] = Item("C",3,3,"47 нФ","","")
+        data["bom_rows"]["C2"] = dict(dnp="yes")
+        omitted = issuecad.group_review(data,netlist,items)
+        self.assertEqual(omitted["review"][0]["excluded"],["C2"])
+        self.assertEqual(omitted,json.loads(json.dumps(omitted)))
+        netlist["discrepancies"].append("C1")
+        unchecked = issuecad.group_review(data,netlist,items)
+        self.assertFalse(unchecked["total_checks"])
+        self.assertEqual(next(issuecad.group_findings(unchecked))[1],"total_unverified")
+
     def test_absent_candidate_is_a_review(self):
         with tempfile.TemporaryDirectory() as tmp:
             xml, table = [Path(tmp)/s for s in ("in.xml", "table.csv")]

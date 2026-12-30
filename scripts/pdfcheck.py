@@ -8,12 +8,22 @@ FORMATS = {"A4": (210, 297), "A3": (297, 420), "A2": (420, 594),
            "A1": (594, 841), "A0": (841, 1189)}
 
 
+POSITION = r"[A-Z]+[1-9][0-9]*"
+
+
+def tokens(content, requested):
+    # Inside a code, punctuation is literal. Exclude substrings of longer codes.
+    edge = r"[\w./+\-‐‑–]"
+    return {t for t in requested if re.search(r"(?<!"+edge+")"+re.escape(t)+
+            r"(?![\w/+\-‐‑–]|\.[\w])", content)}
+
+
 def reference_tolerance(length):
     """ГОСТ 2.301-68, table 3. Apply separately to each side."""
     return 1.5 if length <= 150 else 2 if length <= 600 else 3
 
 
-def inspect(page, required=None, tol=.5, *, visible_only=False):
+def inspect(page, required=None, tol=.5, *, visible_only=False, requested=(), matched=None):
     problems = []
     w, h = page.rect.width * MM, page.rect.height * MM
     fmt = next((name for name, dims in FORMATS.items()
@@ -44,7 +54,9 @@ def inspect(page, required=None, tol=.5, *, visible_only=False):
         if not visible and content.strip():
             problems.append("извлечённый текст не подтверждён видимыми надписями")
         content = "\n".join(label.text for label in visible)
-    refs = set(re.findall(r"(?<!\w)[A-Z]+[1-9][0-9]*(?!\w)", content))
+    if matched is not None:
+        matched.update(tokens(content, requested))
+    refs = set(re.findall(r"(?<!\w)" + POSITION + r"(?!\w)", content))
     return f"{fmt or '?'} {w:.2f} × {h:.2f} мм", refs, sorted(set(problems))
 
 
@@ -67,7 +79,7 @@ def read_version(page, form, first=True, *, visible_only=False):
     return "".join(t for _,t in sorted(chars))
 
 
-def check_frame(page, form, first=True, electronic=False, zones=False):
+def check_frame(page, form, first=True, electronic=False, zones=False, grid=None):
     """Raster probes of an ordinary one-sided form. These are engineering checks."""
     # Keep the diagnostic bounded even if the page units are inappropriate for paper.
     if max(page.rect.width, page.rect.height) * MM > 1250:
@@ -93,14 +105,18 @@ def check_frame(page, form, first=True, electronic=False, zones=False):
         vx = x+(175 if first else 165)
         segments += [("графа версии",vx,top,vx,top+15),
                      ("заголовок версии",vx,top+5,vx+10,top+5)]
-    if form == "TE4":
+    notes = []
+    if form == "TE4" and grid is not None:
+        from te4grid import checks
+        extra, notes = checks(page, grid, MM)
+        segments.extend(extra)
+    elif form == "TE4":
         segments.extend((f"графа ТЭ4 x={a}",a,5,a,20) for a in (46,79,112,165))
     if form == "PE3":
         segments.extend((f"графа ПЭ3 x={a}",a,5,a,top) for a in ((28,48,158,168) if zones else (40,150,160)))
     data = pix.samples_mv
     def dark(a, b):
         return 0 <= a < pix.width and 0 <= b < pix.height and data[b*pix.stride+a] < 170
-    notes = []
     for label, x1, y1, x2, y2 in segments:
         count = round(max(abs(x1-x2),abs(y1-y2))*2)
         hits = contrast = 0
@@ -121,6 +137,9 @@ def check_frame(page, form, first=True, electronic=False, zones=False):
             notes.append(f"{label}: линия обнаружена на {hits/count:.0%} длины")
         elif contrast < .5*count:
             notes.append(f"{label}. Линию нельзя отличить от сплошной заливки")
+    if form == "TE4" and grid is None and any(n.startswith("графа ТЭ4") for n in notes):
+        notes = [n for n in notes if not n.startswith("графа ТЭ4")]
+        notes.append("ТЭ4. Штатная головка не подтверждена. Сверь форму или задай --te4-grid")
     return notes
 
 
@@ -129,9 +148,11 @@ if __name__ == "__main__":
     cli.add_argument("pdf")
     cli.add_argument("--format", choices=FORMATS)
     cli.add_argument("--pages", type=int)
-    cli.add_argument("--expect", nargs="+", help="Отдельные ожидаемые текстовые метки, например R1 C1")
+    cli.add_argument("--expect", nargs="+", help="Позиции из заглавных латинских букв и номера без начального нуля, например QF1")
+    cli.add_argument("--expect-token", nargs="+", action="extend", help="Точные марки и артикулы, например B02 M636132C")
+    cli.add_argument("--te4-grid", help="JSON с полосами ТЭ4 по листам, только для --form TE4")
     cli.add_argument("--visible-only", action="store_true",
-                     help="Для --expect и --version учитывать только видимые полные надписи")
+                     help="Для меток и --version учитывать только видимые полные надписи")
     cli.add_argument("--paper-tolerance", action="store_true", help="Допуски сторон по таблице 3 ГОСТ 2.301-68")
     cli.add_argument("--form", choices=["E3","PE3","TE4"], help="Проверить рамку и часть граф, раздельные PDF")
     cli.add_argument("--electronic", action="store_true", help="Проверить линии графы 35 вместе с --form")
@@ -146,8 +167,23 @@ if __name__ == "__main__":
         cli.error("--zones требует --form PE3")
     if args.electronic and not args.form:
         cli.error("--electronic требует --form")
-    warnings, found = 0, set()
+    for ref in args.expect or []:
+        if not re.fullmatch(POSITION, ref):
+            cli.error(f"{ref} вне формата --expect. Для марки используй --expect-token")
+    requested = set(args.expect_token or [])
+    if any(not t or re.search(r"\s", t) for t in requested):
+        cli.error("--expect-token требует отдельные непустые коды без пробелов")
+    if args.te4_grid and args.form != "TE4":
+        cli.error("--te4-grid требует --form TE4")
+    warnings, found, matched = 0, set(), set()
     with fitz.open(args.pdf) as doc:
+        grids = [None]*len(doc)
+        if args.te4_grid:
+            from te4grid import read
+            try:
+                grids = read(args.te4_grid,len(doc))
+            except (OSError,ValueError) as exc:
+                cli.error(str(exc))
         if args.form1_pages and (args.form != "E3" or
                                  any(i < 2 or i > len(doc) for i in args.form1_pages)):
             cli.error("--form1-pages только для последующих листов --form E3")
@@ -156,10 +192,15 @@ if __name__ == "__main__":
             warnings += 1
         for i, page in enumerate(doc, 1):
             size, refs, notes = inspect(page, args.format or ("A4" if args.form in ("PE3","TE4") else None),
-                                        None if args.paper_tolerance else .5, visible_only=args.visible_only)
+                                        None if args.paper_tolerance else .5, visible_only=args.visible_only, requested=requested, matched=matched)
             if args.form:
                 full = i == 1 or i in args.form1_pages
-                notes.extend(check_frame(page, args.form, full, args.electronic, args.zones))
+                notes.extend(check_frame(page, args.form, full, args.electronic, args.zones, grids[i-1]))
+                if args.form=="TE4":
+                    if args.te4_grid:
+                        print(f"ТЭ4, лист {i}. Только заданные линии и отмеченные поля до Y={grids[i-1][-1]['to']} мм. Состав и смысл данных сверь отдельно")
+                    else:
+                        print("ТЭ4. Только вертикали штатной головки. Строки и содержание не проверены")
                 if args.version and read_version(page,args.form,full,visible_only=args.visible_only) != args.version:
                     notes.append("не найдена ожидаемая версия в графе 35")
             found.update(refs)
@@ -167,5 +208,8 @@ if __name__ == "__main__":
             print(f"Лист {i}, {size}", *notes, sep=" | ")
     for ref in sorted(set(args.expect or []) - found):
         print(f"Не найдено в тексте PDF {ref}")
+        warnings += 1
+    for token in sorted(requested - matched):
+        print(f"Не подтверждена маркировка {token}")
         warnings += 1
     raise SystemExit(int(warnings > 0))

@@ -1,5 +1,6 @@
 """Conservative reconciliation of individual PE3 entries and schematic properties."""
 import re
+import partfields
 
 from partfields import (
     _NUMBER, _PREFIX, _UNITS, _ordering_code, part_number, qualified_value, value_si, without_code,
@@ -182,6 +183,19 @@ def assess(parts, items):
             flag("review", "unknown_dnp", "В схеме не установлен признак DNP")
         if part["in_bom"] != "yes":
             flag("review", "in_bom", "Сверь основание включения в ПЭ3 отдельно от закупочной BOM")
+        # A projectaudit record carries named fields even if omitted from Value
+        # and from the draft. Older reports and the XML reviewer use separate paths.
+        if any(key in part for key in partfields.FIELDS):
+            checks = partfields.evidence(ref, dict(part, MPN=mpn), row)
+            for record in checks:
+                if record["result"] == "same":
+                    continue
+                label = partfields.LABELS[record["field"]]
+                detected = ", ".join(record["detected"]) or "не распознано"
+                flag("review", "component_field",
+                     f"{label} в Э3 «{record['source']}», в ПЭ3 «{detected}». Сверь исполнение и условия")
+            if checks and all(c["result"] == "same" for c in checks) and any(c["origin"] == "Value" for c in checks):
+                notes = [issue for issue in notes if issue["code"] != "qualifier"]
         result.append(dict(reference=ref, value=value, mpn=mpn, name=name, note=row.note, zone=row.zone,adjustable=bool(getattr(row,"adjustable",False)),
                            dnp=state, in_bom=part["in_bom"], issues=notes,
                            sheets=sorted({x["page"] for x in part["units"].values()}),

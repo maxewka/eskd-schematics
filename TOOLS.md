@@ -32,6 +32,8 @@ OUT="$(mktemp -d)"
 echo "$OUT"
 python -B scripts/lookup.py --standard 2.702 --clause 5.3.28 --links
 python -B scripts/lookup.py "график" --limit 3
+python -B scripts/norms.py "ГОСТ Р 2.105-2019, пп. 7.1–7.5"
+python -B scripts/lookup.py --standard 2.105-2019 --clause 6.12.1 --json
 python -B scripts/codes.py транзистор C4I DA1.2
 python -B scripts/structure.py examples/structure.json "$OUT/E1.svg" --pdf "$OUT/E1.pdf"
 python -B scripts/functional.py examples/functional/protection.json "$OUT/E2.svg" --pdf "$OUT/E2.pdf"
@@ -70,7 +72,8 @@ python -B scripts/verifyissue.py Draft --deep --source RC/twin.kicad_sch --archi
 
 Открой Review.html. Найди R2, нажми «Фрагмент», сверь его со строкой перечня. На реальном изделии сначала установи ревизию, проверь компоновку и согласуй реквизиты. Пример содержит намеренные пробелы. Сборка не подтверждает работоспособность, безопасность или прохождение нормоконтроля.
 
-- [Сверка с исходниками](references/issue.md#сверка-с-исходниками) показывает устаревшие входы после сборки. [Электрические изменения](references/issuedelta.md) сопоставляют две готовые папки `issue.py` по контактам. Для двух наборов `project.json` см. [сравнение SVG](references/changes.md).
+- [Сверка с исходниками](references/issue.md#сверка-с-исходниками) показывает устаревшие входы после сборки. [Электрические изменения](references/issuedelta.md) сопоставляют две готовые папки `issue.py` по контактам, полям схемы и [заказам](references/issuedelta.md#если-изменился-заказ). Для двух наборов `project.json` см. [сравнение SVG](references/changes.md).
+- [Повторные листы](references/projectaudit.md#характеристики-и-повторные-листы) проверяй до правки общего файла. [Примечания с суммами](references/issue.md#что-сверить-в-черновике-пэ3) сверяй повторно по фактическому составу. Для изменений применимых стандартов открой [план проверки источников](references/standardwatch.md#что-проверить-в-инструкции-после-изменения).
 - [Сравнение монтажа по исполнениям](references/variants-review.md) и [проверка общих проводов](references/ground-review.md) разбирают расхождения по позициям, экземплярам и контактам. Проверь полноту охвата в отчёте даже при нулевом коде выхода.
 - [Проверка по документу](references/normscope.md) отбирает основания по виду КД и коду элементов, сверяет переходы и замечания. `python -B scripts/normbook.py Standards.xlsx` собирает фильтруемую книгу из локальных данных. Перед актуализацией см. [режимы монитора](references/standardwatch.md).
 - [Поиск противоречий](references/conflicts.md) показывает конфликтующие фрагменты, область действия и основание для проверки.

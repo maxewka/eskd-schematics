@@ -709,6 +709,27 @@ def _search_plan(docs, refresh, state, today, mode, limit):
     return scheduled + [q for _,q in waiting[:max(0,limit-len(refresh))]]
 
 
+_MONTHS = ('января', 'февраля', 'марта', 'апреля', 'мая', 'июня',
+           'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря')
+_DATE = (r'(?:\d{1,2}\.\d{1,2}\.\d{4}|\d{4}-\d{2}-\d{2}|\d{1,2} (?:'
+         + '|'.join(_MONTHS) + r') \d{4})\b')
+_SINCE = r'(?:введен в действие|вступает в силу|вводится(?: в действие)?|дата введения(?: в действие)?|действует с)'
+_STATUS = re.compile(r'(действует только в рф|действует|отменен|заменен|утратил силу в рф|'
+                     r'срок действия истек|принят|не действует)\b')
+_EFFECTIVE = re.compile(_SINCE + r'\s*[:|-]?\s*(?:с\s+)?(' + _DATE + ')')
+# Split only independent labels. A neighbouring date of adoption or publication
+# and a historic note in the next sentence are not effective-date claims.
+_LABEL = r'(?:статус\b|' + _SINCE + r'\b)'
+_MORE = re.compile(r'\s*(?:[,;|]| - )\s*(?=' + _LABEL + ')')
+
+
+def _calendar(text):
+    if ' ' in text:
+        day, month, year = text.split()
+        return date(int(year), _MONTHS.index(month) + 1, int(day))
+    return datetime.strptime(text, '%d.%m.%Y').date() if '.' in text else date.fromisoformat(text)
+
+
 def _cited(text):
     """Split a line at edition boundaries, preserving repeated citations."""
     text = re.sub(r'\[([^][]+)\]\([^)]*\)', r'\1', text)
@@ -718,18 +739,26 @@ def _cited(text):
     for i, match in enumerate(matches):
         end = matches[i+1].start() if i+1 < len(matches) else len(text)
         phrase = text[match.end():end].strip().lstrip('|-:, ').lower().replace('ё','е')
-        # A partial restriction or early-use condition in another sentence
-        # must not be attributed to this standard. Do not split dates at dots.
-        sentence = re.split(r'[!;]|\.(?![0-9])(?=\s|$)', phrase, maxsplit=1)[0]
-        yield match[0], '' if '?' in sentence else sentence
+        sentence = re.split(r'[!]|\.(?![0-9])(?=\s|$)', phrase, maxsplit=1)[0]
+        # An edition mentioned in a question still belongs in the impact index.
+        if '?' in sentence:
+            yield match[0], ''
+            continue
+        chunks = _MORE.split(sentence)
+        for part in chunks:
+            claim, stop, _ = part.partition(';')
+            yield match[0], claim.strip(' |')
+            if stop:
+                break
 
 
 def _claim(phrase, card):
-    label = re.match(r'(действует только в рф|действует|отменен|заменен|утратил силу в рф|'
-                     r'срок действия истек|принят|не действует)\b',phrase)
-    d = re.match(r'(?:введен в действие|вступает в силу|вводится в действие|дата введения'
-                 r'(?: в действие)?|действует с)\s*[:|-]?\s*(?:с\s+)?'
-                 r'(\d{1,2}\.\d{1,2}\.\d{4}|\d{4}-\d{2}-\d{2})\b',phrase)
+    phrase = re.sub(r'^статус\b\s*[:|-]?\s*', '', phrase).strip('«»" ')
+    label = _STATUS.match(phrase)
+    d = _EFFECTIVE.match(phrase)
+    if label and re.match(r'\s+(?:ли|в части|для|применительно к|по договору|на дату|до)\b',
+                          phrase[label.end():]):
+        label = None  # Limited scope or question. Do not infer the full legal status.
     if not card:
         if label or d:
             yield 'Нет собственной карточки. Проверь основание статуса или даты введения'
@@ -737,7 +766,7 @@ def _claim(phrase, card):
     status = card['status'].casefold().replace('ё','е')
     if label:
         state = label[1]
-        if state == 'действует' and re.match(r'действует с \d', phrase):
+        if state == 'действует' and d:
             pass  # May describe a future effective date, checked independently below.
         elif state == 'не действует':
             if status.startswith('действует'):
@@ -749,7 +778,7 @@ def _claim(phrase, card):
                 yield 'В карточке есть частичное ограничение'
     if d:
         try:
-            actual = datetime.strptime(d[1],'%d.%m.%Y').date() if '.' in d[1] else date.fromisoformat(d[1])
+            actual = _calendar(d[1])
         except ValueError:
             yield 'Неверная календарная дата введения '+d[1]
         else:
@@ -776,7 +805,14 @@ def impact(rows):
     index = {key(r['name']): r for r in rows}
     guides = [p for p in (ROOT/'README.md', ROOT/'TOOLS.md') if p.is_file()]
     for file in [ROOT/'SKILL.md', *guides, *sorted(REF.glob('*.md'))]:
+        generated = False
+        path = file.relative_to(ROOT).as_posix()
         for i,line in enumerate(file.read_text(encoding='utf8').splitlines(),1):
+            if file == ROOT/'SKILL.md':
+                if line.strip() == '<!-- handbook:begin -->':
+                    generated = True
+                elif line.strip() == '<!-- handbook:end -->':
+                    generated = False
             if not ('ГОСТ' in line or 'Р ' in line or 'Р\u00a0' in line):
                 continue
             seen = set()
@@ -786,11 +822,96 @@ def impact(rows):
                     continue
                 if key(name) not in seen:
                     item.setdefault('mentions',[]).append(f'{file.name}:{i}')
+                    if not generated:
+                        item.setdefault('editable_mentions', []).append(f'{path}:{i}')
                     seen.add(key(name))
                 for msg in _claim(phrase, item['card']):
-                    issues.append(dict(file=file.name,line=i,message=name+' · '+msg,
+                    issues.append(dict(file=path,line=i,standard=item['name'],generated=generated,message=name+' · '+msg,
                                        source=item['card'].get('url'),checked=item['card'].get('checked')))
     return issues
+
+
+_ACTIONS = {
+    'claim': 'Проверь утверждение в инструкции по указанному источнику',
+    'transition': 'Уточни срок и условия перехода для изделия',
+    'applicability': 'Сопоставь статус, область действия и даты обеих редакций',
+    'amendments': 'Открой изменения и поправки, сравни затронутые пункты',
+    'first_card': 'Проверь первую карточку до включения в снимок',
+    'candidate': 'Проверь новую ссылку по обозначению и приказу',
+}
+
+
+def review_plan(rows, cards, issues):
+    """Route observed changes to primary sources, separate from access failures."""
+    findings = {}
+    for problem in issues:
+        name = problem.get('standard') or problem.get('rule', {}).get('standard')
+        if name:
+            findings.setdefault(key(name), []).append(f"{problem['file']}:{problem['line']}")
+    review, recheck = [], []
+    for row in rows:
+        name = row['name']
+        check = row.get('search', {})
+        changes = set(row.get('changes', {}))
+        # Location-only changes do not imply a new text or an amendment.
+        access = [field for field, yes in (
+            ('card_error', row.get('error')), ('card_empty', row.get('empty')),
+            ('card_future', row.get('future')), ('card_address', 'url' in changes),
+            ('search_error', check.get('error')), ('search_empty', check.get('empty')),
+            ('search_future', check.get('future')), ('search_address', check.get('url_match') is False),
+            ('not_listed', check.get('listed') is False), ('search_incomplete', check.get('header_checked') is False)
+        ) if yes]
+        if access:
+            recheck.append(dict(name=name, reasons=access))
+        reasons = []
+        locations = findings.get(key(name), [])
+        if locations:
+            reasons.append('claim')
+        if row.get('transition_due'):
+            reasons.append('transition')
+        if changes:
+            if all(change[0] is None for change in row['changes'].values()):
+                reasons.append('first_card')
+            else:
+                if changes - {'url', 'sources', 'amendments'}:
+                    reasons.append('applicability')
+                if changes.intersection({'sources', 'amendments'}):
+                    reasons.append('amendments')
+        if row.get('candidates'):
+            reasons.append('candidate')
+        if not reasons:
+            continue
+        affected = [{k: cards[rule][k] for k in ('id', 'clause', 'pages')}
+                    for rule in row.get('rules', ())]
+        review.append(dict(name=name, reasons=reasons, changed_fields=sorted(changes),
+                           candidates=sorted(row.get('candidates', {})),
+                           conflicts=list(dict.fromkeys(locations)), rules=affected,
+                           sources=row.get('editable_mentions', []), recheck=access))
+    # A dated transition needs review even when the network is unavailable.
+    order = {code: i for i, code in enumerate(_ACTIONS)}
+    review.sort(key=lambda item: (min(order[r] for r in item['reasons']), item['name']))
+    return dict(review=review, recheck=recheck)
+
+
+_RECHECK = {
+    'card_error': 'сбой получения карточки', 'card_empty': 'по обозначению ничего не найдено',
+    'card_future': 'дата наблюдения в будущем', 'card_address': 'изменился адрес карточки',
+    'search_error': 'сбой поиска по номеру', 'search_empty': 'по номеру ничего не найдено',
+    'search_future': 'дата поиска в будущем', 'search_address': 'различаются адреса',
+    'not_listed': 'редакции нет в выдаче', 'search_incomplete': 'выдача не подтверждена',
+}
+
+
+def describe_plan(plan):
+    yield f"Редакций для разбора {len(plan['review'])}. Перепроверить источники для {len(plan['recheck'])}."
+    for item in plan['review']:
+        yield item['name'] + ' · ' + '. '.join(_ACTIONS[code] for code in item['reasons'])
+        for label, places in (('Расхождения', item['conflicts']), ('Проверить', item['sources']),
+                              ('Правила', [r['id'] + ' (' + r['clause'] + ')' for r in item['rules']])):
+            if places:
+                yield '  ' + label + ' · ' + ', '.join(places[:5]) + (f" и ещё {len(places)-5}" if len(places)>5 else '')
+    for item in plan['recheck']:
+        yield item['name'] + ' · ' + ', '.join(_RECHECK[r] for r in item['reasons'])
 
 
 def run(store,mode,names=(),limit=4):
@@ -855,7 +976,8 @@ def _run(store,mode,names,limit):
                 known=sum(bool(r['card']) for r in rows),
                 errors=sum(bool(r['error']) for r in rows),changes=sum(bool(r['changes']) for r in rows),
                 conflicts=len(issues),review=sum(bool(r['alerts']) for r in rows))
-    report=dict(date=str(today),counts=counts,conflicts=issues,standards=rows)
+    plan = review_plan(rows, cards, issues)
+    report=dict(date=str(today),counts=counts,conflicts=issues,standards=rows,plan=plan)
     write_json(store/'report.json',report)
     return report
 
@@ -868,6 +990,7 @@ def main():
     modes.add_argument('--standard',action='append',help='Проверить сейчас по полному обозначению')
     cli.add_argument('--limit',type=int,default=4)
     cli.add_argument('--store',type=Path,default=Path.home()/'.cache'/'eskd-schematics'/'rf')
+    cli.add_argument('--plan',action='store_true',help='Показать порядок проверки изменений и повторных запросов')
     cli.add_argument('--strict',action='store_true',help='Код 1 при любом вопросе для проверки')
     args=cli.parse_args()
     if args.limit<1:
@@ -883,6 +1006,8 @@ def main():
         print(f"Свежие карточки {counts['card_fresh']} из {counts['total']}. "
               f"Поиск без года {counts['search_fresh']} из {counts['search_total']} номеров. "
               f"Сверены обозначение и адрес {counts['matched']} из {counts['total']} редакций.")
+    if args.plan:
+        print(*describe_plan(report['plan']), sep='\n')
     for problem in report['conflicts'][:10]:
         print(problem['file'],problem['line'],problem['message'])
     for row in report['standards']:

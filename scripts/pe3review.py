@@ -71,7 +71,7 @@ def value_clue(entry):
 
 
 _TOTAL = re.compile(r"(?:Л\.\s*[1-9][0-9]*\.\s*)?"
-                    r"(?:([RC][0-9][0-9RC,\s–—-]{0,180})\s+)?"
+                    r"(?:([RC][0-9][0-9RC,.\s…–—-]{0,180})\s+)?"
                     r"(Суммарно|Сумма|Параллельно|Последовательно|Σ|∑)\s*[:=]?\s*"
                     r"((?:[0-9]|[.,R][0-9]).*)", re.I | re.S)
 
@@ -81,16 +81,20 @@ def _named(text, kind):
     if not text:
         return None
     item = kind + r"([1-9][0-9]{0,6})"
-    span = re.fullmatch(item + r"\s*[-–—]\s*" + item, text.strip())
-    if span:
-        first, last = map(int, span.groups())
-        if first < last < first + 1000:
-            return tuple(f"{kind}{i}" for i in range(first, last + 1))
-        return ()
-    refs = [x.strip() for x in text.split(",")]
-    if len(set(refs)) == len(refs) > 1 and all(re.fullmatch(item, r) for r in refs):
-        return tuple(sorted(refs, key=order))
-    return ()
+    refs = set()
+    for token in text.split(","):
+        span = re.fullmatch(item + r"(?:\s*(?:[-…–—]|\.{3})\s*" + item + ")?", token.strip())
+        if not span:
+            return ()
+        first, last = int(span[1]), int(span[2] or span[1])
+        if (span[2] and last <= first) or len(refs) + last - first >= 1000:
+            return ()
+        for i in range(first, last + 1):
+            ref = f"{kind}{i}"
+            if ref in refs:
+                return ()
+            refs.add(ref)
+    return tuple(sorted(refs, key=order)) if len(refs) > 1 else ()
 
 
 def total_notes(refs, rows, mode, exact):
@@ -104,11 +108,11 @@ def total_notes(refs, rows, mode, exact):
         named = _named(text, refs[0][0])
         declared = value_si(refs[0], value)
         direction = {"параллельно": "parallel", "последовательно": "series"}.get(term.lower())
-        # A note carried by only some items cannot be checked against the total
-        # of the surrounding group. The same applies to the inferred direction.
+        # A single cell can state the whole group explicitly. Without an
+        # exact scope, never compare a partial note against surrounding parts.
         if named is not None and (not named or not set(found) <= set(named) <= set(refs)):
             result = "scope"
-        elif len(found) != len(refs):
+        elif len(found) != len(refs) and named != tuple(refs):
             result = "partial"
         elif direction and direction != mode.split("_")[0]:
             result = "direction"
@@ -124,13 +128,14 @@ def total_notes(refs, rows, mode, exact):
                    declared_si=str(declared) if declared is not None else None)
 
 
-def candidates(parts, groups, rows):
+def candidates(parts, groups, rows, *, excluded=()):
     """Propose checks, never infer a design requirement from shared rails.
 
     Search only two-terminal R/C parts. Keep the two node names intact.
     A tap, even a connector or DNP contact, interrupts a possible series chain.
     """
     terminals = defaultdict(list)
+    excluded = set(excluded)
     degree = {}
     for nodes, name in groups.items():
         degree[name] = len(nodes)
@@ -141,7 +146,7 @@ def candidates(parts, groups, rows):
     for ref, part in parts.items():
         nets = terminals[ref]
         if (not re.fullmatch(r"[RC][1-9][0-9]*", ref) or len(nets) != 2 or nets[0] == nets[1]
-                or part["dnp"] or part["exclude_from_board"] or part["exclude_from_bom"]):
+                or ref in excluded or part["dnp"] or part["exclude_from_board"] or part["exclude_from_bom"]):
             continue
         by_pair[ref[0], tuple(sorted(nets))].append(ref)
         for name in nets:
@@ -150,12 +155,14 @@ def candidates(parts, groups, rows):
     def describe(refs, mode, nets):
         refs = sorted(refs, key=order)
         k = refs[0][0]
-        values = [ratings(r, partfields.without_code(parts[r]["value"], part_number(parts[r]["MPN"])))
-                  for r in refs]
+        # Do not turn two equal tokens in prose, a range, or an adjustment
+        # instruction into one nominal simply because a set has length one.
+        values = [partfields.qualified_value(r, partfields.without_code(
+            parts[r]["value"], part_number(parts[r]["MPN"])))[0] for r in refs]
         total = None
-        if all(len(x) == 1 for x in values):
-            numbers = [Fraction(next(iter(v))) for v in values]
-            if (k == "R") == (mode == "series"):
+        if all(x is not None for x in values):
+            numbers = [Fraction(v) for v in values]
+            if (k == "R") == (mode.split("_")[0] == "series"):
                 total = sum(numbers)
             elif all(numbers):
                 total = 1 / sum(1 / n for n in numbers)
@@ -166,8 +173,19 @@ def candidates(parts, groups, rows):
         return dict(mode=mode, refs=refs, nodes=nets, unit="Ф" if k == "C" else "Ом",
                     equivalent_si=None if total is None else str(
                         (Decimal(total.numerator) / total.denominator).normalize()),
+                    display=_show_total(total, k),
                     total_notes=list(total_notes(refs, rows, mode, total)),
+                    unknown_refs=[r for r, v in zip(refs, values) if v is None],
                     notes=notes, noted_si=sorted(str(x.normalize()) for x in noted))
+
+    def named_subsets(eligible, emitted):
+        eligible = set(eligible)
+        for r in sorted(eligible, key=order):
+            statement = r in rows and _TOTAL.fullmatch(rows[r].note)
+            named = statement and _named(statement[1], r[0])
+            if named and r in named and set(named) < eligible and named not in emitted:
+                emitted.add(named)
+                yield named
 
     for (kind, pair), refs in sorted(by_pair.items()):
         if len(refs) < 2:
@@ -186,13 +204,8 @@ def candidates(parts, groups, rows):
                 yield describe(subset, "parallel_subset", pair)
         # A note may name a combination of different values or MPNs. Only
         # compare it within one proven pair of nodes. Never add a guessed part.
-        eligible = set(refs)
-        for r in sorted(refs, key=order):
-            statement = r in rows and _TOTAL.fullmatch(rows[r].note)
-            named = statement and _named(statement[1], kind)
-            if named and r in named and set(named) < eligible and named not in emitted:
-                emitted.add(named)
-                yield describe(named, "parallel_named", pair)
+        for named in named_subsets(refs, emitted):
+            yield describe(named, "parallel_named", pair)
 
     adjacent = defaultdict(set)
     for (_, node), refs in by_node.items():
@@ -216,6 +229,99 @@ def candidates(parts, groups, rows):
             ends.symmetric_difference_update(terminals[ref])
         if len(ends) == 2:
             yield describe(chain, "series", sorted(ends))
+            for named in named_subsets(chain, set()):
+                # The chain is a path with no taps. Two boundary nodes prove
+                # that all named parts are consecutive on this path.
+                boundary = set()
+                for ref in named:
+                    boundary.symmetric_difference_update(terminals[ref])
+                if len(boundary) == 2:
+                    yield describe(named, "series_named", sorted(boundary))
+
+
+def _show_total(amount, prefix):
+    """Short engineering notation for the reader, separate from the exact test."""
+    if amount is None:
+        return None
+    unit = 'Ф' if prefix == 'C' else 'Ом'
+    if amount == 0:
+        return '0 ' + unit
+    powers = [(9,'Г'),(6,'М'),(3,'к'),(0,''),(-3,'м'),(-6,'мк'),(-9,'н'),(-12,'п')]
+    for exponent, label in powers:
+        scaled = amount / Fraction(10) ** exponent
+        if scaled >= 1 or exponent == -12:
+            result = Decimal(scaled.numerator) / scaled.denominator
+            displayed = format(result, '.8g')
+            mark = '' if Fraction(Decimal(displayed)) == scaled else '≈ '
+            return mark + displayed.replace('.', ',') + ' ' + label + unit
+
+
+def check_totals(parts, groups, rows, report):
+    """Resolve each carrier row once, even when it appears in several candidates."""
+    excluded = set(report["fit_check"]["excluded"])
+    trials = list(candidates(parts, groups, rows, excluded=excluded))
+    report["candidates_to_review"] = trials
+    valid = defaultdict(list)
+    for index, group in enumerate(trials):
+        for evidence in group["total_notes"]:
+            if evidence["result"] not in ("scope", "partial"):
+                for ref in evidence["refs"]:
+                    valid[ref].append((index, evidence["result"]))
+
+    checks = report["total_checks"] = []
+    attributed = set()
+    seen = set()
+    for ref, row in rows.items():
+        statement = _TOTAL.fullmatch(row.note) if row.prefix in ("R", "C") else None
+        if not statement:
+            continue
+        named = _named(statement[1], row.prefix)
+        choices = valid[ref]
+        if len(choices) == 1:
+            index, result = choices[0]
+            group = trials[index]
+            attributed.add(index)
+            selection = group["refs"]
+        else:
+            group = None
+            result = "ambiguous" if choices else "scope" if named is not None else "partial"
+            selection = list(named or ())
+        record = dict(ref=ref, note=row.note, named_refs=named, result=result,
+                      candidates=[i for i, _ in choices])
+        checks.append(record)
+        if result == "same":
+            continue
+        if group:
+            key = (index, row.note)
+            if key in seen:
+                continue
+            seen.add(key)
+            mismatch = result in ("different", "direction")
+            message = {"unknown": "Проверь номиналы и единицу суммарного параметра",
+                       "rounding": "Сверь округление суммарного параметра с требуемой точностью"}.get(
+                           result, "Примечание расходится с расчётом. Проверь назначение группы")
+            report["review"].append(dict(code="total_mismatch" if mismatch else "total_precision",
+                ref=ref, refs=selection, expected_si=group["equivalent_si"], expected=group["display"],
+                mode=group["mode"],
+                note=row.note, reason=result, message=message))
+        else:
+            absent = sorted(set(selection) - parts.keys(), key=order)
+            omitted = [r for r in selection if r in parts and (r in excluded or parts[r]["dnp"]
+                       or parts[r]["exclude_from_board"] or parts[r]["exclude_from_bom"])]
+            report["review"].append(dict(code="total_scope", ref=ref, note=row.note, reason=result,
+                named_refs=named, absent=absent, excluded=omitted,
+                message="Не установлена однозначная группа для примечания. Сверь позиции, узлы, отводы и монтаж"))
+
+    # Only groups with actual, independently scoped statements count here.
+    # A parent candidate found by topology must not trigger this warning.
+    membership = defaultdict(list)
+    for index in sorted(attributed):
+        for ref in trials[index]["refs"]:
+            membership[ref].append(index)
+    for ref, indexes in sorted(membership.items(), key=lambda item:order(item[0])):
+        if len(indexes) > 1:
+            report["review"].append(dict(code="total_overlap", ref=ref, candidates=indexes,
+                message="Позиция входит в несколько заявленных групп. Исключи двойной учёт"))
 
 
 def check_connectors(root, names, groups, ink, profile, report, *, pdf=None):
@@ -371,8 +477,8 @@ def check_origin(original, exported, names, report):
     count = 0
     for ref, source in original.items():
         xml = exported[ref]
-        for field in ("value", "footprint", "MPN", "LCSC", "dnp", "in_bom", "on_board"):
-            before = source[field.lower()]
+        for field in ("value", "footprint", "MPN", "LCSC", "dnp", "in_bom", "on_board", *partfields.FIELDS):
+            before = source[field] if field in partfields.FIELDS else source[field.lower()]
             if field in ("dnp", "in_bom", "on_board"):
                 if before == "?":
                     continue
@@ -393,7 +499,7 @@ def check_origin(original, exported, names, report):
 def review(xml, *, aliases=None, table=None, root=None, position_field="Reference", pdf=None,
            contacts=None, svgs=(), quantity_basis=None, expected_dnp=None, require_mpn=False,
            check_list_order=False):
-    raw, pins, nets = compare_xml.load(xml, component_fields=partfields.FIELDS if table is not None else ())
+    raw, pins, nets = compare_xml.load(xml, ratings=True)
     names, starts = numbering(raw, aliases or {})
     parts = {names[r]: part for r, part in raw.items()}
     groups = {tuple((names[k], p) for k, p in group): n for group, n in nets.items()}
@@ -437,20 +543,7 @@ def review(xml, *, aliases=None, table=None, root=None, position_field="Referenc
         report["quantity_column"] = sum(x.quantity for x in items)
         report["zero_quantity"] = [k for k, v in rows.items() if not v.quantity]
     check_fit(parts, rows, report, quantity_basis, expected_dnp)
-    report["candidates_to_review"] = list(candidates(parts, groups, rows))
-    for group in report["candidates_to_review"]:
-        for evidence in group["total_notes"]:
-            if evidence["result"] in ("different", "direction"):
-                report["review"].append(dict(code="total_mismatch", refs=group["refs"],
-                    expected_si=group["equivalent_si"], mode=group["mode"], note=evidence["note"],
-                    reason=evidence["result"], message="Примечание расходится с расчётом. Проверь назначение группы"))
-    # DNP, a tap or a broken connection may leave a declared total without
-    # even a proposed grouping. Do not lose that declaration on successful exit.
-    covered = {ref for group in report["candidates_to_review"] for ref in group["refs"]}
-    for ref, row in rows.items():
-        if row.prefix in ("R", "C") and ref not in covered and _TOTAL.fullmatch(row.note):
-            report["review"].append(dict(code="total_scope", ref=ref, note=row.note,
-                message="Для примечания нет простой группы. Проверь схему, ответвления и монтаж"))
+    check_totals(parts, groups, rows, report)
     if svgs and (root is None or pdf is None):
         raise ValueError("--svg требует --root и --pdf")
     if contacts is not None and (root is None or pdf is None):

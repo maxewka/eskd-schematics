@@ -34,6 +34,9 @@ SOURCES = {
     "ГОСТ Р 2.104-2023": "F-Frame:+5.1 F-Zones:~5.4 F-ZoneOrder:!5.4",
     "ГОСТ Р 2.316-2023": "T-Place:!6.2 T-Large:+6.3 T-Items:!6.6 T-Spec:!6.8 T-Title:!6.9",
     "ГОСТ Р 2.102-2023": "D-Main:!5.5 D-Set:!5.10 D-SB:!4.2.5 D-VO:!4.2.6 D-GCH:!4.2.8 D-Use:>4.2.30",
+    "ГОСТ Р 2.105-2019": """TD-Name:!5.2.1 TD-Force:!5.2.2 TD-Terms:!5.2.3 TD-Signs:!5.2.4 TD-Label:!5.2.5
+            TD-Caption:!6.8.4 TD-Table:!6.8.5 TD-Grid:+6.8.5 TD-Explain:!6.12.1 TD-Place:!6.12.2 TD-Number:!6.12.3
+            TD-Section:!7.1 TD-Heading:!7.2 TD-Notes:>7.3 TD-Row:!7.4 TD-Align:!7.5 TD-Type:+7.5""",
     "ГОСТ Р 2.106-2019": "D-SP:!4.2.2 D-Family:>4.2.22 D-Tests:!4.11.8",
     "ГОСТ 2.114-2016": "D-TU:!4.4",
     "ГОСТ 2.113-75": """V-Common:!1.2 V-Table:!4.1.1 V-Size:!4.1.8 V-Shared:+4.1.16
@@ -66,10 +69,25 @@ PAGE_SETS = {
     "193d8fe5e5efd722696ee5c6d54fda24c67f91cb6314188608f5b3bcb23b9619": {"F-Paper": "3 4"},
     "6e2fe243e519434b546d25bc610f4cd45687c3103d6cea0cb3967867277a74f7":
         {"F-Zones": "7", "F-ZoneOrder": "7"},
+    "41e305caacb03b262d5d3d2669928d4cafe3551a8612c8e50e34616ae559a48b":
+        {"TD-Name":"9", "TD-Force":"9", "TD-Terms":"9 10", "TD-Signs":"10", "TD-Label":"10",
+         "TD-Caption":"14", "TD-Table":"14", "TD-Grid":"14", "TD-Explain":"23 24",
+         "TD-Place":"24", "TD-Number":"24",
+         **dict.fromkeys(("TD-Section","TD-Heading","TD-Notes","TD-Row","TD-Align","TD-Type"), "26")},
     "c82f9828f07359f5138adb922e658027023e1bf14c5ed5a8134efe47106e2f08": {"D-Family": "13 39"},
 }
 # Only anchors whose loss changes the applicability of the rule.
 QUALIFIERS = {
+    "TD-Signs": (r"в связном тексте", r"для формул, таблиц и рисунков действует исключение"),
+    "TD-Table": (r"таблицы раздела 6", r"не менее 8 мм", r"двойной линией"),
+    "TD-Grid": (r"между строками", r"если .{0,45}удобно"),
+    "TD-Explain": (r"требования в него не включай",),
+    "TD-Number": (r"единственное примечание не нумеруй", r"несколько примечаний нумеруй"),
+    "TD-Heading": (r"раздела или подраздела", r"не менее одной свободной строки выше", r"одну ниже"),
+    "TD-Notes": (r"к разделу 6\.12\b",),
+    "TD-Row": (r"в бумажной форме со строками", r"один ряд", r"неавтоматизированного"),
+    "TD-Align": (r"на уровне первой строки", r"для машинописного способа"),
+    "TD-Type": (r"при машинописном способе", r"однострочную запись", r"в последующей графе", r"последней строки"),
     "S-Format": (r"основн\w* формат\w* предпочтительн", r"наглядност", r"удобств"),
     "S-Scale": (r"без масштаба",),
     "S-Sheets": (r"электронн", r"однолистн", r"делени\w* при печати"),
@@ -168,8 +186,11 @@ RECOMMENDATION = re.compile(r"(?<!не )\b(?:рекомендуется|реко
 PERMISSION = re.compile(r"(?<!не )\b(?:допуска\w*|разрешен\w*|можно|допустим\w*)\b(?! не\b)")
 STRONG_FORCE = re.compile(r"(?<!не )\b(?:обязател\w*|требуется|требует|запрещ\w*|долж\w*)\b")
 EXPLICIT_PERMISSIONS = {"S-Break","P-Blank","P-Line","P-Heading","E-ShortValue","E-Inset","E-Mount",
-                        "E-Within","V-Shared","T-Large"}
+                        "E-Within","V-Shared","T-Large","TD-Grid","TD-Type"}
 REVIEWED_SCOPE = {
+    **dict.fromkeys(("TD-Caption","TD-Table","TD-Grid"),"Таблица в тексте по разделу 6"),
+    **dict.fromkeys(("TD-Section","TD-Heading","TD-Notes","TD-Align"),"Текстовый документ с графами"),
+    "TD-Row":"Бумажный текстовый документ со строками", "TD-Type":"Машинописное выполнение документа с графами",
     **dict.fromkeys(("E-ShortValue","E-Pin","E-PartNote","E-IO","E-External","E-Port","E-Multi"),"Э3"),
     **dict.fromkeys(("P-Zone","P-Line","P-Heading","P-Group","E-Sum"),"ПЭ3"),
     "S-One":"Одна Э3", "S-Many":"Самостоятельные Э3 одного изделия",

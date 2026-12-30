@@ -150,11 +150,15 @@ def deep_check(folder,report,font=None):
         raise ValueError("Изменились сведения о шрифте")
     table=folder/"PE3.csv"
     audit=checked_json(folder,report,"Audit/audit.json")
-    check=partproof.assess(audit["parts"],pe3pdf.read_items(table))
+    items=pe3pdf.read_items(table)
+    check=partproof.assess(audit["parts"],items)
     pages=issueprint.locate(table,font,report["compact"],check)
     if pages!=len(report["lists"]) or check!=report["trace"]:
         raise ValueError("ПЭ3 расходится с таблицей соответствия при повторной сверке")
     cad=checked_json(folder,report,"CAD.json")
+    if "pe3_groups" in cad or "parameter_checks" in audit:
+        if issuecad.group_review(audit,cad["netlist"],items)!=cad.get("pe3_groups"):
+            raise ValueError("CAD.json. Расчёт по примечаниям ПЭ3 расходится с составом и цепями")
     norm=checked_json(folder,report,"NORM.json")
     if norm["summary"]!=report["norms"]:
         raise ValueError("Расхождение итогов нормативной проверки")
@@ -425,8 +429,12 @@ def main(argv=None):
             summary["deep"]=True
         if args.against:
             import issuedelta
+            import orderdelta
             previous=manifest(args.against)
             summary["changes"]=changes(previous,report)
+            summary["changes"]["order"]=orderdelta.compare(
+                orderdelta.read(previous,checked_json(args.against,previous,"Audit/audit.json")),
+                orderdelta.read(report,checked_json(args.folder,report,"Audit/audit.json")))
             summary["changes"]["changed_baseline"]=issuedelta.baseline_changes(
                 checked_json(args.against,previous,"CAD.json"),
                 checked_json(args.folder,report,"CAD.json"))

@@ -53,6 +53,24 @@ def normalize(s):
     return " ".join(s.casefold().replace("ё","е").replace("—","-").replace("–","-").split())
 
 
+def reviewed_pages(locator):
+    """Add the physical pages cited by cards only for this exact locator and PDF."""
+    if not locator or locator[0] not in ("clause", "table"):
+        return {}
+    kind, term = locator
+    number = normalize(term)
+    if kind == "clause" and number.startswith("табл."):
+        return {}
+    target = ("табл." if kind == "table" else "") + number
+    from norms import database
+    by_doc = {}
+    for card in database()[1].values():
+        if normalize(card["clause"]) == target:
+            by_doc.setdefault((card["standard"],card["sha256"]), {})[card["id"]] = [
+                int(n) for n in card["pages"].split()]
+    return by_doc
+
+
 def search(query, only="", copies=False, locator=None, pdf=None):
     needle = normalize(query)
     digest = hashlib.sha256(pdf.read_bytes()).hexdigest() if pdf else ""
@@ -60,6 +78,7 @@ def search(query, only="", copies=False, locator=None, pdf=None):
         raise ValueError("Укажи номер, тему или --standard")
     anchors = ALIASES.get(needle, [])
     index = json.loads((ROOT / "page-index.json").read_text(encoding="utf-8"))
+    reviewed = reviewed_pages(locator)
     results = []
     with (ROOT / "catalog.csv").open(encoding="utf-8-sig", newline="") as f:
         for row in csv.DictReader(f):
@@ -87,12 +106,16 @@ def search(query, only="", copies=False, locator=None, pdf=None):
             if not score:
                 continue
             pages = sorted({i for group in hits.values() for i in group})
+            provenance = {}
             if locator:
                 kind, value = locator
-                pages = entry.get(kind,{}).get(normalize(value),[])
+                indexed = entry.get(kind,{}).get(normalize(value),[])
+                cards = reviewed.get((doc,entry.get("sha256")), {})
+                pages = sorted(set(indexed).union(*cards.values()))
                 if not pages:
                     continue
-            results.append((score, dict(document=doc, title=row["Наименование"], evidence=row["Основание"],
+                provenance = dict(index_pages=indexed, rule_pages=cards)
+            results.append((score, dict(**provenance, document=doc, title=row["Наименование"], evidence=row["Основание"],
                                         note=row["Замечание"], pages=pages, topics=list(hits),
                                         source=row["Копия PDF"] or row["Каталог 06.08.2024"] or row["Relaton"] or
                                         (row["Замечание"].split()[-1] if row["Основание"]=="Указатель" else ""),
@@ -130,7 +153,7 @@ if __name__ == "__main__":
     if args.json:
         print(json.dumps(results,ensure_ascii=False,indent=2))
     else:
-        print("Страницы PDF найдены по словам и OCR. Сверь рисунок, пункт и действующую редакцию.")
+        print("Страницы PDF найдены по индексу и карточкам. Сверь рисунок, пункт и действующую редакцию.")
         if not results:
             print("Совпадений нет. Проверь обозначение, копию и исходный PDF вручную.")
         for row in results:
@@ -138,6 +161,9 @@ if __name__ == "__main__":
             print(" ",snapshot_label(row["rf_snapshot"]))
             if row["pages"]:
                 print("  Страницы PDF",", ".join(map(str,row["pages"])))
+            if row.get("rule_pages"):
+                print("  По карточкам", " · ".join(f"{key} — PDF {', '.join(map(str, pages))}"
+                                                    for key, pages in row["rule_pages"].items()))
             if row["note"]:
                 print(" ",row["note"])
             if args.links:

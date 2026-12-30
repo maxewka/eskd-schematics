@@ -67,6 +67,60 @@ class Monitor(TestCase):
         item['card']['effective']=''
         self.assertTrue(list(w.claims(f'{DOC} дата введения 1.10.2030',item)))
 
+    def test_multiple_claims_in_the_same_clause_or_row(self):
+        item = dict(name=DOC, card=sample())
+        for phrase in ('статус — «отменён», дата введения — 01.01.2011',
+                       '| Статус | Заменён | Дата введения | 1 января 2011 года |',
+                       'статус: не действует; вводится с 2011-01-01'):
+            with self.subTest(phrase=phrase):
+                hit, date_hit = w.claims(f'{DOC} {phrase}', item)
+                self.assertIn('статусом',hit)
+                self.assertIn('01.01.2012',date_hit)
+        invalid, = w.claims(f'{DOC} вводится с 29 февраля 2011 года.',item)
+        self.assertIn('календарная',invalid)
+        for phrase in ('статус — «Действует» | дата введения | 1 января 2012 года',
+                       'действует, дата принятия 1 января 2010 года',
+                       'отменён в части ссылок', 'не действует для этой сборки',
+                       'статус на дату контроля — «отменён»', 'отменён ли документ',
+                       'статус — отменён?', 'заменён по договору',
+                       'действует. Дата введения 1 января 2011 года относится к соседнему документу'):
+            with self.subTest(phrase=phrase):
+                self.assertFalse(list(w.claims(f'{DOC} {phrase}',item)))
+        self.assertFalse(list(w.claims(f'{DOC} действует | ГОСТ 2.701-2008 | статус | отменён', item)))
+
+    def test_review_plan_separates_retries_from_content_and_points_to_source(self):
+        old = 'ГОСТ 2.301-68'
+        current = dict(name=DOC, card=sample(), rules=['demo'], candidates={'ГОСТ 2.702-2035':{}},
+                       changes={'amendments':[[], ['поправка']]}, error='offline')
+        retry = dict(name=old, card=sample(), changes={'url':['old','new']},
+                     search=dict(url_match=False,error='offline'))
+        action = dict(name='ГОСТ 2.701-2008', transition_due=True, changes={'status':['Принят','Действует']})
+        first = dict(name='ГОСТ 2.123-2030', changes={'status':[None,'Принят']})
+        actions = [retry, first, action, current]
+        rules = {'demo':dict(id='demo',clause='3.7',pages='4')}
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root/'references').mkdir()
+            (root/'SKILL.md').write_text('<!-- handbook:begin -->\n'+DOC+' отменён.\n<!-- handbook:end -->',
+                                        encoding='utf8')
+            (root/'references'/'case.md').write_text(DOC+' отменён.',encoding='utf8')
+            with patch.object(w,'ROOT',root),patch.object(w,'REF',root/'references'):
+                hits = w.impact(actions)
+        self.assertEqual([x['generated'] for x in hits],[True,False])
+        plan = w.review_plan(actions,rules,hits)
+        change, due, new = plan['review']
+        self.assertEqual(change['sources'],['references/case.md:1'])
+        self.assertEqual(change['rules'],[rules['demo']])
+        self.assertEqual(change['reasons'],['claim','amendments','candidate'])
+        self.assertEqual(change['conflicts'],['SKILL.md:2','references/case.md:1'])
+        self.assertEqual(due['reasons'],['transition','applicability'])
+        self.assertEqual(new['reasons'],['first_card'])
+        self.assertEqual(plan['recheck'], [
+            dict(name=old,reasons=['card_address','search_error','search_address']),
+            dict(name=DOC,reasons=['card_error'])])
+        self.assertIn('demo (3.7)', ' '.join(w.describe_plan(plan)))
+        self.assertEqual(w.review_plan([dict(name=old,changes={},search={})],{},[]),dict(review=[],recheck=[]))
+
     def test_early_use_is_a_right_not_a_project_decision(self):
         item = dict(name=DOC, card=sample(status='Принят',note='с правом досрочного применения'))
         for phrase in ('принят без права досрочного применения','досрочное применение запрещено',

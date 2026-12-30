@@ -17,6 +17,7 @@ import issueprint
 import kicadprint
 import normscope
 import norms
+import partfields
 import partproof
 import papertrace
 import pe3
@@ -28,7 +29,7 @@ from printfont import describe
 
 
 def draft(parts,target):
-    rows=[dict(Reference=ref,Value=p["value"],MPN=p["mpn"],in_bom=p["in_bom"],DNP=p["dnp"])
+    rows=[dict(Reference=ref,Value=partfields.draft_value(ref,p),MPN=p["mpn"],in_bom=p["in_bom"],DNP=p["dnp"])
           for ref,p in parts.items()]
     with target.open('x',encoding='utf-8-sig',newline='') as f:
         writer=csv.writer(f)
@@ -200,6 +201,7 @@ def build(args):
             frame=issueframe.generate(stage/"ESKD.kicad_wks",identity,font)
         cad=issuecad.assembly(root,audit,profile=profile,baseline=args.baseline,mapping=args.mapping,
                              board=args.board,frame=frame)
+        cad["pe3_groups"]=issuecad.group_review(audit,cad["netlist"],items)
         for issue in issuecad.report_issues(cad):
             add(*issue)
         audit["anchors"]=papertrace.collect(root,sheets)
@@ -228,6 +230,8 @@ def build(args):
             manual.append('Профиль общих проводов не передан. Независимость сетей не проверена')
         if not circuits and any(r.startswith("X") for r in parts):
             manual.append("Профиль --contacts не передан. Надписи «Цепь» не сопоставлены с внешним назначением контактов")
+        if cad["pe3_groups"]["candidates_to_review"]:
+            manual.append("Проверить назначение групп R и C, монтаж и область примечаний ПЭ3 по CAD.json, раздел pe3_groups")
         manual.extend(cad["erc"]["limitations"])
         if args.board:
             manual.append('Сверить состав и правила платы, заполнение зон, исключения DRC, трассировку и технологию. Повторить DRC после перезаливки зон')

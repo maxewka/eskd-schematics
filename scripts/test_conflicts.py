@@ -24,6 +24,23 @@ class ConflictsTests(unittest.TestCase):
     def test_published(self):
         self.assertEqual(conflicts.scan(), [])
 
+    def test_text_rules_preserve_special_cases_and_continuations(self):
+        rows={row["id"]:row for _,row in conflicts.cards_from(self.cards)}
+        for key,field,invalid in (
+            ("TD-Table","scope","Любая таблица Э3"), ("TD-Table","rule","Высота строки ровно 8 мм."),
+            ("TD-Grid","kind","!"), ("TD-Grid","rule","Внутренние линии можно всегда не проводить."),
+            ("TD-Explain","pages","23"), ("TD-Terms","pages","9"),
+            ("TD-Signs","rule","Знак диаметра во всех документах заменяй словом."),
+            ("TD-Notes","kind","!"), ("TD-Notes","clause","6.12.3"),
+            ("TD-Number","rule","Все примечания имеют номера."),
+            ("TD-Row","scope","Все текстовые документы"), ("TD-Row","clause","6.12.7.4"),
+            ("TD-Heading","rule","Оставь две строки сверху и снизу."),
+            ("TD-Align","rule","В соседней графе начинай с любой строки."),
+            ("TD-Type","kind","!"), ("TD-Type","rule","На любом носителе можно начать с последней строки.")):
+            with self.subTest(key=key,field=field):
+                row = dict(rows[key],**{field:invalid})
+                self.assertIn(field,[name for name,_ in conflicts.card_checks(row)])
+
     def test_shared_designs_keep_scope_and_force(self):
         rows={row["id"]:row for _,row in conflicts.cards_from(self.cards)}
         for key,field,invalid in (

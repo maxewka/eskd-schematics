@@ -61,6 +61,23 @@ class HandbookTests(unittest.TestCase):
         self.assertEqual(cards['S-Gap']['pages'],'7 8')
         self.assertEqual(cards['D-Use']['kind'],'>')
 
+    def test_column_rules_preserve_exceptions_and_copy_limits(self):
+        _, cards = norms.database()
+        group, missing = norms.clause_list(cards, 'ГОСТ Р 2.105-2019, пп. 7.1–7.5')
+        self.assertFalse(missing)
+        self.assertEqual([r['id'] for r in group],
+                         ['TD-Section','TD-Heading','TD-Notes','TD-Row','TD-Align','TD-Type'])
+        self.assertEqual({r['kind'] for r in group if r['clause']=='7.5'},{'!', '+'})
+        self.assertEqual(norms.find(cards,'ГОСТ Р 2.105-2026 п. 7.5'),[])
+        cmd = [sys.executable,'-B',str(ROOT/'scripts/norms.py'),'ГОСТ Р 2.105-2019, п. 7.5']
+        entries = json.loads(subprocess.check_output([*cmd,'--json']))
+        for entry in entries:
+            self.assertIn('Раннее издание',entry['copy_note'])
+            self.assertTrue(entry['rf_snapshot']['amendments'])
+        report = subprocess.check_output(cmd, text=True)
+        for expected in ('машинописном способе','Записей об изменениях','Раннее издание','Текстовый документ с графами'):
+            self.assertIn(expected,report)
+
     def test_parallel_and_crossings(self):
         h = ((0,0),(10,0))
         v = ((6,-1),(6,2))

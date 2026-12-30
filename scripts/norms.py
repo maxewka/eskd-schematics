@@ -26,6 +26,8 @@ def snapshot_label(card):
     for k in ('rf','replacement'):
         if card[k]!='-':
             labels.append('Сверь '+card[k])
+    if card.get('amendments'):
+        labels.append(f"Записей об изменениях и поправках {len(card['amendments'])}. Сверь состав копии")
     labels.append(card['url'])
     return ' · '.join(labels)
 
@@ -204,12 +206,18 @@ if __name__ == '__main__':
     official=snapshot()
     if args.json:
         print(json.dumps([dict(r, source=docs[r['standard']]['Копия PDF'],
-                              rf_snapshot=official.get(r['standard']), status='Применимость к изделию требует проверки', modality=KINDS[r['kind']])
+                              copy_note=docs[r['standard']]['Замечание'], rf_snapshot=official.get(r['standard']), status='Применимость к изделию требует проверки', modality=KINDS[r['kind']])
                           for r in hits],ensure_ascii=False,indent=2))
     else:
         print('Сверь применимость и изменения. Для поиска вне карточек используй lookup.py.')
+        previous = None
         for r in hits:
             print(r['id'],r['standard'],r['clause'],'PDF '+r['pages'],KINDS[r['kind']],sep=' · ')
-            print(snapshot_label(official.get(r['standard'])))
+            if r['standard'] != previous:
+                previous = r['standard']
+                print(snapshot_label(official.get(previous)))
+                if note := docs[previous]['Замечание']:
+                    print(note)
+            print(r['scope'],r['subject'],sep=' · ')
             print(r['rule'],r['check'])
     raise SystemExit(1 if not hits or missing or (batch is not None and len(hits)<len(all_hits)) else 0)

@@ -2,6 +2,7 @@
 import argparse
 from collections import Counter, defaultdict
 import csv
+import partfields
 from partproof import value_si
 import hashlib
 from html import escape
@@ -23,8 +24,10 @@ ALIASES = {
     "footprint": ("footprint", "посадочное место kicad"),
     "dnp": ("dnp", "dni", "dnf", *FIT_COLUMNS),
     "note": ("примечание", "notes"),
+    **partfields.ALIASES,
 }
 PART_FIELDS = {"reference", "value", "footprint", *ALIASES["mpn"], *ALIASES["lcsc"]}
+PART_FIELDS.update(label for names in partfields.ALIASES.values() for label in names)
 NAMES = {"value": "Номинал или функция", "mpn": "MPN", "lcsc": "LCSC",
          "footprint": "Посадочное место", "dnp": "DNP", "in_bom": "Включение в BOM"}
 LEVELS = {"conflict": "Расхождения", "review": "Требуют проверки", "info": "Особенности состава"}
@@ -33,6 +36,7 @@ LIMITS = [
     "DNP относится к установке. Исключение из BOM само по себе не исключает позицию из ПЭ3.",
     "Наличие номера контакта не подтверждает его функцию или электрическую связь. Нужны документация изготовителя, экспорт цепей, ERC и DRC совместимой версии KiCad.",
     "Поля прочитаны как записано в файлах. Текстовые переменные, исполнения и разрешение замен требуют отдельной сверки.",
+    "Для R, C, L сравниваются простые номиналы и указанные характеристики. Неуказанный параметр не подтверждён. Совпадение не доказывает взаимозаменяемость.",
 ]
 
 
@@ -260,7 +264,7 @@ def hierarchy(root):
         sheet = describe(path, doc, fn)
         sheet.update(path=full, page=page, parts=[])
         sheets.append(sheet)
-        for sym in children(doc, "symbol"):
+        for symbol_index, sym in enumerate(children(doc, "symbol"), 1):
             p = props(sym, checked=PART_FIELDS)
             branch = instance(sym, root.stem, full, projects=projects)
             if branch and len(children(branch, "reference")) != 1:
@@ -276,12 +280,13 @@ def hierarchy(root):
             flags = assembly_flags(sym, inherited, f"{fn}, {full}, {ref}")
             attrs = {k:p.get(k, "").strip() for k in ("value", "footprint")}
             attrs.update(identifiers(p, ref))
+            attrs.update(partfields.attributes(p.items(), ref))
             attrs.update(flags, library=field(sym, "lib_id"))
             item = parts.setdefault(ref, dict(attrs, units={}, pins=[]))
             if unit in item["units"] or any(item[k] != v for k, v in attrs.items()):
                 raise ValueError(f"{fn}. Дубль {ref}.{unit} или расходятся данные секций")
             uuid = field(sym, "uuid")
-            item["units"][unit] = dict(file=fn, sheet_path=full, page=page,
+            item["units"][unit] = dict(file=fn, sheet_path=full, page=page, symbol_index=symbol_index,
                                       path=trail + "/" + uuid if uuid else "")
             item["pins"] = sorted(set(item["pins"]) | {pin[1] for pin in children(sym, "pin") if pin[1]}, key=natural)
             sheet["parts"].append(ref)
@@ -322,11 +327,38 @@ def board_data(path):
             raise ValueError(f"{path.name}. Дубль или пустая позиция {ref!r} на плате")
         flags = set(v for a in children(fp, "attr") for v in a[1:] if isinstance(v, str))
         footprints[ref] = dict(value=p.get("value", "").strip(), **identifiers(p, ref),
+                             **partfields.attributes(p.items(), ref),
                              footprint=fp[1], path=field(fp, "path"),
                              dnp="yes" if "dnp" in flags else "no", board_only="board_only" in flags,
                              in_bom="no" if "exclude_from_bom" in flags else "yes",
                              pins=sorted({x[1] for x in children(fp, "pad") if x[1]}, key=natural))
     return title, footprints
+
+
+def shared_symbols(parts, table, issues):
+    """Local source occurrences in this snapshot, not inferred equivalence by MPN.
+
+    The same symbol record in a repeated file can have different references,
+    inherited flags and order lines. Never match ordinals across revisions.
+    """
+    affected = defaultdict(set)
+    for issue in issues:
+        if issue["level"] == "conflict":
+            for ref in issue["refs"]:
+                affected[ref].add(issue["code"])
+    sites = defaultdict(list)
+    for ref, part in parts.items():
+        for unit, place in part["units"].items():
+            sites[place["file"], place["symbol_index"]].append((ref, unit, place))
+    for (file, ordinal), records in sorted(sites.items()):
+        if len(records) < 2:
+            continue
+        uses = []
+        for ref, unit, place in sorted(records, key=lambda x: (natural(x[2]["page"]), natural(x[0]), x[1])):
+            uses.append(dict(ref=ref, unit=unit, page=place["page"], sheet_path=place["sheet_path"],
+                             path=place["path"], dnp=parts[ref]["dnp"], in_bom=parts[ref]["in_bom"],
+                             bom_line=table.get(ref, {}).get("line"), conflicts=sorted(affected[ref])))
+        yield dict(file=file, symbol_index=ordinal, uses=uses)
 
 
 def audit(root, board=None, bom=None, revision=None, fitted=False, comment_mpn=False):
@@ -338,14 +370,63 @@ def audit(root, board=None, bom=None, revision=None, fitted=False, comment_mpn=F
     assigned = named_values(table)
     findings = defaultdict(list)
     checks = Counter()
+    parameters = []
     def add(level, code, ref, message):
         findings[(level, code, message)].append(ref)
+
+    def read_rating(ref, data, source, value=None):
+        number, fields = partfields.component_rating(ref, data, value)
+        for key, entry in fields.items():
+            if entry.problem:
+                reason = "Записи требуют уточнения" if entry.origin != key else "Не удалось однозначно прочесть"
+                add("review", "source_parameter", ref,
+                    f"{source}, {entry.origin}. {reason} «{entry.raw}». Сверь условие и единицу")
+        return number, fields
+
+    def compare_parameters(ref, left, right, source, data, *, origin="Схема"):
+        # A missing column is a coverage gap, not evidence that a component
+        # was ordered with a different rating. Keep it in the denominator.
+        def display(item):
+            return f"{item.origin} «{item.raw}»" if item else "нет данных"
+        for key, label in partfields.LABELS.items():
+            a, b = left.get(key), right.get(key)
+            if not (a or b):
+                continue
+            if a and b:
+                state = partfields.relation(a.spec, b.spec)
+            else:
+                state = "missing" if a else "additional"
+            parameters.append(dict(ref=ref, field=key, source=origin, target=source,
+                                   left=a.raw if a else None, right=b.raw if b else None,
+                                   left_origin=a.origin if a else None, right_origin=b.origin if b else None,
+                                   result=state))
+            if state == "unsupported":
+                continue  # Reported on the source, independently of the number of copies.
+            if state in ("missing", "additional"):
+                if source == "BOM" and key in data and a and not data[key]:
+                    add("review", "parameter_blank", ref,
+                        f"{label}. {origin}, {display(a)}. В BOM пустая графа {key}")
+                continue
+            pair = source if origin == 'Схема' else origin + '-' + source
+            checks[f"{pair}.{key}"] += 1
+            if state != "same":
+                message = f"{label}. {origin}, {display(a)}. {source}, {display(b)}"
+                if state == "condition":
+                    add("review", "parameter_condition", ref, message + ". Сверь условия и вид допуска")
+                else:
+                    add("conflict", "parameter", ref, message + ". Сверь исполнение и основание применения")
+
     def compare(ref, part, other, source):
         substitution = False
         note = other.get("note", "")
         if (source == "BOM" and re.search(r"вариант закупки|разреш[её]нная замена|допустимая замена", note, re.I)
                 and not re.search(r"запре|не разреш|не допус|недопус|не соглас", note, re.I)):
             substitution = True
+        values = assigned.get(ref) if source == "BOM" else None
+        value = None if values is None else values[0] if len(values) == 1 else ""
+        a, lhs = ratings[ref]
+        b, rhs = read_rating(ref, other, source, value)
+        compare_parameters(ref, lhs, rhs, source, other)
         for key in NAMES:
             if key not in other:
                 continue
@@ -353,8 +434,8 @@ def audit(root, board=None, bom=None, revision=None, fitted=False, comment_mpn=F
             if key == "value" and source == "BOM" and ref in assigned:
                 values = assigned[ref]
                 if len(values) != 1:
-                    ratings = {value_si(ref, v) for v in [left, *values]} - {None}
-                    level = "conflict" if len(ratings) > 1 else "review"
+                    choices = {partfields.component_rating(ref, other, v)[0] for v in values}
+                    level = "conflict" if len((choices | {a}) - {None}) > 1 else "review"
                     add(level, "value_group", ref,
                         f"Строка BOM {other['line']}. Неоднозначное соответствие позиций и значений в записи «{right}»")
                     continue
@@ -380,9 +461,12 @@ def audit(root, board=None, bom=None, revision=None, fitted=False, comment_mpn=F
             if not left or not right:
                 level, code = "review", "missing_" + key
             elif key == "value":
-                a, b = value_si(ref, left), value_si(ref, right)
                 if a is not None and a == b:
-                    add("info", "value_format", ref, label + ". Совпадает после пересчёта единиц")
+                    embedded = {k for fields in (lhs, rhs) for k, s in fields.items() if 'Value' in s.origin}
+                    if any(k not in lhs or k not in rhs for k in embedded):
+                        add("review", "value_text", ref, label + ". Номинал совпадает. Уточни недостающие характеристики")
+                    elif all(partfields.relation(lhs[k].spec, rhs[k].spec) == "same" for k in embedded):
+                        add("info", "value_format", ref, label + ". Номинал совпадает после пересчёта единиц")
                     continue
                 if source == "BOM" and other["group_size"] > 1:
                     if f" / {left} / " in f" / {right} / ":
@@ -407,6 +491,7 @@ def audit(root, board=None, bom=None, revision=None, fitted=False, comment_mpn=F
                 else:
                     label += ". Сверь номинал с исходной ревизией"
             add(level, code, ref, label)
+        return rhs
     root_rev = sheets[0]["revision"]
     if not root_rev:
         add("review", "no_revision", root.name, "Не заполнена ревизия корневого листа")
@@ -422,13 +507,14 @@ def audit(root, board=None, bom=None, revision=None, fitted=False, comment_mpn=F
             add("conflict", "board_rev", pcb["file"], f"Ревизия платы «{pcb['revision']}» расходится с «{revision or root_rev}»")
     if bom and "quantity" not in columns:
         add("info", "no_quantity", bom.name, "Количество в строках не задано. Состав сверен по перечисленным позициям")
-    if bom and not set(columns).intersection(NAMES):
+    if bom and not set(columns).intersection(NAMES.keys() | partfields.LABELS.keys()):
         add("review", "no_details", bom.name, "Сверен только состав. В таблице нет распознанных граф для проверки параметров")
     for page, count in Counter(s["page"] for s in sheets).items():
         if not page or count > 1:
             for sheet in sheets:
                 if sheet["page"] == page:
                     add("review", "page", sheet["file"], "Проверь номер листа, пропущен или повторяется")
+    ratings = {ref: read_rating(ref, part, "Схема") for ref, part in parts.items()}
     for ref, part in parts.items():
         if part["dnp"] == "yes":
             add("info", "dnp", ref, "DNP в схеме. Не включай в количество к установке без выбора исполнения")
@@ -458,7 +544,7 @@ def audit(root, board=None, bom=None, revision=None, fitted=False, comment_mpn=F
             if fp is not None:
                 if fp["board_only"]:
                     add("review", "board_only_collision", ref, "Совпала позиция платы с признаком board_only. Проверь принадлежность к схеме")
-                compare(ref, part, fp, "Плата")
+                board_fields = compare(ref, part, fp, "Плата")
                 paths = {unit["path"] for unit in part["units"].values() if unit["path"]}
                 if fp["path"] and paths:
                     checks["Плата.path"] += 1
@@ -487,7 +573,13 @@ def audit(root, board=None, bom=None, revision=None, fitted=False, comment_mpn=F
             if row:
                 if not fitted and wanted and part["dnp"] == "yes" and "dnp" not in row:
                     add("review", "dnp_missing", ref, "В схеме DNP, в полной BOM не распознана графа монтажа. Сверь условие установки")
-                compare(ref, part, row, "BOM")
+                row_fields = compare(ref, part, row, "BOM")
+                if board_dnp is not None:
+                    # Preserve a direct contradiction even when the schematic is silent.
+                    common = (board_fields.keys() & row_fields.keys()) - ratings[ref][1].keys()
+                    if common:
+                        compare_parameters(ref, {k:board_fields[k] for k in common}, {k:row_fields[k] for k in common},
+                                           "BOM", row, origin="Плата")
                 # When an old schematic lacks DNP, the two explicit sources can still disagree.
                 if part["dnp"] == "?" and row.get("dnp") in ("yes", "no") and board_dnp is not None:
                     checks["Плата-BOM.dnp"] += 1
@@ -517,7 +609,10 @@ def audit(root, board=None, bom=None, revision=None, fitted=False, comment_mpn=F
     issues = [dict(level=level, code=code, message=msg, refs=sorted(set(refs), key=natural))
             for (level, code, msg), refs in findings.items()]
     issues.sort(key=lambda i:(list(LEVELS).index(i["level"]), i["code"], natural(i["refs"][0])))
+    shared = list(shared_symbols(parts, table, issues))
     summary = dict(sheets=len(sheets), parts=len(parts), footprints=len(footprints) if board else None,
+                 shared_symbols=len(shared), shared_with_conflicts=sum(
+                     any(u["conflicts"] for u in group["uses"]) for group in shared),
                  bom_refs=len(table) if bom else None, shared_board=len(parts.keys() & footprints.keys()) if board else None,
                  dnp=dict(Counter(x["dnp"] for x in parts.values())),
                  findings={l:sum(i["level"] == l for i in issues) for l in LEVELS},
@@ -525,7 +620,8 @@ def audit(root, board=None, bom=None, revision=None, fitted=False, comment_mpn=F
     return dict(summary=summary, expected_revision=revision, schematic=sheets[0]["file"], sheets=sheets,
                 board=pcb, bom=dict(file=bom.name, sha256=hashlib.sha256(bom.read_bytes()).hexdigest(),
                                    columns=columns, fitted=fitted, comment_mpn=comment_mpn) if bom else None,
-                issues=issues, limitations=LIMITS, parts=parts, footprints=footprints, bom_rows=table)
+                issues=issues, limitations=LIMITS, parts=parts, footprints=footprints, bom_rows=table,
+                parameter_checks=parameters, shared_symbols=shared)
 
 
 def markdown(doc):
@@ -559,7 +655,7 @@ def markdown(doc):
         lines.append("Плата не передана, сравнение с платой не выполнялось.")
     if doc["bom"]:
         mode = "к установке" if doc["bom"]["fitted"] else "полный состав"
-        labels = dict(NAMES, reference="позиция", quantity="количество", note="примечание")
+        labels = dict(NAMES, **partfields.LABELS, reference="позиция", quantity="количество", note="примечание")
         if "dnp" in doc["bom"]["columns"]:
             column = next(iter(doc["bom_rows"].values()), {}).get("dnp_column", "DNP")
             if column.casefold() != "dnp":
@@ -584,9 +680,28 @@ def markdown(doc):
         if issues:
             lines.extend(["## " + label, ""])
             table(["Позиции или файлы", "Листы", "Строки BOM", "Наблюдение"], map(locations, issues))
+    if doc.get("shared_symbols"):
+        lines.extend(["## Какие экземпляры затронет правка общего символа", "",
+                      f"Повторно использовано записей символов {counts['shared_symbols']}, "
+                      f"из них с расхождениями по позициям {counts['shared_with_conflicts']}. "
+                      "До изменения Value, артикула или другого общего поля проверь все вхождения. "
+                      "Номер записи действует только для этой копии файла. Полные пути есть в shared_symbols.", ""])
+        table(["Файл", "Запись", "Лист", "Позиция", "Секция", "Строка BOM", "DNP", "Коды расхождений"],
+              [(group["file"], group["symbol_index"], u["page"] or "—", u["ref"], u["unit"],
+                u["bom_line"] or "—", u["dnp"], ", ".join(u["conflicts"]) or "—")
+               for group in doc["shared_symbols"] for u in group["uses"]])
     if counts["checks"]:
         lines.extend(["## Объём сопоставления", "", "Счётчики включают пары с непустыми полями. Расхождения перечислены выше.", ""])
         table(["Источник и поле", "Позиций"], sorted(counts["checks"].items()))
+    if doc.get("parameter_checks"):
+        coverage = defaultdict(Counter)
+        for item in doc["parameter_checks"]:
+            coverage[item["source"], item["target"], item["field"]][item["result"]] += 1
+        lines.extend(["## Характеристики R, C, L", "",
+                      "Учтены позиции, где параметр указан хотя бы с одной стороны. Подробности в parameter_checks.", ""])
+        table(["Сравнение", "Параметр", "Совпало", "Различно", "Уточнить", "Только слева", "Только справа"],
+              [(f"{a} → {b}", partfields.LABELS[key], c["same"], c["different"], c["condition"] + c["unsupported"],
+                c["missing"], c["additional"]) for (a, b, key), c in sorted(coverage.items())])
     lines.extend(["## Пределы проверки", "", *["- " + s for s in LIMITS],
                   "- Файлы, контрольные суммы SHA-256, пути экземпляров, исходные значения и строки таблицы приведены в audit.json.", ""])
     return "\n".join(lines)

@@ -18,7 +18,11 @@ _PREFIX = r"(?:мк|[пнмкpnuµμmkKMМGГ])"
 _NUMBER = r"(?:[0-9]+(?:[.,][0-9]+)?|(?<![\w%])[.,][0-9]+)"
 _PM = r"(?:±|\+/[-−])"
 _PHYSICAL = '|'.join(_UNITS.values())
-FIELDS = ('Voltage', 'Power', 'Tolerance', 'Dielectric')
+LABELS = {'Voltage': 'Напряжение', 'Power': 'Мощность',
+          'Tolerance': 'Допуск', 'Dielectric': 'Диэлектрик'}
+FIELDS = tuple(LABELS)
+ALIASES = {k: (k.lower(), v.lower()) for k, v in LABELS.items()}
+_KEYS = {label: k for k, names in ALIASES.items() for label in names}
 _SCALE = r'(?:мк|[uµμmмkкMМ])'
 _MATERIALS = {'полипропилен': 'polypropylene', 'полиэстер': 'polyester'}
 _CLASS = (
@@ -61,6 +65,25 @@ def part_number(token):
 def without_code(text, order):
     clean = " ".join(text.split())
     return order.sub(" ", clean).strip() if order else clean
+
+
+def canonical_field(name):
+    """Canonicalize only the explicitly supported characteristics."""
+    return _KEYS.get(name.lower(), name)
+
+
+def attributes(pairs, ref):
+    """Canonical source keys, literal values. Never let the last alias win."""
+    data = {}
+    for label, value in pairs:
+        key = canonical_field(label)
+        if key not in LABELS:
+            continue
+        value = value.strip()
+        if key in data and data[key] != value:
+            raise ValueError(f"{ref}. Разные значения {key} в полях одного объекта")
+        data[key] = value
+    return {key: data.get(key, '') for key in FIELDS}
 
 
 def _decimal(value, prefix):
@@ -123,12 +146,17 @@ def _spec(m):
     return Spec(kind, m[0], _decimal(m['number'], m['scale'] or ''), temp, bool(m['pm']))
 
 
+# Commas adjacent to digits can be decimal separators. Split lists only
+# after an explicit unit, prefix, tolerance or material marker.
+_SEP = r'(?:\s*[/;]\s*|(?<=[^\d.,\s])\s*,\s*(?![.,])|\s+)'
+
+
 def qualified_value(ref, value):
     """Only accept a fully parsed value with one nominal followed by scalar attributes."""
     nominal = value_si(ref, value)
     if len(value) > 140 or nominal is not None:
         return nominal, []
-    for split in reversed(list(re.finditer(rf'\s*[/;]\s*|\s+|(?={_PM})', value))):
+    for split in reversed(list(re.finditer(rf'{_SEP}|(?={_PM})', value))):
         base = value[: split.start()].strip()
         nominal = value_si(ref, base)
         if nominal is None:
@@ -146,7 +174,7 @@ def qualified_value(ref, value):
             specs.append(spec)
             tail = tail[token.end() :]
             if tail:
-                sep = re.match(r'\s*[/;]\s*|\s+', tail)
+                sep = re.match(r'\s*[/;]\s*|\s*,\s*(?![.,])|\s+', tail)
                 if not sep or sep.end() == len(tail):
                     return None, []
                 tail = tail[sep.end() :]
@@ -157,6 +185,73 @@ def qualified_value(ref, value):
 
 def _value_specs(ref, value):
     return qualified_value(ref, value)[1]
+
+
+def single_spec(ref, kind, raw):
+    """One named characteristic with the correct dimension for this field."""
+    m = _TOKEN.fullmatch(raw) if len(raw) <= 140 else None
+    spec = _spec(m) if m else None
+    return spec if spec and spec.kind == kind and spec.absolute in ('', ref[0]) else None
+
+
+@dataclass(frozen=True)
+class Attribute:
+    origin: str
+    raw: str
+    spec: Spec | None
+    problem: str = ''
+
+
+def relation(a, b):
+    """Compare two complete specifications, not just numbers or substrings."""
+    if a is None or b is None:
+        return 'unsupported'
+    if (a.kind, a.absolute, a.temp, a.explicit_pm) != (b.kind, b.absolute, b.temp, b.explicit_pm):
+        return 'condition'
+    return 'same' if a.amount == b.amount else 'different'
+
+
+def component_rating(ref, data, value=None):
+    """Read nominal and attributes jointly, retaining contradictory statements."""
+    if not re.fullmatch(r'[RCL][0-9]+', ref):
+        return None, {}
+    token = data.get('value', '') if value is None else value
+    code = part_number(data.get('mpn', ''))
+    nominal, specs = qualified_value(ref, without_code(token, code))
+    result = {s.kind: Attribute('Value', s.raw, s) for s in specs}
+    for key in FIELDS:
+        raw = data.get(key, '').strip()
+        if raw in {'', '-', '—', '~'}:
+            continue
+        spec = single_spec(ref, key, raw)
+        if key in result:
+            embedded = result[key]
+            state = relation(embedded.spec, spec)
+            if state != 'same':
+                result[key] = Attribute('Value + ' + key, f'{embedded.raw} / {raw}', None, state)
+                continue
+        result[key] = Attribute(key, raw, spec, '' if spec else 'unsupported')
+    return nominal, result
+
+
+def draft_value(ref, data):
+    """Carry over only independent, unambiguous fields of the schematic."""
+    raw = data['value']
+    nominal, stated = component_rating(ref, data)
+    if nominal is None or any(item.problem for item in stated.values()):
+        return raw
+    order = part_number(data.get('mpn', ''))
+    embedded = {s.kind for s in _value_specs(ref, without_code(raw, order))}
+    extra = [stated[k].raw for k in FIELDS if k in stated and k not in embedded]
+    if not extra:
+        return raw
+    proposed = ' '.join([raw, *extra])
+    # Never create a new ambiguous value, even with a long original string.
+    number, specs = qualified_value(ref, without_code(proposed, order))
+    if (number != nominal or {s.kind for s in specs} != stated.keys()
+            or any(relation(s, stated[s.kind].spec) != 'same' for s in specs)):
+        return raw
+    return proposed
 
 
 def _printed_spec(match):
@@ -216,12 +311,11 @@ def _result(expected, seen):
         return 'missing'
     if any(not clean for _, clean in seen) or len({(s.amount, s.absolute) for s, _ in seen}) > 1:
         return 'ambiguous'
-    if any(s.absolute != expected.absolute for s, _ in seen):
+    if any(s.absolute != expected.absolute or s.temp != expected.temp
+           or (expected.explicit_pm and not s.explicit_pm) for s, _ in seen):
         return 'condition'
     if any(s.amount != expected.amount for s, _ in seen):
         return 'different'
-    if any(s.temp != expected.temp or (expected.explicit_pm and not s.explicit_pm) for s, _ in seen):
-        return 'condition'
     return 'same'
 
 
@@ -264,9 +358,7 @@ def evidence(ref, part, item):
         raw = part.get(field, '').strip()
         if raw in {'', '-', '—', '~'}:
             continue
-        m = _TOKEN.fullmatch(raw)
-        spec = _spec(m) if m else None
-        add(field, field, raw, spec if spec and spec.kind == field and spec.absolute in ('', ref[0]) else None)
+        add(field, field, raw, single_spec(ref, field, raw))
     for spec in _value_specs(ref, without_code(part['value'], order)):
         add('Value', spec.kind, spec.raw, spec)
     return rows

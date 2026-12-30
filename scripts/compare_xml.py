@@ -16,6 +16,8 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path, PurePosixPath
 
+import partfields
+
 
 def required(elem, key):
     value = elem.get(key, '')
@@ -138,7 +140,7 @@ def _unit_pins(component, ref):
     return tuple(sorted(units.items())), pins
 
 
-def read_export(path, *, component_fields=(), allow_minimal=False):
+def read_export(path, *, component_fields=(), allow_minimal=False, ratings=False):
     """Keep sheet and instance evidence separate from electrical connectivity."""
     component_fields = tuple(dict.fromkeys(("MPN", "LCSC", *component_fields)))
     doc = ET.parse(path)
@@ -196,11 +198,17 @@ def read_export(path, *, component_fields=(), allow_minimal=False):
         for flag in ('dnp', 'exclude_from_bom', 'exclude_from_board'):
             meta[flag] = flag in props and props[flag].strip().lower() not in ('no', 'false', '0')
         for key in component_fields:
+            if ratings and partfields.canonical_field(key) in partfields.FIELDS:
+                # Read both field containers together, even with an explicit
+                # --field. Missing English spelling must not mask a Russian one.
+                continue
             if key in meta:
                 raise ValueError(f"{ref}. Поле {key} совпадает с основным свойством")
             if key in props and key in fields and props[key] != fields[key]:
                 raise ValueError(f'{path}: {ref}, несогласованное поле {key}')
             meta[key] = props.get(key, fields.get(key, ''))
+        if ratings:
+            meta.update(partfields.attributes([*props.items(), *fields.items()], ref))
         parts[ref] = meta
         if minimal:
             continue
@@ -245,9 +253,9 @@ def read_export(path, *, component_fields=(), allow_minimal=False):
                   doc.findtext('design/source') or '')
 
 
-def load(path, *, component_fields=()):
+def load(path, *, component_fields=(), ratings=False):
     """Read the electrical graph. Allow explicit extra fields for PE3 review."""
-    data = read_export(path, component_fields=component_fields)
+    data = read_export(path, component_fields=component_fields, ratings=ratings)
     return data.parts, data.pins, data.groups
 
 
@@ -428,11 +436,11 @@ def alternate_review(args, old, new, translate, errors):
 
 
 def compare(args):
-    fields = tuple(dict.fromkeys(getattr(args, 'fields', ())))
+    fields = tuple(dict.fromkeys(partfields.canonical_field(k) for k in getattr(args, 'fields', ())))
     if any(not key.strip() or key != key.strip() for key in fields):
         raise ValueError("Укажи точное имя поля без пробелов по краям")
-    old = read_export(args.original, component_fields=fields)
-    new = read_export(args.updated, component_fields=fields)
+    old = read_export(args.original, component_fields=fields, ratings=True)
+    new = read_export(args.updated, component_fields=fields, ratings=True)
     p1, pins1, g1 = old.parts, old.pins, old.groups
     p2, pins2, g2 = new.parts, new.pins, new.groups
     for key in fields:

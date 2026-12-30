@@ -8,6 +8,8 @@ import re
 import sys
 
 import compare_xml
+import orderdelta
+import partfields
 import verifyissue
 from verifyissue import checked_json
 
@@ -32,6 +34,7 @@ class Snapshot:
     instances: dict
     alternates: dict | None
     cad: dict
+    order: dict | None = None
 
 
 def _token(value):
@@ -156,6 +159,10 @@ def snapshot(report, cad, audit):
         if not labels or set(labels) != numbers.get(ref):
             gaps.append(f"{ref}. Выводы схемы {sorted(labels)}, экспорт {sorted(numbers.get(ref, []))}")
         fields[ref] = {k: part[k] for k in FIELDS}
+        for key in partfields.FIELDS:
+            if key in part and not isinstance(part[key], str):
+                raise ValueError(f"{ref}. Проверь поле {key} в Audit/audit.json")
+            fields[ref][key] = part.get(key)
         for key in ("dnp", "in_bom", "on_board"):
             if part[key] not in ("yes", "no"):
                 gaps.append(f"{ref}. Не определён признак {key}")
@@ -184,10 +191,11 @@ def snapshot(report, cad, audit):
     alternates, review = _alternates(data, pins, parts)
     coverage = dict(code=report["identity"]["code"], version=report["identity"]["version"],
                     revision=audit["sheets"][0]["revision"], parts=len(parts), nets=len(groups),
+                    attribute_records=sum(all(k in p for k in partfields.FIELDS) for p in parts.values()),
                     pins=len(pins), expected=len(expected), matched=len(expected.intersection(pins)),
                     named=sum(bool(name) for name, _ in pins.values()), gaps=gaps,
                     alternates=None if alternates is None else len(alternates), alternate_review=review)
-    return Snapshot(report, coverage, pins, groups, fields, instances, alternates, cad)
+    return Snapshot(report, coverage, pins, groups, fields, instances, alternates, cad, orderdelta.read(report, audit))
 
 
 def read(folder):
@@ -211,7 +219,22 @@ def compare(before, after):
                     unpaired.add(item[key][0])
     topology = compare_xml.topology_review(before.groups, after.groups)
     pins = compare_xml.pin_review(before.pins, after.pins)
-    parts = compare_xml.part_review(before.parts, after.parts)
+    # Older issues did not record characteristics. Do not invent a removal
+    # or a match by interpreting a missing key as an empty KiCad property.
+    incomplete = defaultdict(list)
+    comparable = []
+    for data in (before.parts, after.parts):
+        comparable.append({ref: dict(row) for ref, row in data.items()})
+    with_attributes = any(row[key] is not None for items in comparable
+                          for row in items.values() for key in partfields.FIELDS)
+    for ref in sorted(common_refs):
+        for key in partfields.FIELDS:
+            left, right = (items[ref][key] for items in comparable)
+            if with_attributes and (left is None or right is None):
+                incomplete[key].append(ref)
+                for items in comparable:
+                    items[ref].pop(key)
+    parts = compare_xml.part_review(*comparable)
     old, new = before.alternates, after.alternates
     alternates = None
     if old is not None and new is not None:
@@ -226,7 +249,19 @@ def compare(before, after):
     a, b = left["sources"], right["sources"]
     inputs = sorted({k.split("/", 1)[0] for k in a.keys() | b.keys() if a.get(k) != b.get(k)})
     baseline = baseline_changes(before.cad, after.cad)
+    order = orderdelta.compare(before.order, after.order)
     warnings = []
+    if order["status"] in ("added", "removed"):
+        warnings.append("Заказ есть только у одного выпуска. Изменение состава заказа не проверено.")
+    elif order["status"] == "unchecked":
+        warnings.extend(order["gaps"])
+    elif order["status"] == "same" and not order["same_file"]:
+        warnings.append("Файлы BOM различны. Распознанные графы по позициям совпали. Сверь остальные данные.")
+    if incomplete:
+        warnings.append("Неполный охват характеристик. Повтори сверку исходников по полям " +
+                        ", ".join(sorted(incomplete)) + ".")
+    elif any(c["attribute_records"] < c["parts"] for c in (before.coverage, after.coverage)):
+        warnings.append("В старых отчётах отдельные характеристики не записаны. Их совпадение не подтверждено.")
     if baseline["status"] == "unchecked":
         warnings.append("Сопоставление эталонов не проверено полностью. Уточни входы --baseline.")
     elif baseline["status"] in ("changed", "added", "removed"):
@@ -244,8 +279,8 @@ def compare(before, after):
         topology["equal"] = None
     changes = [label for label, changed in (("группы контактов", topology["equal"] is False),
                ("поля выводов в XML", pins), ("выбранные функции alternate", alternates),
-               ("данные позиций", any(parts.values()))) if changed]
-    if topology["equal"] is None or alternates is None:
+               ("данные позиций", any(parts.values())), ("записи заказа", order["status"] == "changed")) if changed]
+    if topology["equal"] is None or alternates is None or incomplete or order["status"] == "unchecked":
         status = "unchecked"
     elif changes:
         status = "changed"
@@ -261,7 +296,8 @@ def compare(before, after):
     return dict(schema=1, status=status, summary=summary, before=before.coverage,
                 after=after.coverage, common_pins=len(common), unpaired_instances=sorted(unpaired),
                 topology=topology, pins=pins, alternates=alternates, parts=parts, renamed=renamed,
-                print_fields=printed, changed_inputs=inputs, changed_baseline=baseline, warnings=warnings)
+                unchecked_attributes=dict(incomplete), order=order, print_fields=printed, changed_inputs=inputs,
+                changed_baseline=baseline, warnings=warnings)
 
 
 def _choice(row):
@@ -282,6 +318,20 @@ def describe(result):
         yield from c["alternate_review"]
     state = {True: "совпали", False: "различаются", None: "не проверено"}
     yield f"Пар по позиции и номеру {result['common_pins']} · группы контактов {state[result['topology']['equal']]}"
+    order = result["order"]
+    if order["status"] != "absent":
+        state = dict(added="есть только после", removed="есть только до", changed="различаются записи",
+                     unchecked="неполный охват", same="сопоставленные данные совпали")
+        yield "Заказ · " + state[order["status"]]
+        for field, label in (("added", "только после"), ("missing", "только до")):
+            if order[field]:
+                yield f"  {label} · " + ", ".join(order[field])
+        for key, group in order["fields"].items():
+            yield f"  {partfields.LABELS.get(key,key)} · {group['count']}"
+            for row in group["examples"]:
+                match = " · равные величины" if row.get("relation") == "same" else ""
+                yield (f"  {row['ref']} · строка {row['before_line']} → {row['after_line']} · "
+                       f"{row['before']!r} → {row['after']!r}{match}")
     base = result["changed_baseline"]
     if base["status"] != "absent":
         labels = dict(added="добавлен", removed="снят", changed="изменён", same="прежний",

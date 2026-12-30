@@ -347,10 +347,30 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(doc["parts"]["R2"]["in_bom"], "no")
         self.assertEqual(doc["parts"]["R2"]["units"]["1"]["path"], "/B/R?-id")
         self.assertEqual(doc["parts"]["R2"]["units"]["1"]["page"], "3")
+        repeated, = doc["shared_symbols"]
+        self.assertEqual([(i["ref"], i["dnp"], i["in_bom"]) for i in repeated["uses"]],
+                         [("R1","no","yes"), ("R2","yes","no")])
         self.assertEqual(codes(doc, "review"), {"sheet_revision"})
         self.write("child.kicad_sch", schematic(symbol()))
         with self.assertRaises(ValueError):
             audit(self.root)
+
+    def test_edit_impact_uses_the_record_not_the_part_number(self):
+        self.write(self.root.name, schematic(child("B", 3) + child("A", 2) + symbol("R5")))
+        def repeated(a, b):
+            return symbol("R?", extra=f'''(instances (project "main"
+                (path "/root-id/B" (reference "{b}") (unit 1))
+                (path "/root-id/A" (reference "{a}") (unit 1))))''').replace('(uuid "R?-id")','')
+        self.write("child.kicad_sch", schematic(repeated("R1","R2")+repeated("R3","R4")))
+        self.write(self.bom.name, 'Reference,Value,Quantity\n"R1,R3-R5",4.7k,4\nR2,47k,1\n')
+        doc = audit(self.root, bom=self.bom)
+        first, second = doc["shared_symbols"]
+        self.assertEqual((doc["summary"]["shared_symbols"],doc["summary"]["shared_with_conflicts"]),(2,1))
+        self.assertEqual([u["ref"] for u in second["uses"]],["R3","R4"])
+        self.assertEqual([(u["ref"],u["page"],u["bom_line"],u["conflicts"]) for u in first["uses"]],
+                         [("R1","2",2,[]), ("R2","3",3,["value"])])
+        self.assertEqual(first["uses"][1]["sheet_path"],"/root-id/B")
+        self.assertIn("child.kicad_sch | 1 | 3 | R2 | 1 | 3 | no | value", markdown(doc))
 
     def test_invalid_hierarchy(self):
         for body in (child("A", 2, "main.kicad_sch"), child("A", 2, "../out.kicad_sch"),

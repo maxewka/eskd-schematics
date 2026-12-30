@@ -9,6 +9,7 @@ import pymupdf as fitz
 import plot
 import codes
 import lookup
+import norms
 import structure
 import bundle
 from pdfcheck import read_version
@@ -57,6 +58,34 @@ class ReferenceTests(unittest.TestCase):
         self.assertFalse(lookup.search("график",pdf=DEMO/"timing.csv"))
         with self.assertRaises(ValueError):
             lookup.search("")
+
+    def test_every_card_leads_to_its_pages_in_this_edition(self):
+        for row in norms.database()[1].values():
+            name, number = row['standard'], row['clause']
+            loc = ('table',number[5:]) if number.startswith('табл.') else ('clause',number)
+            with self.subTest(card=row['id']):
+                entry, = lookup.search('',name,locator=loc)
+                pages = [int(p) for p in row['pages'].split()]
+                self.assertEqual(entry['sha256'],row['sha256'])
+                self.assertEqual(entry['rule_pages'][row['id']],pages)
+                self.assertTrue(set(pages) <= set(entry['pages']))
+                self.assertEqual(sorted(set(entry['pages'])),entry['pages'])
+
+    def test_explicit_pages_and_ocr_have_separate_evidence(self):
+        standard = 'ГОСТ Р 2.105-2019'
+        entry, = lookup.search('',standard,locator=('clause','6.12.1'))
+        self.assertEqual(entry['pages'],[23,24])
+        self.assertEqual(entry['index_pages'],[23])
+        self.assertEqual(entry['rule_pages'],{'TD-Explain':[23,24]})
+        self.assertIn('Раннее издание',entry['note'])
+        self.assertFalse(lookup.search('',standard,locator=('clause','6.12.7.4')))
+        row, = lookup.search('',standard,locator=('clause','7.4'))
+        self.assertEqual(row['index_pages'],[26])
+        self.assertEqual(row['rule_pages'],{'TD-Row':[26]})
+        self.assertFalse(lookup.search('','ГОСТ Р 2.105-2026',locator=('clause','7.4')))
+        self.assertFalse(lookup.search('',standard,locator=('table','7.4')))
+        self.assertEqual(lookup.reviewed_pages(('clause','табл.6б')), {})
+        self.assertEqual(lookup.reviewed_pages(('figure','7.4')), {})
 
     def test_filter_shunts_and_integral_jumper(self):
         """Keep the worked PE3 capacitance sums consistent with pins and population."""

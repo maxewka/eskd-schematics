@@ -157,13 +157,14 @@ class Sheet:
         self.c.setLineWidth(weight)
         self.c.line(x, 297-y, x2, 297-y2)
 
-    def label(self, x, y, width, text, heights=(3.5, 2.5), *, left=False, vertical=False, room=6.5):
+    def label(self, x, y, width, text, heights=(3.5, 2.5), *, left=False, vertical=False, room=6.5, word_space=0):
         """Draw within a fixed box in mm, never distort letter proportions."""
         text = str(text)
         if not text:
             return
         for h in heights:
             a, b, c, d = self.font.bounds(text, h)
+            c += text.count(" ") * word_space
             if c - a <= width and d - b <= room:
                 break
         else:
@@ -173,7 +174,7 @@ class Sheet:
         if vertical:
             self.c.rotate(90)
         self.c.setFont(self.font.key, h * self.font.em / self.font.cap)
-        self.c.drawString(-a if left else -(a+c)/2, -(b+d)/2, text)
+        self.c.drawString(-a if left else -(a+c)/2, -(b+d)/2, text, wordSpace=word_space)
         self.c.restoreState()
 
     def grid(self, first, zones):

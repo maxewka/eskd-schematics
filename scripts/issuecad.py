@@ -11,6 +11,7 @@ import compare_xml
 import grounds
 import inventory
 import issueboard
+import partfields
 import projectaudit
 import projectpick
 import rulecheck
@@ -133,7 +134,7 @@ def _read_net(root, sheets, xml):
     if (not doc.findtext("design/source") or Path(doc.findtext("design/source")).name!=root.name or
             len(total)!=len(sheets) or layout!=paths):
         raise ValueError("Состав или нумерация листов в списке цепей отличается от схемы")
-    parts, contacts, groups = compare_xml.load(xml)
+    parts, contacts, groups = compare_xml.load(xml, ratings=True)
     for comp in doc.findall("components/comp"):
         parts[comp.get("ref")].update(_order_codes(comp))
     return parts, contacts, groups
@@ -153,6 +154,9 @@ def mismatch(parts, xml_parts, contacts):
         for field in ("value","footprint"):
             if part[field] != actual[field].strip():
                 notes.append(f"{ref}. Расходится {field} в схеме и экспорте цепей")
+        for field in partfields.FIELDS:
+            if part.get(field, "") != actual.get(field, "").strip():
+                notes.append(f"{ref}. {field} в схеме «{part.get(field, '')}», в XML «{actual.get(field, '')}». Сверь исполнение")
         for field in ("mpn","lcsc"):
             if field in actual and part.get(field,"") != actual[field]:
                 notes.append(f"{ref}. Сверь {field.upper()} в схеме и экспорте цепей")
@@ -249,8 +253,58 @@ def assembly(root, audit, *, profile=None, baseline=None, mapping=None, board=No
     return result
 
 
+def group_review(audit, netlist, items):
+    """Replay the PE3 calculation on the saved, uniquely named KiCad nets."""
+    from collections import defaultdict
+    from pe3review import check_totals
+
+    if netlist["discrepancies"]:
+        return dict(status="unverified", review=[], candidates_to_review=[], total_checks=[])
+    rows = {f"{item.prefix}{item.start}":item for item in items}
+    by_name = defaultdict(list)
+    for pin in netlist["contacts"]:
+        by_name[pin["net"]].append((pin["reference"],pin["pin"]))
+    groups = {tuple(sorted(nodes)): name for name,nodes in by_name.items()}
+    parts, excluded = {}, []
+    for ref, part in sorted(audit["parts"].items()):
+        # Do not silently include uncertain fitting or a DNP in the order.
+        order = audit.get("bom_rows", {}).get(ref, {})
+        if order.get("dnp") == "yes" or not rows[ref].quantity:
+            excluded.append(ref)
+        parts[ref] = dict(value=part["value"], MPN=part["mpn"], dnp=part["dnp"] != "no",
+                          exclude_from_bom=part["in_bom"] != "yes",
+                          exclude_from_board=part["on_board"] != "yes")
+    result = dict(status="checked", review=[], fit_check=dict(excluded=excluded))
+    check_totals(parts, groups, rows, result)
+    # Tuples of nets and reference ranges must compare equal after the
+    # bundle has been read from disk. Use exactly the JSON representation.
+    return json.loads(json.dumps(result, ensure_ascii=False, allow_nan=False))
+
+
+def group_findings(data):
+    if data["status"] == "unverified":
+        yield "review", "total_unverified", "ПЭ3", "Сначала устрани расхождения с XML. Суммы групп не проверены"
+        return
+    for problem in data["review"]:
+        locations = problem.get("refs") or [problem["ref"]]
+        text = problem["message"]
+        if problem.get("note"):
+            text = f"«{problem['note']}». {text}"
+        if problem.get("expected"):
+            text += f". Расчёт для указанного состава {problem['expected']}"
+        if problem["code"] == "total_overlap":
+            groups = data["candidates_to_review"]
+            text += " · " + " / ".join(projectaudit.compact(groups[i]["refs"]) for i in problem["candidates"])
+        for label, key in (("Нет в Э3", "absent"), ("Проверь монтаж", "excluded")):
+            if problem.get(key):
+                text += f". {label} · " + projectaudit.compact(problem[key])
+        yield "review", problem["code"], projectaudit.compact(locations)+" · ПЭ3", text
+
+
 def report_issues(cad):
     """Yield level, stable key, location, explanation."""
+    if "pe3_groups" in cad:
+        yield from group_findings(cad["pe3_groups"])
     if "board" in cad:
         yield from issueboard.findings(cad["board"])
     summary=cad["erc"]["summary"]
