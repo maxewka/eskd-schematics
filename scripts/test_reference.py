@@ -65,6 +65,8 @@ class ReferenceTests(unittest.TestCase):
             loc = ('table',number[5:]) if number.startswith('табл.') else ('clause',number)
             if number.startswith('поз.'):
                 loc = ('position',number[4:])
+            if number.startswith('прил.'):
+                loc = ('annex',number[5:].lstrip(', '))
             with self.subTest(card=row['id']):
                 entry, = lookup.search('',name,locator=loc)
                 pages = [int(p) for p in row['pages'].split()]

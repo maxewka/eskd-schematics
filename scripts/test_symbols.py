@@ -51,6 +51,17 @@ class SymbolTests(unittest.TestCase):
                         self.assertEqual(pins["P"], p)
                         self.assertEqual(pins["N"], (-p[0], -p[1]))
 
+    def test_lamp_diameter_and_contacts(self):
+        symbol = self.library["lamp"]
+        g = ET.fromstring(symbol.svg()).find(SVG+"g")
+        radius = float(g.find(SVG+"circle").get("r"))
+        self.assertTrue(6 <= radius*2 <= 8)
+        self.assertEqual(symbol.leads, {"A": (-12, 0, -radius, 0), "B": (12, 0, radius, 0)})
+        coords = list(map(float, re.findall(r"-?\d+(?:\.\d+)?", symbol.body.split(' d="')[1])))
+        self.assertEqual(len(coords), 8)
+        for x, y in zip(coords[::2], coords[1::2]):
+            self.assertAlmostEqual(math.hypot(x, y), radius, delta=.001)
+
     def test_published_assets(self):
         # Catches stale coordinates or manual changes made only in an exported SVG.
         with tempfile.TemporaryDirectory() as work:

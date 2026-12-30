@@ -50,6 +50,37 @@ class SymbolLocations(unittest.TestCase):
         self.assertEqual(self.hits('ГОСТ 2.723-68, табл. 2, поз. 16'), {'U-XStep'})
         self.assertIn('ступенчатого', self.cards['U-XStep']['rule'])
 
+    def test_unnumbered_and_numbered_annex_in_same_edition(self):
+        phrase = 'ГОСТ 2.736-68, '
+        for loc in ('прил. 2, поз. 1а', 'приложение 2, позиция 1а', 'прил.2', 'прил.2, поз.1'):
+            self.assertEqual(self.hits(phrase + loc), {'U-PiezoGrid'})
+        for loc in ('прил. 2, поз. 1б', 'прил. 1, поз. 1а', 'приложение, поз. 1а'):
+            self.assertFalse(self.hits(phrase + loc))
+        self.assertEqual(self.hits(phrase + 'табл. 1, поз. 1а'), {'U-Piezo'})
+        row, = lookup.search('', '2.736-68', locator=('annex','2, поз. 1а'))
+        self.assertEqual(row['rule_pages'], {'U-PiezoGrid':[13]})
+        row, = lookup.search('', '2.768-90', locator=('annex','поз. 1'))
+        self.assertEqual(row['rule_pages'], {'U-CellGrid':[8,9]})
+        self.assertFalse(lookup.reviewed_pages(('clause','прил.2, поз.1а')))
+        self.assertEqual(self.hits('2.768-90, приложение'), {'U-CellGrid','U-CoupleGrid'})
+
+    def test_digital_and_analog_marks(self):
+        self.assertEqual(self.hits('ГОСТ 2.759-82, табл.4, поз.1.1'), {'U-OpAmp'})
+        self.assertEqual(self.hits('ГОСТ 2.759-82, п.1.1'), {'U-AnalogLink'})
+        self.assertIn('коррекции нуля', self.cards['U-Offset']['rule'])
+        self.assertIn('без внутренних', self.cards['U-Free']['rule'])
+        self.assertEqual(self.hits('ГОСТ 2.743-91, табл.4, поз.28'), {'U-ThreeState'})
+        self.assertEqual(self.hits('ГОСТ 2.743-91, табл.3, поз.4'), {'U-OutputInv'})
+        self.assertEqual(self.hits('ГОСТ 2.743-91, табл.6, поз.4'), {'U-Nor3'})
+
+    def test_semiconductor_examples(self):
+        self.assertEqual(self.hits('ГОСТ 2.730-73, табл.5, поз.8а'), {'U-CommonCathode'})
+        self.assertEqual(self.hits('ГОСТ 2.730-73, табл.5, поз.8'),
+                         {'U-CommonAnode', 'U-CommonCathode'})
+        self.assertEqual(self.cards['U-CommonAnode']['pages'], '5')
+        self.assertEqual(self.cards['U-CommonCathode']['pages'], '6')
+        self.assertEqual(self.cards['U-CommonCathode']['kind'], '>')
+
 
 if __name__ == '__main__':
     unittest.main()

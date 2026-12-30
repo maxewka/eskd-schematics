@@ -93,6 +93,7 @@ TABLE = re.compile(r'табл(?:ица)?\.?\s*(\d+(?:\.\d+)*[а-я]?)')
 _ROW = r'([0-9]+(?:\.[0-9]+)*)(?:\s*([а-я])\)?)?'
 POSITION = re.compile(r'поз(?:иция)?\.?\s*'+_ROW)
 ITEM = re.compile(r'(?:п(?:ункт)?|поз(?:иция)?)\.?\s*'+_ROW)
+ANNEX = re.compile(r'прил(?:ожение)?\.?\s*(\d+|[а-я](?![а-я]))?(?:\s*,?\s*поз(?:иция)?\.?\s*'+_ROW+r')?')
 
 
 def table_scope(query):
@@ -112,7 +113,13 @@ def by_reference(cards, query):
         source = None
     table, tail = table_scope(query)
     child = False
-    if table:
+    if annex := ANNEX.fullmatch(query):
+        table = 'прил.' + (annex[1] or '')
+        clause = table
+        if annex[2]:
+            clause += f", поз.{annex[2]}{annex[3] or ''}"
+            child = not annex[3]
+    elif table:
         if not tail:
             clause = table
         elif item := ITEM.fullmatch(tail):
@@ -134,7 +141,7 @@ def by_reference(cards, query):
     for row in cards.values():
         reference = norm(row['clause'])
         if clause and reference != clause:
-            in_table = table and clause == table and reference.startswith(table+', п.')
+            in_table = table and clause == table and reference.startswith((table+', п.', table+', поз.'))
             variant = child and reference.startswith(clause) and re.fullmatch('[а-я]', reference[len(clause):])
             if not (in_table or variant):
                 continue

@@ -58,9 +58,9 @@
 <path d="M18 100 L402 100" stroke-width="0.22" stroke="#9eafb5"/>
 <text x="56.4" y="107.906" font-family="Liberation Sans, Arial, sans-serif" font-size="3.9" font-weight="bold" font-style="normal" fill="#143442" stroke="none" text-anchor="middle">Лампа накаливания</text>
 <g id="lamp" data-symbol="lamp" data-status="draft" data-pins-mm="{&quot;A&quot;:[44.4,127.5],&quot;B&quot;:[68.4,127.5]}" transform="translate(56.4 127.5) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
-<path data-port="A" d="M-12 0 L-5 0"/>
-<path data-port="B" d="M12 0 L5 0"/>
-<circle cx="0" cy="0" r="5"/><path d="M-3.536 -3.536 L3.536 3.536 M-3.536 3.536 L3.536 -3.536"/>
+<path data-port="A" d="M-12 0 L-4 0"/>
+<path data-port="B" d="M12 0 L4 0"/>
+<circle cx="0" cy="0" r="4"/><path d="M-2.828 -2.828 L2.828 2.828 M-2.828 2.828 L2.828 -2.828"/>
 </g>
 <circle cx="44.4" cy="127.5" r="0.85" fill="#006c65" stroke="none"/><text x="41.9" y="128.606" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="end">A</text><circle cx="68.4" cy="127.5" r="0.85" fill="#006c65" stroke="none"/><text x="70.9" y="128.606" font-family="Liberation Sans, Arial, sans-serif" font-size="3.3" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="start">B</text>
 <text x="23" y="149.839" font-family="Liberation Sans, Arial, sans-serif" font-size="3.4" font-weight="bold" font-style="normal" fill="#006c65" stroke="none" text-anchor="start">lamp</text>

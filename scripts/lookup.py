@@ -67,19 +67,18 @@ def normalize(s):
 
 def reviewed_pages(locator):
     """Add the physical pages cited by cards only for this exact locator and PDF."""
-    if not locator or locator[0] not in ("clause", "table", "position"):
+    if not locator or locator[0] not in ("clause", "table", "position", "annex"):
         return {}
     kind, term = locator
     number = normalize(term)
-    if kind == "clause" and number.startswith("табл."):
+    if kind == "clause" and number.startswith(("табл.", "прил.", "поз.")):
         return {}
     from norms import by_reference, database
     cards = database()[1]
     if kind == "clause":
-        found = [card for card in cards.values() if normalize(card["clause"]) == number
-                 and not number.startswith("поз.")]
+        found = [card for card in cards.values() if normalize(card["clause"]) == number]
     else:
-        prefix = "табл." if kind == "table" else "поз."
+        prefix = {"table":"табл.", "position":"поз.", "annex":"прил. "}[kind]
         found = by_reference(cards, prefix + number) or []
     by_doc = {}
     for card in found:
@@ -168,10 +167,11 @@ if __name__ == "__main__":
     selector.add_argument("--clause", help="Пункт, например 5.3.28")
     selector.add_argument("--table", help="Таблица, например 6в или 4, поз. 2а")
     selector.add_argument("--position", help="Позиция в таблице без номера, например 1а")
+    selector.add_argument("--annex", help="Приложение с позицией, например 2, поз. 1а или поз. 1")
     selector.add_argument("--figure", help="Номер рисунка или чертежа")
     selector.add_argument("--cites", help="Упоминание ГОСТ, например 2.709, без года")
     args = cli.parse_args()
-    locator = next(((k,getattr(args,k)) for k in ("clause","table","position","figure","cites")
+    locator = next(((k,getattr(args,k)) for k in ("clause","table","position","annex","figure","cites")
                     if getattr(args,k)),None)
     if args.limit < 1:
         cli.error("--limit должен быть положительным")

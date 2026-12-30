@@ -90,7 +90,7 @@ class AgentGuideTests(unittest.TestCase):
         _, cards = norms.database()
         for row in cards.values():
             source, clause = row["standard"], row["clause"]
-            if clause.startswith(('табл.','поз.')):
+            if clause.startswith(('табл.','поз.','прил.')):
                 prefix = clause.replace('.', '. ', 1)
             else:
                 prefix = 'п. ' + clause
@@ -99,7 +99,7 @@ class AgentGuideTests(unittest.TestCase):
             exact = re.escape(clause)
             if clause.startswith("табл.") and ',' not in clause:
                 exact += r'(?:, п\.\d+(?:\.\d+)*[а-я]?)?'
-            elif clause.startswith(('табл.', 'поз.')) and clause[-1].isdigit():
+            elif clause.startswith(('табл.', 'поз.', 'прил.')) and clause[-1].isdigit():
                 exact += '[а-я]?'
             for reference in (clause, prefix, f'{source}, {prefix}', f'{prefix} {source}', f'{source} {clause}'):
                 with self.subTest(reference=reference):
@@ -116,7 +116,8 @@ class AgentGuideTests(unittest.TestCase):
         self.assertEqual(ids('ГОСТ 2.702–2011, п. 5.3.26.'), ['E-Multi'])
         self.assertEqual(ids('пункт 5.3.25 ГОСТ 2.702-2011'), ['E-Port'])
         self.assertEqual(ids('п.5.7.7'), ['P-Group'])
-        self.assertEqual(ids('ГОСТ 2.721‑74, таблица 6б'), ['E-Ground'])
+        self.assertEqual(ids('ГОСТ 2.721‑74, таблица 6б'),
+                         ['E-Ground', 'U-Earth', 'U-Quiet', 'U-PE', 'U-Chassis', 'U-Equal'])
         self.assertFalse(ids('ГОСТ Р 2.702-2011, п. 5.3.26'))
         self.assertFalse(ids('ГОСТ 2.702-2010, п. 5.3.26'))
         self.assertFalse(ids('ГОСТ 2.701-2008, п. 5.3.26'))

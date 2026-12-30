@@ -65,7 +65,11 @@ class InstallationRules(unittest.TestCase):
 
     def test_table_items_and_explicit_gaps(self):
         table="ГОСТ 2.721-74, табл. 6в"
-        self.assertEqual(len(norms.find(self.cards,table)),20)
+        self.assertEqual({r["clause"] for r in norms.find(self.cards,table)
+                          if r["id"].startswith("G-")},
+                         {f"табл.6в, п.{n}" for n in range(15,35)})
+        self.assertEqual({r["id"] for r in norms.find(self.cards,table+", поз. 6")},
+                         {"U-Branch", "U-BranchSingle"})
         for word in ("п.", "позиция", "поз."):
             hit=norms.find(self.cards,table+", "+word+" 29")
             self.assertEqual([h["id"] for h in hit],["G-ShieldAll"])
