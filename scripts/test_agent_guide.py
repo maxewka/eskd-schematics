@@ -179,6 +179,19 @@ class AgentGuideTests(unittest.TestCase):
         self.assertFalse(tools - {'standardwatch.py', 'norms.py', 'ensure_gost.py'})
         self.assertIn('## Сначала определи результат', SKILL.split(handbook.MAP_START)[0])
 
+    def test_direct_task_routes_are_short_and_resolve(self):
+        self.assertIn('(references/start.md)', '\n'.join(SKILL.splitlines()[:15]))
+        guide = ROOT/'references/start.md'
+        text = guide.read_text(encoding="utf-8")
+        self.assertLess(len(text.encode("utf-8")), 8000)
+        paths = set(re.findall(r'\]\(([-a-z0-9]+\.md)\)',text))
+        for task in ('stagecheck','projectpick','projectaudit','issue','boardreview',
+                     'pcb-drawing','symbols','pcba','electromount','installation',
+                     'e4','wire-ends','loom-limits','smt-fit','tht','normatlas'):
+            self.assertIn(task+'.md', paths)
+        for path in paths:
+            self.assertTrue((guide.parent/path).is_file(),path)
+
     def test_scoped_reading_includes_delivery_and_recovery(self):
         lead, body = SKILL.split(handbook.START)
         self.assertEqual(SKILL.count('## Перед выдачей'), 1)
