@@ -1,0 +1,52 @@
+{
+  "designation": "ПРИМЕР.015",
+  "revision": "1",
+  "profile": "internal-flat",
+  "contacts": [
+    {
+      "address": "XT1:1",
+      "min_metal_area_mm2": 1.0,
+      "nearest_gap_mm": 4,
+      "holes": [
+        {
+          "id": "А",
+          "wires": [
+            {
+              "wire": "21",
+              "area_mm2": 0.35,
+              "figure": 15,
+              "insulation": "other",
+              "gap_mm": 1.2,
+              "turn_deg": 360,
+              "tube_on_wire": false,
+              "from_below": true,
+              "separate": true,
+              "intact": true,
+              "untinned_mm": 0.25,
+              "discoloration_mm": 0
+            }
+          ]
+        },
+        {
+          "id": "Б",
+          "wires": [
+            {
+              "wire": "22",
+              "area_mm2": 0.5,
+              "figure": 21,
+              "insulation": "PE",
+              "gap_mm": 0.8,
+              "turn_deg": 300,
+              "tube_on_wire": true,
+              "from_below": false,
+              "separate": true,
+              "intact": true,
+              "untinned_mm": 0.5,
+              "discoloration_mm": 0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
