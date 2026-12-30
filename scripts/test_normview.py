@@ -25,6 +25,8 @@ class ReferenceExport(unittest.TestCase):
             self.assertGreaterEqual(item["registered"], item["before"])
             self.assertGreaterEqual(item["reviewed"], item["prior"])
         self.assertEqual(self.comparison["eskd"]["registered"], 168)
+        self.assertEqual(self.comparison["ugo"]["reviewed"], 38)
+        self.assertGreaterEqual(self.comparison["ugo"]["rules"], 348)
         self.assertGreaterEqual(self.comparison["electronics"]["registered"], 133)
 
     def test_complete_references(self):

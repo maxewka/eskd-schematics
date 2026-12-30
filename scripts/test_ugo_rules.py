@@ -81,6 +81,27 @@ class SymbolLocations(unittest.TestCase):
         self.assertEqual(self.cards['U-CommonCathode']['pages'], '6')
         self.assertEqual(self.cards['U-CommonCathode']['kind'], '>')
 
+    def test_device_families_use_specific_roles_and_locations(self):
+        for doc,place,key in (
+                ('722-68','табл.1, поз.5б','MachineStar'),('725-68','табл.3, поз.22в','PhonePlug3'),
+                ('726-68','поз.1б','Pantograph'),('731-81','табл.2, поз.2б','TubeTriode'),
+                ('733-68','табл.2, поз.9','IonSolid'),('734-68','табл.1, поз.14','WaveBend'),
+                ('737-68','табл.1, поз.4','LinkAmplifier'),('741-68','табл.1, поз.8','Loudspeaker'),
+                ('744-68','поз.1','SparkStandard'),('745-68','п.2','HeatRotation'),
+                ('746-68','табл.1, поз.4','LaserGen'),('752-71','табл.2, поз.1г','TeleAlternate'),
+                ('757-81','поз.2','SwitchStageCount'),('758-81','табл.1, поз.10','SignalPeriod'),
+                ('761-84','табл.2, поз.6','FibreBranch'),('762-85','табл.1, поз.12','FdmTest'),
+                ('763-85','табл.1, поз.8','PcmSample'),('764-86','табл.1, поз.5','IndicatorSeven'),
+                ('765-87','табл.2, поз.1','StorageArray'),('766-88','табл.1, поз.1','TdmPrimary'),
+                ('767-89','табл.3, поз.1','RelayMax')):
+            with self.subTest(doc=doc):
+                self.assertIn('U-'+key,self.hits('ГОСТ 2.'+doc+', '+place))
+        self.assertIn('нельзя',self.cards['U-TeleDevice']['rule'])
+        self.assertIn('не допускается',self.cards['U-HeatRotation']['rule'])
+        self.assertEqual(self.cards['U-IndicatorCommon']['kind'],'>')
+        self.assertEqual(self.cards['U-RelayMaxV']['kind'],'>')
+        self.assertFalse(self.hits('ГОСТ 2.757-81, табл.1, поз.2'))
+
 
 if __name__ == '__main__':
     unittest.main()

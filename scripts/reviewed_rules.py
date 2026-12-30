@@ -118,6 +118,22 @@ U-Bus|!табл.6в, п.9|13|Э3 УГО
 U-Current|!табл.6н, п.6|22|Э3 УГО
 U-Voltage|!табл.6н, п.7|22|Э3 УГО
 """),
+    "ГОСТ 2.722-68": ("4b62d2661138aaf5b69341d1a43c8ecc025f70aecd8b6ab1380a07c2771d4550", """
+U-MachineForms|!1|2|Э3 УГО
+U-MachineLine|!2|2|Э3 УГО
+U-MachineMulti|!3|2|Э3 УГО
+U-MachineFull|!4|2 3|Э3 УГО
+U-MachineLeads|+6|3|Э3 УГО
+U-MachineStator|!табл.1, п.4|4|Э3 УГО
+U-MachineDelta|!табл.1, п.5а|4|Э3 УГО
+U-MachineStar|!табл.1, п.5б|4|Э3 УГО
+U-MachineBrush|!табл.1, п.12|5|Э3 УГО
+U-MachineRing|!табл.1, п.12а|5|Э3 УГО
+U-MachineGeneric|!табл.1, п.13|5 6|Э3 УГО
+U-MachineCouple|!табл.1, п.14|6|Э3 УГО
+U-MachineDiameter|!табл.3, п.2|15|Э3 УГО
+U-RotorDiameter|!табл.3, п.3|15|Э3 УГО
+"""),
     "ГОСТ 2.723-68": ("1f2ca1093ac81bd0ef46511847e345c41d7b30a00fa712f05a1cf8407566f1f8", """
 U-Xform|!1|4|Э3 УГО
 U-Xone|!2|4|Э3 УГО
@@ -132,6 +148,20 @@ U-LDust|!табл.2, п.5|6|Э3 УГО
 U-LCore|!табл.2, п.8|6|Э3 УГО
 U-XAir|!табл.2, п.12а|6|Э3 УГО
 U-XStep|!табл.2, п.16|7|Э3 УГО
+"""),
+    "ГОСТ 2.725-68": ("a18af14ebbf55213743b9143f45aad5280804b0487be914246b687f0df0ef102", """
+U-PhoneRedirect|>4|2 3|Э3 УГО
+U-PhoneMomentary|!табл.1, п.17а|3|Э3 УГО
+U-PhoneLatch|!табл.1, п.18а|3|Э3 УГО
+U-PhoneJack2|+табл.3, п.19|4|Э3 УГО
+U-PhoneJack3|!табл.3, п.20|4|Э3 УГО
+U-PhonePlug3|!табл.3, п.22в|4|Э3 УГО
+"""),
+    "ГОСТ 2.726-68": ("d8a5096c3bc049d255464848ce6c9263a9c59e2aa5f137b117ebf4fa2cbcf68b", """
+U-CollectorPosition|!1|2|Э3 УГО
+U-Trolley|!поз.1а|2|Э3 УГО
+U-Pantograph|!поз.1б|2|Э3 УГО
+U-CollectorRing|+поз.2|2|Э3 УГО
 """),
     "ГОСТ 2.727-68": ("8df01c4afd374280421ec2ad425edfc1febcafe10e890f3e8843e32061d859bd", """
 U-Fuse|!табл.3, п.2|5|Э3 УГО
@@ -202,11 +232,39 @@ U-Hall|>табл.11, п.1|12|Э3 УГО
 U-Bridge|>табл.12, п.1б|12|Э3 УГО
 U-SemiGrid|>15|14 15|Э3 УГО
 """),
+    "ГОСТ 2.731-81": ("7895a325f092a67f92fc9a24812b3dc9d3c679db29ccb153e038c064569db487", """
+U-TubeGas|!табл.1, п.1б|3|Э3 УГО
+U-TubeShield|!табл.1, п.1г|3|Э3 УГО
+U-TubeOuter|!табл.1, п.1д|3|Э3 УГО
+U-TubeDirect|!табл.2, п.1а|8|Э3 УГО
+U-TubeIndirect|!табл.2, п.1б|9|Э3 УГО
+U-TubeTriode|!табл.2, п.2б|9|Э3 УГО
+U-TubePentode|!табл.2, п.6|9|Э3 УГО
+U-TubeNeon|!табл.3, п.6|14|Э3 УГО
+"""),
     "ГОСТ 2.732-68": ("33fe73699c746476fbf61e801ad7adfeaef3c816ec0864fb4151630217cba23f", """
 U-Lamp|>табл.2, п.1|4 5|Э3 УГО
 U-LampPulse|>табл.2, п.1а|4 5|Э3 УГО
 U-Lamp2|>табл.2, п.2|4 5|Э3 УГО
 U-LampSize|!4|11|Э3 УГО
+"""),
+    "ГОСТ 2.733-68": ("734ddae184c6f2b30a759966668b96eac2e554a1eb143ed921c3f05dfbb50da7", """
+U-IonCamera|!табл.2, п.1|1|Э3 УГО
+U-IonGrid|!табл.2, п.2|1|Э3 УГО
+U-IonGuard|!табл.2, п.3|2|Э3 УГО
+U-IonCounter|!табл.2, п.5|2|Э3 УГО
+U-IonSolid|!табл.2, п.9|2|Э3 УГО
+"""),
+    "ГОСТ 2.734-68": ("106ddef8f5f1edb9afdf3481d30601b7ffc56363e3cb7ac1a8ee1273c4c60324", """
+U-Waveguide|!табл.1, п.1|1|Э3 УГО
+U-WaveCross|!табл.1, п.2а|2|Э3 УГО
+U-WaveRound|!табл.1, п.2в|2|Э3 УГО
+U-WaveCrossing|!табл.1, п.12б|3|Э3 УГО
+U-WaveRoute|!табл.1, п.13|3|Э3 УГО
+U-WaveBend|!табл.1, п.14|3|Э3 УГО
+U-WaveLoad|+табл.2, п.3|4|Э3 УГО
+U-WaveShift|!табл.2, п.16б|6|Э3 УГО
+U-WaveNonreciprocal|!табл.2, п.17|6|Э3 УГО
 """),
     "ГОСТ 2.735-68": ("55270593c2de71eb9adbbd0a5d16a37382fd387e87a7a8b5b9b5b1ee36d00dc6", """
 U-Antenna|!табл.1, п.1а|2 3|Э3 УГО
@@ -217,6 +275,21 @@ U-AntennaMode|>табл.1, п.1|3|Э3 УГО
 U-Piezo|!табл.1, п.1а|2 3|Э3 УГО
 U-Piezo3|!табл.1, п.1б|3|Э3 УГО
 U-PiezoGrid|>прил.2, поз.1а|13|Э3 УГО
+"""),
+    "ГОСТ 2.737-68": ("2149fb176db681c88762b8d57fc4b428c528750bfe652e1f6641607a078a3f88", """
+U-LinkGenerator|!табл.1, п.2|3|Э3 УГО
+U-LinkConverter|!табл.1, п.3|3|Э3 УГО
+U-LinkAmplifier|!табл.1, п.4|3|Э3 УГО
+U-LinkFilter|!табл.1, п.5|3|Э3 УГО
+U-LinkModulator|!табл.1, п.7|4|Э3 УГО
+"""),
+    "ГОСТ 2.741-68": ("c4bba55fc15b2bab2bb5c098e46658c6ce6369d501754bff1a325ec82550bd36", """
+U-Earphone|!табл.1, п.1|3|Э3 УГО
+U-Headphone|!табл.1, п.2|3|Э3 УГО
+U-Microphone|!табл.1, п.3|3|Э3 УГО
+U-MicBalanced|!табл.1, п.4|3|Э3 УГО
+U-Loudspeaker|!табл.1, п.8|4|Э3 УГО
+U-AudioHead|!табл.1, п.9|4|Э3 УГО
 """),
     "ГОСТ 2.743-91": ("b2b197ee4ddedd3ab530dc735503b0a5d46a0db7aac3917a01e55d522e2b6685", """
 U-DigitalBox|!2.1.1|5|Э3 УГО
@@ -258,9 +331,37 @@ U-Nand3|>табл.6, п.2|35|Э3 УГО
 U-Nor3|>табл.6, п.4|35|Э3 УГО
 U-ProjectFunction|!2.2.6|13|Э3 УГО
 """),
+    "ГОСТ 2.744-68": ("8c357ecd8cb97fc22c9f6bc76853d93d681f722c703a9818591113a8fe218be0", """
+U-SparkStandard|!поз.1|2|Э3 УГО
+U-SparkSurface|!поз.2|2|Э3 УГО
+"""),
+    "ГОСТ 2.745-68": ("e25b80035e815670d70e408749504cb2eb08581f8c06f865215c53989fc4fee3", """
+U-HeatLeads|!1|2|Э3 УГО
+U-HeatRotation|!2|2|Э3 УГО
+U-HeatData|+3|2|Э3 УГО
+U-HeatPlant|!табл.1, п.1|3|Э3 УГО
+U-HeatOven|!табл.1, п.2|3|Э3 УГО
+U-HeatNoChamber|!табл.1, п.3|3|Э3 УГО
+U-HeatInduction|!табл.2, п.1е|4|Э3 УГО
+"""),
+    "ГОСТ 2.746-68": ("465e71c58c617580762236423f2ddb724be047055a2512bdd2ea5f79c30078cb", """
+U-Maser|!табл.1, п.1|2|Э3 УГО
+U-Laser|+табл.1, п.2|2|Э3 УГО
+U-LaserGen|!табл.1, п.4|2|Э3 УГО
+U-ResonantAmp|!табл.1, п.5|2 3|Э3 УГО
+"""),
     "ГОСТ 2.747-68": ("b80350bc9a36758733ef553bb26879bba8ed20419e0caad1a39b02381ea512ae", """
 U-FuseSize|!поз.12|3|Э3 УГО
 U-MeterSize|!поз.10|2|Э3 УГО
+"""),
+    "ГОСТ 2.752-71": ("4dd6822ecee2b22ebd77d7bd32ee2190beb86f066f8c3f4a8b2c58ee5c581b8b", """
+U-TeleDevice|!табл.1, п.1|3|Э3 УГО
+U-TeleUnit|!табл.1, п.2|3|Э3 УГО
+U-TeleSign|!3|3|Э3 УГО
+U-TeleSend|!табл.2, п.1а|4|Э3 УГО
+U-TeleReceive|!табл.2, п.1б|4|Э3 УГО
+U-TeleBoth|!табл.2, п.1в|4|Э3 УГО
+U-TeleAlternate|!табл.2, п.1г|4|Э3 УГО
 """),
     "ГОСТ 2.755-87": ("556ea67c5893fda506e0c1fcd467a33923ce8865c039c5dc874057fea7803c39", """
 U-AtRest|!1.1|1|Э3 УГО
@@ -274,6 +375,20 @@ U-Coil|!табл.1, п.1|2 3|Э3 УГО
 U-CoilSingle|!табл.1, п.2|3|Э3 УГО
 U-CoilDouble|!табл.1, п.3|3|Э3 УГО
 U-CoilSize|!табл.2, п.1|2 9 10|Э3 УГО
+"""),
+    "ГОСТ 2.757-81": ("b7697bc9b4268d6c4acf57ab6e6a4a3156599cd3bf7eca9b63d933ede25dceec", """
+U-SwitchStage|!поз.1|2|Э3 УГО
+U-SwitchStageCount|!поз.2|2|Э3 УГО
+U-SwitchStageGroups|!поз.4|2 3|Э3 УГО
+U-SwitchMarked|!поз.6|3|Э3 УГО
+"""),
+    "ГОСТ 2.758-81": ("8145ce81baf7e59802d695bb8ac9a7d62d4f45465bad0afd0edd15d480503313", """
+U-SignalScope|!1|2|Э3 УГО
+U-SignalManual|!табл.1, п.1|3|Э3 УГО
+U-SignalAuto|!табл.1, п.2|3|Э3 УГО
+U-SignalPrewarn|!табл.1, п.3|3|Э3 УГО
+U-SignalPeriod|!табл.1, п.10|4|Э3 УГО
+U-SignalProtect|!табл.1, п.13|4|Э3 УГО
 """),
     "ГОСТ 2.759-82": ("2dee98124eea7d5f664de84ab8348288b2957d5b3e057cc76ab5a228b83a89e3", """
 U-AnalogLink|>1.1|2|Э3 УГО
@@ -302,6 +417,62 @@ U-TwoOutput|>табл.4, п.1.3|13|Э3 УГО
 U-Division|>табл.4, п.2.2|15|Э3 УГО
 U-SwitchOn|>табл.4, п.5.1|17|Э3 УГО
 U-SwitchOff|>табл.4, п.5.2|17|Э3 УГО
+"""),
+    "ГОСТ 2.761-84": ("51706cf65ac2295d9ab56c0b91d593de4e3718c6c4084b2f32c087be537f25c5", """
+U-FibreEffect|!табл.1, п.5|3|Э3 УГО
+U-FibreLine|!табл.2, п.1|5|Э3 УГО
+U-FibreOmit|+табл.2, п.1|5 6|Э3 УГО
+U-FibreSingle|!табл.2, п.2|6|Э3 УГО
+U-FibreMulti|!табл.2, п.3|6|Э3 УГО
+U-FibreMerge|!табл.2, п.5|6|Э3 УГО
+U-FibreBranch|!табл.2, п.6|6|Э3 УГО
+"""),
+    "ГОСТ 2.762-85": ("4ef31ea917c33325cc02c94e2b8f0315fdda66e0624c69fd8e00be2f6255fd52", """
+U-FdmAxis|!табл.1, п.1|2|Э3 УГО
+U-FdmCarrier|!табл.1, п.2|2|Э3 УГО
+U-FdmSuppressed|!табл.1, п.3|2|Э3 УГО
+U-FdmPilot|!табл.1, п.5|2|Э3 УГО
+U-FdmTest|!табл.1, п.12|3|Э3 УГО
+"""),
+    "ГОСТ 2.763-85": ("09f5754cae754080bec64a2cec62aa7ff1059e5de6ef93d8123468519d027af2", """
+U-PcmClock|!табл.1, п.1|3|Э3 УГО
+U-PcmCoincidence|!табл.1, п.2|3|Э3 УГО
+U-PcmCompare|!табл.1, п.3|3|Э3 УГО
+U-PcmLinear|!табл.1, п.5|3|Э3 УГО
+U-PcmNonlinear|!табл.1, п.6|3|Э3 УГО
+U-PcmSample|!табл.1, п.8|3|Э3 УГО
+"""),
+    "ГОСТ 2.764-86": ("cc8e0e5a1afd7dc2bd4b3ff714ea5c5c7ae57518f1494f6b1265be9508ef14b5", """
+U-IndicatorName|!3|1 2|Э3 УГО
+U-IndicatorPins|!3|2|Э3 УГО
+U-IndicatorRepeat|+5|2|Э3 УГО
+U-IndicatorSeven|!табл.1, п.5|3|Э3 УГО
+U-IndicatorPoint|!табл.1, п.10|4|Э3 УГО
+U-IndicatorRows|!табл.1, п.13|4|Э3 УГО
+U-IndicatorCommon|>табл.2, п.1|6|Э3 УГО
+"""),
+    "ГОСТ 2.765-87": ("824ea9c7871f500200af83ad176d964d148071f74fc844150b7a27b220c2be6d", """
+U-Storage|!табл.1, п.1|3|Э3 УГО
+U-StorageGrid|!табл.1, п.2|3|Э3 УГО
+U-StorageArray|!табл.2, п.1|5|Э3 УГО
+U-StorageDiode|!табл.2, п.2|5|Э3 УГО
+U-StorageDisk|!табл.2, п.6|5|Э3 УГО
+"""),
+    "ГОСТ 2.766-88": ("519528074a161d8b26ef2f794fdef443063686788e2ff0c7b1fd5a4cd1f5ca45", """
+U-TdmRate|!1|2|Э3 УГО
+U-TdmPrimary|!табл.1, п.1|3|Э3 УГО
+U-TdmOther|!табл.1, п.2|3|Э3 УГО
+U-TdmSecondary|!табл.1, п.3|3|Э3 УГО
+U-TdmChannels|!2|5|Э3 УГО
+"""),
+    "ГОСТ 2.767-89": ("9f0a2b3cff78cd7c9efa58c681f85e3bcb2bf9771fb03d40e7126997b89534a8", """
+U-RelayGeneric|!табл.1|2 3|Э3 УГО
+U-RelaySplit|+табл.1|3|Э3 УГО
+U-RelayDifferential|!табл.2, п.1|5|Э3 УГО
+U-RelayNeutral|!табл.2, п.4|5|Э3 УГО
+U-RelayDependency|>2.2|6|Э3 УГО
+U-RelayMax|>табл.3, п.1|7|Э3 УГО
+U-RelayMaxV|>табл.3, п.11|7|Э3 УГО
 """),
     "ГОСТ 2.768-90": ("32a3febe056bbc927cc1e5fadeaafbe9f2524b54de236b8ce7c86af3ebf5b442", """
 U-Cell|!табл.1, п.1|2 3|Э3 УГО
