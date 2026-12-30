@@ -13,6 +13,7 @@ from electromount_inputs import FILES, read_panel
 from electromount_path import audit_layout
 from electromount_print import print_documents, table_rows
 from electromount_records import RECORDS, decimal, dimensions, forms, observations, reconcile
+import electromount_trace as trace
 from fitmodel import Audit
 from shopdata import (dimension, fingerprints, load, mdrow, markdown_cell, number, publish, require,
                       tolerance, write_csv, write_json)
@@ -30,11 +31,17 @@ LIMITS = (
 )
 
 
-def inputs(source, baseline=None, records=None, verify=None):
+def inputs(source, baseline=None, records=None, verify=None, cuts=None):
+    require(not cuts or records,"Для сверки заготовок нужны записи МЭ через --records")
     files = {f: Path(source)/f for f in FILES}
     files["control.json"] = Path(baseline) if baseline else Path(source)/"control.json"
     if records:
         files.update({"records/"+f:Path(records)/f for f in RECORDS})
+        labels = Path(records)/trace.LABELS
+        if cuts or labels.exists():
+            files["records/"+trace.LABELS] = labels
+        if cuts:
+            files.update({"cuts/"+f:Path(cuts)/f for f in ("checks.json","trace.csv")})
     if verify:
         files.update({"verify/"+f:Path(verify)/f for f in ("ME.pdf","SP.pdf")})
     stamp = fingerprints(files)
@@ -57,6 +64,12 @@ def analyse(files, stamp, data, control):
     field = None
     if "records/"+RECORDS[0] in files and not issues:
         field = reconcile({k:files["records/"+k] for k in RECORDS},panel,identities)
+        labels = None
+        if "records/"+trace.LABELS in files:
+            labels = trace.reconcile(files,stamp,panel,data["catalog.json"],identities,field)
+            if labels:
+                field["issues"].extend(labels["issues"])
+        field["labels"] = labels
         issues.extend(field["issues"])
     report = dict(designation=panel.job["designation"]+"МЭ",revision=panel.job["revision"],
                   basis=control["basis"],identity=set_id(identities),input_sha256=stamp,
@@ -100,6 +113,8 @@ def worksheets(folder, panel, identity, report):
                for v in report["capacity"]])
     field = report["records"]
     if field:
+        if field["labels"]:
+            trace.write_results(folder,field["labels"])
         write_csv(folder/"observed.csv",
                   ("Проводник","Код","Мин., мм","Макс., мм","Замер, мм","Ошибка ±, мм","Оценка","Основание","Запись"),
                   [(v["mark"],v["code"],*(decimal(v[k]) for k in ("lo","hi","value","error")),
@@ -126,6 +141,7 @@ def worksheets(folder, panel, identity, report):
               [(i*10,*row) for i,row in enumerate(operations(panel,report),1)])
     if not field:
         forms(folder,panel,identity)
+        trace.form(folder,panel,identity)
 
 
 def plain(value):
@@ -176,18 +192,30 @@ def review(v):
             ok = record["possible"] and record["aligned"]
             lines.append(mdrow(record["mark"],decimal(record["residual"]),decimal(record["error"]),
                                "Да" if ok else "Проверить"))
+        link = f["labels"]
+        if link:
+            lines += ["",f'Проверена маркировка {len(link["ends"])} из {2*len(v["wires"])} концов. Результаты в ends.csv.']
+            if link["cut_plan"]:
+                lines += [f'Сопоставлено с замерами раскроя проводов {len(link["compared"])}. '
+                          'Результаты в cut-check.csv.',"План раскроя "+link["cut_plan"]]
+            else:
+                lines += ["Сверка с замерами раскроя не проводилась."]
+        else:
+            lines += ["Маркировка концов и связь с замерами раскроя не проверялись."]
     else:
         lines.append("Наблюдения не сверены. Факт монтажа и прохождение контроля не заявлены.")
+        if v["ok"]:
+            lines.append("В labels.csv можно отдельно записать маркировку каждого конца по адресу зажима.")
     lines.extend(["","## Пределы проверки","",*("- "+item for item in LIMITS),""])
     return "\n".join(lines)
 
 
 def build(source, destination, *, baseline=None, records=None, verify=None, check_only=False,
-          font_path=None, draft_osifont=False, print_svg=False):
+          font_path=None, draft_osifont=False, print_svg=False, cuts=None):
     require(not (check_only and (verify or font_path or draft_osifont or print_svg)),
             "В режиме проверки данных параметры печати не применяются")
     require(not (verify and print_svg),"Для сверки PDF параметр --print-svg не нужен")
-    data = inputs(source,baseline,records,verify)
+    data = inputs(source,baseline,records,verify,cuts)
     report,panel,identity,paths = analyse(*data)
     report["mode"] = "check" if check_only else ("verify" if verify else "print")
     with publish(Path(destination),*data[:2]) as folder:
@@ -207,7 +235,8 @@ def main():
     cli.add_argument("source",type=Path,help="Исходный каталог панели")
     cli.add_argument("destination",type=Path,help="Новый каталог результатов")
     cli.add_argument("--baseline",type=Path,help="Отдельная контрольная копия вместо control.json")
-    cli.add_argument("--records",type=Path,help="Каталог заполненных continuity.csv, survey.csv, inspection.csv")
+    cli.add_argument("--records",type=Path,help="Каталог continuity.csv, survey.csv, inspection.csv и при наличии labels.csv")
+    cli.add_argument("--cuts",type=Path,help="Сверка замеров раскроя. Вместе с --records и labels.csv")
     mode = cli.add_mutually_exclusive_group()
     mode.add_argument("--check-only",action="store_true",help="Сверка и расчёт без печати")
     mode.add_argument("--verify",type=Path,help="Сверка готовых ME.pdf и SP.pdf профиля")

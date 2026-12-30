@@ -9,7 +9,7 @@ from cable_checks import set_id
 from drawing_print import print_arguments
 from reel_model import band, inputs, mm
 from reel_plan import REASONS, OK, check_plan, group, optimise, required_lots, reserve
-from reel_records import RECORDS, forms, reconcile
+from reel_records import RECORDS, TRACE, forms, reconcile, trace_rows
 from reel_snapshot import continue_order, project
 from shopdata import fingerprints, integer, mdrow, publish, require, write_csv, write_json
 
@@ -80,6 +80,8 @@ def write_data(folder, choices, runs, rules, reels, pieces, report):
               [(v["catalog"],v["revision"],v["code"],v["scope"],v["blanks"],v["nominal_mm"],v["available_mm"],
                 v["required_mm"],v["unplaced"],v["unplaced_mm"],REASONS[v["status"]]) for v in report["materials"]])
     if report["records"] is not None:
+        if report["ok"]:
+            write_csv(folder/"trace.csv",TRACE,trace_rows(report["records"]["measurements"]))
         write_csv(folder/"balance.csv",("Бухта","Партия","Марка","Замер, мм","Невязка, мм",
                   "Граница ±, мм","Оценка длины"),
                   [(v["reel"],v["lot"],v["code"],v["reading_mm"],v["residual_mm"],v["bound_mm"],v["action"])
@@ -126,6 +128,8 @@ def review(v):
         lines += ["","## Фактические записи","",
                   f'Проверено записей реза {len(r["measurements"])} и остатков {len(r["returns"])}. '
                   "Повторного задания на раскрой нет."]
+        if v["ok"]:
+            lines += ["В trace.csv сохранены номер реза, партия и замер каждой заготовки для сверки при установке."]
         lines.extend(f'- {i["code"]} · {i["at"]} · {i["detail"]}' for i in v["issues"])
     elif v["issues"]:
         lines += ["","В shortage.csv даны цельные отрезки для дополнения рассчитанного варианта. "

@@ -9,6 +9,7 @@ BASE = ("План SHA-256","Бухта","Каталог","Ред. каталог
 EVIDENCE = ("Основание","Запись")
 CUT = BASE+("Порядок","Изделие","Ред.","Экз.","Поз.","Проводник","Заготовка, мм","Потеря, мм",
             "Замер, мм","Ошибка ±, мм","Потеря факт, мм","Ошибка потери ±, мм")+EVIDENCE
+TRACE = CUT[:16]+EVIDENCE
 LEFT = BASE+("Расчёт мин., мм","Расчёт макс., мм","Замер, мм","Ошибка ±, мм")+EVIDENCE
 
 
@@ -72,7 +73,8 @@ def reconcile(identity, runs, rules, files):
                 problem(code, f"{key[1]} / {p.unit} / {p.mark}",state)
         seen[key[1]].append((length+loss,err+dev,ok))
         measurements.append(dict(reel=key[1],unit=p.unit,mark=p.mark,blank_mm=band(length,err),
-                                 kerf_mm=band(loss,dev),method=method,entry=entry,ok=ok))
+                                 kerf_mm=band(loss,dev),method=method,entry=entry,ok=ok,
+                                 length_mm=mm(length),error_mm=mm(err),allocation=key))
     for key,nums,method,entry,where in recorded(files[1],LEFT,remnants,4):
         run = remnants[key]
         r,actual = run.reel,seen[key[1]]
@@ -104,3 +106,8 @@ def reconcile(identity, runs, rules, files):
         if len(actual)!=len(expect):
             problem("UNRECORDED",name,f"Нет записей по {len(expect)-len(actual)} из {len(expect)}")
     return dict(measurements=measurements,returns=returns,issues=issues)
+
+def trace_rows(measurements):
+    """Retain the complete material, lot and sequential cut key with each observation."""
+    for v in measurements:
+        yield (*v["allocation"],v["length_mm"],v["error_mm"],v["method"],v["entry"])
