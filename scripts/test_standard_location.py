@@ -12,6 +12,22 @@ class StandardLocation(unittest.TestCase):
                 self.assertIsNotNone(token)
                 self.assertTrue(token["year"])
                 self.assertTrue(norms.matches_edition(token, designation))
+                family = designation.rsplit("-",1)[0]
+                stem = norms.STANDARD.fullmatch(norms.norm(family))
+                self.assertIsNotNone(stem)
+                self.assertTrue(norms.matches_edition(stem,designation))
+
+    def test_exact_recommendation_and_double_digit_part(self):
+        labels=("Р 50-77-88","ГОСТ Р 2.109-2023","ГОСТ IEC 61000-4-11-2026",
+                "ГОСТ Р МЭК 60068-2-30-2011","ГОСТ IEC 61000-4-3-2026")
+        cards={n:dict(id=n,standard=n,clause="1") for n in labels}
+        for i,k in enumerate(("Р 50-77","Р 2.109","IEC 61000-4-11","ГОСТ Р МЭК 60068-2-30")):
+            for phrase in (k+", п. 1","п. 1 "+k,labels[i]+", п. 1"):
+                with self.subTest(phrase=phrase):
+                    self.assertEqual([r["id"] for r in norms.find(cards,phrase)],[labels[i]])
+        for k in ("ГОСТ Р 50-77-88","ГОСТ 50-77-88","Р 50-77-87","IEC 61000-4-11-2025",
+                  "IEC 61000-4-10","ГОСТ Р МЭК 60068-2-30-2009"):
+            self.assertFalse(norms.find(cards,k+", п. 1"))
 
     def test_part_numbers_prefixes_and_year(self):
         entries = (

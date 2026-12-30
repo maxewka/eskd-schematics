@@ -110,12 +110,19 @@ def matches_edition(source, designation):
     if not edition:
         return False
     label = source['prefix']
-    if label and not label.startswith('гост '):
-        label = 'гост ' + label
+    # Р 50-… is a recommendation with its own prefix. In a shorthand
+    # like Р 2.109 the same letter instead stands for ГОСТ Р.
     code = source['code'] or source['number'] or source['short']
+    if label and not label.startswith('гост ') and not (label == 'р ' and (code == '50' or code.startswith('50-'))):
+        label = 'гост ' + label
+    if label and label != edition['prefix']:
+        return False
     year = source['year'] or source['dated']
-    return (code == edition['code'] and (not label or label == edition['prefix'])
-            and (not year or year == edition['year']))
+    # A two-digit suffix may be a part of an undated IEC series, e.g.
+    # 61000-4-11. Only accept that reading for the full part of this entry.
+    if year and len(year) == 3 and code + year == edition['code']:
+        return True
+    return code == edition['code'] and (not year or year == edition['year'])
 
 
 def split_reference(query):
