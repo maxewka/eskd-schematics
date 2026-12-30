@@ -101,7 +101,10 @@ class BareBoardTests(unittest.TestCase):
         self.assertEqual(pcb.verify_drills([h],self.bounds,drill,None),0)
         self.assertEqual(pcb.verify_drills([replace(h,y=20.0005)],self.bounds,drill,None),.0005)
         for a,b in [("Plated","NonPlated"),("107.46","107.461"),("G90","G91"),
-                    ("1.300","1.200"),("METRIC","INCH"),("G05","G85"),("Y-100.0","Y100.0")]:
+                    ("1.300","1.200"),("METRIC","INCH"),("G05","G85"),("Y-100.0","Y100.0"),
+                    ("1,2,PTH","1,3,PTH"),("T1C1.300","T1C1.300\nT1C1.300"),
+                    ("G90","G90\nG90"),("T1\nX","T1\nM30\nX"),("M30","M30\nT1"),
+                    ("G05","G05\n; #@! TF.FileFunction,NonPlated,1,2,NPTH")]:
             drill.write_text(source.replace(a,b),encoding="utf-8")
             with self.subTest(a=a), self.assertRaises(ValueError):
                 pcb.verify_drills([h],self.bounds,drill,None)

@@ -167,24 +167,33 @@ def geometry(path):
 
 def parse_drill(path, plated):
     """Read only KiCad METRIC decimal absolute round drills. Reject other dialects."""
-    lines=path.read_text(encoding="utf-8-sig").splitlines()
-    expected="Plated" if plated else "NonPlated"
-    if ("METRIC" not in lines or "G90" not in lines or "M48" not in lines or
-        "M30" not in lines or not any("absolute / metric / decimal" in t for t in lines)
-        or not any("TF.FileFunction,"+expected+"," in t for t in lines)):
+    lines=[line.strip() for line in path.read_text(encoding="utf-8-sig").splitlines() if line.strip()]
+    # This profile covers through holes in two-layer boards. Never accept a second
+    # header, an incompatible layer pair, or coordinates after the program end.
+    expected="Plated,1,2,PTH" if plated else "NonPlated,1,2,NPTH"
+    roles=[s for s in lines if "TF.FileFunction" in s]
+    formats=[s for s in lines if s.startswith("; FORMAT=")]
+    if (roles!=["; #@! TF.FileFunction,"+expected] or
+        formats!=["; FORMAT={-:-/ absolute / metric / decimal}"] or
+        lines[0]!="M48" or lines[-1]!="M30" or lines.count("%")!=1 or
+        max(lines.index(roles[0]),lines.index(formats[0]))>=lines.index("%")):
         raise ValueError(f"{path.name}. Проверь единицы, начало координат и металлизацию Excellon")
+    commands=[s for s in lines if not s.startswith(";")]
+    end=commands.index("%")
+    if commands[:3]!=["M48","FMAT,2","METRIC"] or commands[end:end+3]!=["%","G90","G05"]:
+        raise ValueError(f"{path.name}. Проверь порядок заголовка и режим сверления Excellon")
     tools={}
     hits=[]
     current=None
-    for line in lines:
-        if not line or line.startswith(";") or line in ("FMAT,2","METRIC","G90","M48","G05","M30","%"):
-            continue
-        tool=re.fullmatch(r"T([0-9]+)C([0-9]+[.][0-9]+)",line)
+    for line in commands[3:end]:
+        tool=re.fullmatch(r"T([1-9][0-9]*)C([0-9]+[.][0-9]+)",line)
+        if not tool or tool[1] in tools or number(tool[2])<=0:
+            raise ValueError(f"{path.name}. Проверь инструмент Excellon {line[:64]}")
+        tools[tool[1]]=number(tool[2])
+    for line in commands[end+3:-1]:
         switch=re.fullmatch(r"T([0-9]+)",line)
         hit=re.fullmatch(r"X(-?[0-9]+[.][0-9]+)Y(-?[0-9]+[.][0-9]+)",line)
-        if tool and tool[1] not in tools:
-            tools[tool[1]]=number(tool[2])
-        elif switch and switch[1] in tools:
+        if switch and switch[1] in tools:
             current=tools[switch[1]]
         elif hit and current is not None:
             hits.append((number(hit[1]),-number(hit[2]),current))
