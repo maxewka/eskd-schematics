@@ -79,6 +79,16 @@ class InstallationRules(unittest.TestCase):
         self.assertEqual(norms.find(self.cards,"табл. 6, п. 4 ГОСТ 2.755-87")[0]["id"],"X-Socket")
         self.assertIn("ГОСТ 2.755-87",normscope.selection(["Э5"]))
 
+    def test_general_and_location(self):
+        for kind,name,last,pages in (("Э6","5.6",16,{"21","22","23"}),("Э7","5.7",6,{"23","24"})):
+            result,missing=norms.clause_list(self.cards,f"ГОСТ 2.702-2011, пп. {name}.1–{name}.{last}")
+            self.assertFalse(missing)
+            self.assertEqual({row["scope"] for row in result},{kind})
+            self.assertEqual({page for row in result for page in row["pages"].split()},pages)
+            self.assertIn("ГОСТ 2.702-2011",normscope.selection([kind]))
+        self.assertIn("в окружность не вписывай",self.cards["W6-Cable"]["rule"])
+        self.assertEqual(self.cards["W6-Omit"]["kind"],"+")
+
     def test_page_and_force_drift(self):
         seen = set()
         for code, spec, digest, pages, scope in conflicts_installation.checks():
@@ -89,7 +99,7 @@ class InstallationRules(unittest.TestCase):
                 self.assertEqual(digest, base["sha256"])
                 self.assertEqual([], list(conflicts.card_checks(base)))
                 for field, value in (("kind", ">" if spec[-1] != ">" else "!"),
-                                     ("scope", "Э7"), ("pages", "97"), ("clause", "мимо")):
+                                     ("scope", "Э0"), ("pages", "97"), ("clause", "мимо")):
                     changed = dict(base, **{field:value})
                     self.assertIn(field, dict(conflicts.card_checks(changed)))
                 if code in conflicts_installation.QUALIFIERS:

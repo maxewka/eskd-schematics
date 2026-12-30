@@ -205,6 +205,14 @@ def run(out, native=False, clearance=False, office=False, font=None):
         [s["sensor"] for s in external["lines"]]!=["XS1:1","XS1:2","XS1:3"] or
         [s["unit"] for s in external["lines"]]!=["XP1:2","XP1:1","XP1:3"]):
         raise ValueError("Проверь адреса внешнего монтажа и экран Э5")
+    script("station",demo/"station",out/"stands","--unit",station,
+           "--cable",interconnect/"cable","--print-svg")
+    for code in ("E6","E7"):
+        document(out/"stands"/(code+".pdf"),"A3","E3","1")
+    stands=json.loads((out/"stands/checks.json").read_bytes())
+    if (stands["order_back"]!=["Пост 2","Пост 1"] or len(stands["links"])!=6 or
+        sum(row["count"] for row in stands["needed"] if row["code"]=="ПРИМЕР.012")!=1):
+        raise ValueError("Проверь ориентацию постов и поставку кабелей")
     script("electromount",demo/"electromount/panel.json",out/"electromount")
     for path in ["device/SB","device/MC","electromount/ME","drawings/PCB/PCB","drawings/PCBA/SB"]:
         document(out/(path+".pdf"),"A3")
