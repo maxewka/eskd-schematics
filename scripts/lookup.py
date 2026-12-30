@@ -1,5 +1,6 @@
 """Find a standard and candidate PDF pages offline. No network or original texts needed."""
 import argparse
+import textrevisions
 import hashlib
 import printed
 import csv
@@ -134,7 +135,11 @@ def search(query, only="", copies=False, locator=None, pdf=None):
                 indexed = entry.get(kind,{}).get(normalize(value),[])
                 cards = reviewed.get((doc,entry.get("sha256")), {})
                 pages = sorted(set(indexed).union(*cards.values()))
-                if not pages and not paper:
+                changes = (textrevisions.for_clause(doc, normalize(value), entry.get("sha256"))
+                           if kind == "clause" else [])
+                if changes:
+                    provenance["revisions"] = changes
+                if not pages and not paper and (not changes or digest):
                     continue
                 provenance.update(index_pages=indexed, rule_pages=cards)
             results.append((score, dict(**provenance, document=doc, title=row["Наименование"], evidence=row["Основание"],
@@ -186,6 +191,10 @@ if __name__ == "__main__":
             if row.get("rule_pages"):
                 print("  По карточкам", " · ".join(f"{key} — PDF {', '.join(map(str, pages))}"
                                                     for key, pages in row["rule_pages"].items()))
+            for change in row.get("revisions", []):
+                print(" ", textrevisions.caption(change))
+                if args.links:
+                    print(" ", change["url"])
             if row.get("print_pages"):
                 print("  С. по изданию", ", ".join(map(str, row["print_pages"])))
             if row.get("print_note"):

@@ -1,5 +1,6 @@
 """Offline clause cards. This checks traceability, never a standard's legal status."""
 import argparse
+import textrevisions
 import csv
 import json
 import re
@@ -52,6 +53,7 @@ def database():
                 or not all(1 <= int(p) <= index[doc]['pages'] for p in r['pages'].split())):
             raise ValueError('Проверь источник или поля '+key)
         cards[key] = r
+    textrevisions.validate(cards)
     return docs, cards
 
 
@@ -67,7 +69,8 @@ def search_database():
 
 def payload(r, docs, official):
     doc = r["standard"]
-    return dict(r, source=r.get("source") or docs[doc]["Копия PDF"],
+    amended = textrevisions.for_clause(doc, r["clause"], r.get("sha256"))
+    return dict(r, **({"revisions":amended} if amended else {}), source=r.get("source") or docs[doc]["Копия PDF"],
                 copy_note=r.get("copy_note") or docs[doc]["Замечание"],
                 rf_snapshot=official.get(doc), status="Применимость к изделию требует проверки",
                 modality=KINDS[r["kind"]])
@@ -260,6 +263,8 @@ if __name__ == '__main__':
                 print(snapshot_label(official.get(previous)))
                 if note := r.get('copy_note') or docs[previous]['Замечание']:
                     print(note)
+            for change in textrevisions.for_clause(r["standard"], r["clause"], r.get("sha256")):
+                print("  "+textrevisions.caption(change)+" · "+change["url"])
             if r.get("page_sources"):
                 print("  "+r["source"])
             print(r['scope'],r['subject'],sep=' · ')

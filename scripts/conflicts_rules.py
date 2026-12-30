@@ -206,11 +206,10 @@ def dimensions(text, key=None, *, connector_table=False, scoped=False):
                 if re.search(r"зазор|минимум|не менее|расстояни", phrase[:m.end()]) and minimum_error(
                         m, 12, scoped or LOCAL.search(phrase)):
                     yield "P-Inline", "Для перечня на первом листе до основной надписи не менее 12 мм"
-    if "6.8.5" in text and "2.105-2026" not in text:
-        for match in re.finditer(r"высот\w* строк\w* (?:должна быть )?", text):
-            m = MEASURE.match(text[match.end():])
-            if m and minimum_error(m, 8, LOCAL.search(text)):
-                yield "table", "В общей таблице по п. 6.8.5 минимальная высота строки 8 мм"
+    if ("6.8.5" in text and "2.105-2026" not in text and not scoped and not LOCAL.search(text)
+            and not re.search(r"исключен|исключило|ранн\w* издан|до изменения|отменен|снят|не зада|не устан", text)):
+        if re.search(r"(?:высот\w* строк\w*|минимум строк\w*).{0,45}\d+(?:[.,]\d+)?\s*мм", text):
+            yield "table", "В п. 6.8.5 с Изм. № 2 исключён общий минимум высоты строки"
     if "верхн" in text and "угол" in text and "рамк" in text:
         for obj, target in ((r"верхней рамки ", 10), (r"ширин\w* (?:каждой )?(?:колонки )?", 185),
                             (r"промежут\w* ", None)):
@@ -470,9 +469,12 @@ def tables(s, local, norm, negative, inset=False):
         if (REQUIRED.search(s) or "по гост" in s) and not negative and not re.search(
                 r"профил|предпочтен|шаблон|не (?:зада|устанавл|определя)|пользовател", s):
             yield "connector", "Размеры сетки относятся к профилю, в п. 5.3.25 они не установлены"
-    if re.search(r"6\.8\.5|в таблицах раздела 6", s) and "головк" in s and not negative and re.search(
-            r"отделя\w*.{0,35}одинарн|требует одинарн|обязательн\w* одинарн", s):
-        yield "table", "В общей таблице по п. 6.8.5 головку отделяют двойной линией"
+    if (re.search(r"6\.8\.5|в таблицах раздела 6", s) and "головк" in s and not negative
+            and "2.105-2026" not in s and not LOCAL.search(s) and
+            not re.search(r"полужирн|организаци|если нет|при отсутствии|до изменения|ранн\w* издан", s) and
+            re.search(r"отделя\w*.{0,35}одинарн|требует одинарн|обязательн\w* одинарн|"
+                      r"(?:только|непременно|обязательн\w*|строго|исключительно).{0,20}двойн", s)):
+        yield "table", "Проверь варианты выделения головки по п. 6.8.5 с Изм. № 2"
 
 
 # The two complete legends have a fixed layout. A label and its actual SVG

@@ -1,0 +1,137 @@
+{
+  "standard": "ГОСТ Р 2.105-2019",
+  "base_sha256": "41e305caacb03b262d5d3d2669928d4cafe3551a8612c8e50e34616ae559a48b",
+  "reviewed": "2026-12-30",
+  "sources": [
+    {
+      "label": "Изм. № 1, ИУС 3-2021",
+      "effective": "2021-02-01",
+      "pages": [
+        {
+          "page": 1,
+          "url": "https://rags.ru/gosts/Data/746/74696/0.png",
+          "sha256": "4a53b1652e5ce7d91ccbbf62d4772bb47731fdd68706eb1655fa64a019237b4d",
+          "clauses": [
+            "3.1",
+            "5.1.1",
+            "5.1.2",
+            "5.1.8",
+            "5.2.4"
+          ]
+        },
+        {
+          "page": 2,
+          "url": "https://rags.ru/gosts/Data/746/74696/1.png",
+          "sha256": "43525bf09d672434e71f2ff55767bfef319deb5f8a8289caed4d8670c5ac0985",
+          "clauses": [
+            "6.8.1"
+          ]
+        },
+        {
+          "page": 3,
+          "url": "https://rags.ru/gosts/Data/746/74696/2.png",
+          "sha256": "0fa64d97c07a2995dc88710edcad05ce61be19a117d433818af39dcfd487cd94",
+          "clauses": [
+            "6.11.2",
+            "7.2",
+            "8.9"
+          ]
+        },
+        {
+          "page": 4,
+          "url": "https://rags.ru/gosts/Data/746/74696/3.png",
+          "sha256": "e25a42d65f838b260a12c74835252ba01cd5c9571c1519b97b915462e616ec20",
+          "clauses": [
+            "8.11"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Изм. № 2, ИУС 2-2024",
+      "effective": "2024-03-01",
+      "pages": [
+        {
+          "page": 2,
+          "url": "https://rags.ru/gosts/Data/816/81666/1.png",
+          "sha256": "1604cd634f265005aa9040e3f807486e164d37777c57e85588b8a44281848606",
+          "clauses": [
+            "3.1",
+            "5.1.8",
+            "5.2.1",
+            "5.2.4"
+          ]
+        },
+        {
+          "page": 5,
+          "url": "https://rags.ru/gosts/Data/816/81666/4.png",
+          "sha256": "51c2bdaff75a2713e75fe8f4ecb603afbc2f1a454716a314e5f945c4dce5f0bd",
+          "clauses": [
+            "6.8.1",
+            "6.8.2",
+            "6.8.5"
+          ]
+        },
+        {
+          "page": 7,
+          "url": "https://rags.ru/gosts/Data/816/81666/6.png",
+          "sha256": "21c0cfdba216248ba9eded77b54fe1cff3d8b0ef71756c1d2d0d32f261177a54",
+          "clauses": [
+            "6.9.1",
+            "6.9.3",
+            "6.11.2",
+            "6.16.1",
+            "6.16.5",
+            "8.9"
+          ]
+        },
+        {
+          "page": 8,
+          "url": "https://rags.ru/gosts/Data/816/81666/7.png",
+          "sha256": "730d1ec5db1e85d44f81ddfd017756ec33057a6d98e1f10a2731e8d87a646c46",
+          "clauses": [
+            "8.9",
+            "8.12",
+            "8.13"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Поправка, ИУС 9-2024",
+      "effective": null,
+      "pages": [
+        {
+          "page": 1,
+          "url": "https://rags.ru/gosts/Data/827/82796/0.png",
+          "sha256": "7b4b529ee822dad0c6ed0c10dc2e32a4d7de4b311b09e991717367a9944ec0bd",
+          "clauses": [
+            "3.1"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Поправка, ИУС 8-2025",
+      "effective": null,
+      "pages": [
+        {
+          "page": 1,
+          "url": "https://rags.ru/gosts/Data/847/84769/0.png",
+          "sha256": "44fe80aebaab8b2945d5c4b817c74ae9109495927659a1fde53561fe76b82944",
+          "clauses": [
+            "3.1"
+          ]
+        },
+        {
+          "page": 2,
+          "url": "https://rags.ru/gosts/Data/847/84769/1.png",
+          "sha256": "eb582ab01aa4783f27dfbf946ba56f90bd3fe483c21530ac98345a663a60a128",
+          "clauses": [
+            "3.1"
+          ]
+        }
+      ]
+    }
+  ]
+}
