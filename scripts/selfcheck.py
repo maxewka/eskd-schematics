@@ -198,6 +198,13 @@ def run(out, native=False, clearance=False, office=False, font=None):
     if (not station_data["ok"] or len(station_data["observations"]["dimensions"])!=24 or
         len(station_data["routing"]["phases"])!=3 or len(station_data["drawing"]["pages"])!=2):
         raise ValueError("Проверь монтажный чертёж, замеры и ход разъёмов")
+    script("e5",station,out/"station-e5","--cable",interconnect/"cable","--print-svg")
+    document(out/"station-e5/E5.pdf","A3","E3","1")
+    external=json.loads((out/"station-e5/checks.json").read_bytes())
+    if (external["field_pairs"]!=28 or external["full_pairs"]!=36 or
+        [s["sensor"] for s in external["lines"]]!=["XS1:1","XS1:2","XS1:3"] or
+        [s["unit"] for s in external["lines"]]!=["XP1:2","XP1:1","XP1:3"]):
+        raise ValueError("Проверь адреса внешнего монтажа и экран Э5")
     script("electromount",demo/"electromount/panel.json",out/"electromount")
     for path in ["device/SB","device/MC","electromount/ME","drawings/PCB/PCB","drawings/PCBA/SB"]:
         document(out/(path+".pdf"),"A3")

@@ -90,6 +90,8 @@ class WorkshopSheet(Base):
         for t in (self.code,self.title,self.scale,self.d["name"],self.d["organization"],self.mass):
             if t and self.page==1:
                 require(normalize(t) in texts,f"Проверь основную надпись PDF. Отсутствует {t}")
+        if self.page==1 and self.scale is None:
+            require(normalize("Схема электрическая") in texts,"В основной надписи нет вида схемы")
         title_y=237 if self.page==1 else 277
         codes=[normalize(v.text) for v in visible if 295<MM*(v.rect.x0+v.rect.x1)/2<395
                and title_y<MM*(v.rect.y0+v.rect.y1)/2<title_y+15]

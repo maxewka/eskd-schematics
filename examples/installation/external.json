@@ -1,0 +1,59 @@
+{
+  "designation": "ПРИМЕР.020Э5",
+  "revision": "1",
+  "mount": "ПРИМЕР.020МЧ ред. 1",
+  "manual": "ПРИМЕР.020ИМ ред. 1",
+  "cable": "ПРИМЕР.012СБ ред. 2",
+  "service": {
+    "mode": "сухие контакты",
+    "channels": ["А", "Б"],
+    "normal": "разомкнуты",
+    "common": "Общий",
+    "supply": "встроенный отключаемый изолированный источник",
+    "external_voltage": false,
+    "poll_max_V": 3,
+    "poll_max_mA": 1
+  },
+  "screen_policy": {
+    "basis": "ЩИТ.001 ред. 3",
+    "bond": "XP4",
+    "insulate": "XS5",
+    "signal_common": false,
+    "protective_conductor": false
+  },
+  "terminals": [
+    {
+      "basis": "ПРИМЕР.020Э3 ред. 1",
+      "reference": "XP1",
+      "mark": "ВХОД",
+      "part": "ВЩ-4",
+      "contact": "штырь",
+      "location": "центр задней стенки",
+      "pins": {"1":"Б","2":"А","3":"Общий","4":null},
+      "mate": "XS5",
+      "screen": "изолировать"
+    },
+    {
+      "basis": "ЩИТ.002Э3 ред. 1",
+      "reference": "XS1",
+      "mark": "ВЫХОД",
+      "part": "РЩ-4",
+      "contact": "гнездо",
+      "location": "центр крышки",
+      "pins": {"1":"А","2":"Б","3":"Общий","4":null},
+      "mate": "XP4",
+      "screen": "корпус"
+    }
+  ],
+  "lines": [
+    {"number":"201","name":"А","unit":"XP1:2","sensor":"XS1:1"},
+    {"number":"203","name":"Б","unit":"XP1:1","sensor":"XS1:2"},
+    {"number":"204","name":"Общий","unit":"XP1:3","sensor":"XS1:3"}
+  ],
+  "stock": {
+    "code": "КЭ-4",
+    "section": 0.25,
+    "colors": {"1":"Б","2":"К","3":"С","4":"З"},
+    "legend": {"Б":"белая","К":"красная","С":"синяя","З":"зелёная"}
+  }
+}

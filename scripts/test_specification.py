@@ -43,6 +43,14 @@ class SpecTests(unittest.TestCase):
             self.assertEqual(result["sha256"],{})
             self.assertEqual(len(result["input_sha256"]),6)
 
+    def test_electromount_note_readable_only_in_remarks(self):
+        phrase="Устанавливают при электромонтаже"
+        row=["","","1","",phrase,"4 м",phrase]
+        lines=split_record(row,self.font)
+        self.assertEqual([x[-1] for x in lines],["Устанавли-","вают при","электро-","монтаже"])
+        self.assertEqual(" ".join(x[4] for x in lines if x[4]),phrase)
+        self.assertEqual(row[-1],phrase)
+
     def test_strict_data(self):
         for i,k,value in ((0,"format","А3"),(0,"media","?"),(0,"designation",self.data["designation"]),
                            (1,"count",True),(1,"code",""),(1,"document",""),(1,"name","=1+2"),

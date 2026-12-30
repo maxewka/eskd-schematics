@@ -18,6 +18,12 @@ import visualaudit
 X=(20,26,32,40,110,173,183,205)
 BLANK=("",)*7
 
+# Hyphenation in the printed note only. Neither the source nor the data
+# exported for searching, reconciliation and procurement are modified.
+NOTE_FOR_PRINT={
+    "Устанавливают при электромонтаже":"Устанавли-\nвают при\nэлектро-\nмонтаже",
+}
+
 
 def dimensions(page):
     bottom,rows=(252,29) if page==1 else (277,32)
@@ -30,6 +36,8 @@ def split_record(cells,font):
         if not value:
             columns.append([])
             continue
+        if j==6:
+            value=NOTE_FOR_PRINT.get(value,value)
         width=X[j+1]-X[j]-(2.25 if j in (4,6) else 2)
         if j==5:
             width=9.05
