@@ -84,6 +84,17 @@ python -B scripts/verifyissue.py Draft --deep --source RC/twin.kicad_sch --archi
 - [Текстовая КД](references/textdocs.md) связывает требования ТУ с методами и результатами проверки в ПМ, РЭ и ПС через trace.xlsx. Отсутствие фактических данных остаётся видимым.
 - [Чертёжный шрифт](references/printfont.md) используется на схемах, в печати УГО, графиков, сборочных чертежей и таблиц. Команда `gostcheck.py --heights` оценивает высоту букв по метрикам выбранного TTF и размеру текста в PDF. Если при печати задан `--font`, передай тот же файл при проверке. Видимость надписей проверь на отпечатке.
 
+## Выводы и условные знаки
+
+При выборе УГО посмотри [основания и практические команды](references/symbols.md#проверка-исходного-svg). Для сверки схемы с независимой распиновкой воспользуйся учебным примером и подставь данные изделия.
+
+```bash
+python -B scripts/ugocheck.py --symbol c_el
+python -B scripts/ugocheck.py --mark NC
+python -B scripts/ugocheck.py --svg examples/rc-checked.svg --map examples/rc-ugo.json
+python -B scripts/ugocheck.py --audit --json
+```
+
 ## Подбор средств проверки
 
 | Задача | Результат |

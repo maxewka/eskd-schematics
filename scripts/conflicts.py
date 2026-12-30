@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 
 import conflicts_installation
+import reviewed_rules
 from conflicts_bindings import bindings
 from conflicts_rules import dimensions, ground_tables, statements
 from conflicts_text import Source, clean, clauses, markdown, polarities, quantities, OPPOSITES
@@ -198,13 +199,16 @@ REVIEWED_SCOPE = {
     "F-Zones":"Графические КД", "F-ZoneOrder":"Графические КД с зонами",
 }
 
-for code, spec, digest, pages, scope in conflicts_installation.checks():
+REVIEWED_COPIES = {}
+for code, spec, digest, pages, scope in (*conflicts_installation.checks(), *reviewed_rules.checks()):
     EXPECTED[code] = spec
     PAGE_SETS.setdefault(digest, {})[code] = pages
+    REVIEWED_COPIES[code] = digest
     REVIEWED_SCOPE[code] = scope
     if spec[-1] == "+":
         EXPLICIT_PERMISSIONS.add(code)
 QUALIFIERS.update(conflicts_installation.QUALIFIERS)
+QUALIFIERS.update(reviewed_rules.QUALIFIERS)
 
 # A local profile or technical check must not be attributed to a standard.
 # Use the card as additional context only for related rules.
@@ -283,6 +287,8 @@ def guide_sources(sources):
 
 def card_checks(row):
     key, text = row["id"], clean(row["rule"])
+    if key in REVIEWED_COPIES and row.get("sha256") != REVIEWED_COPIES[key]:
+        yield "sha256", "Контрольные страницы относятся к другой копии. Сверь PDF и его SHA-256"
     pages = PAGE_SETS.get(row.get("sha256"), {}).get(key)
     if pages and not set(pages.split()).issubset(row["pages"].split()):
         yield "pages", f"Сверь все опорные страницы этой копии PDF ({pages.replace(' ', ', ')})"
@@ -431,7 +437,7 @@ def scan(root=None):
         review.report(*entry)
     for src, row in rows:
         for field, message in card_checks(row):
-            review.report(Source(src.file, src.line, row[field], field), row["id"], message)
+            review.report(Source(src.file, src.line, row.get(field, ""), field), row["id"], message)
         review.check(src, row["id"])
         review.check(Source(src.file, src.line, row["check"], "check"))
     for key in sorted(EXPECTED.keys() - review.cards.keys()):

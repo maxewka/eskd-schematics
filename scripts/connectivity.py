@@ -166,7 +166,7 @@ def _verify_symbol(part, group, physical, library):
     if set(leads) != set(roles):
         raise ValueError(f"{ref}. Видимые выводы не соответствуют ролям УГО")
     if group.get("data-connector") == "compact":
-        if physical != roles or angle:
+        if physical != roles or angle or (key in library and not library[key].port_side):
             raise ValueError(f"{ref}. Проверь нумерацию и ориентацию таблицы")
         return
     symbol = library.get(key)
@@ -175,6 +175,8 @@ def _verify_symbol(part, group, physical, library):
             raise ValueError(f"{ref}. Линии выводов не соответствуют библиотечному УГО {key}")
         if symbol.pin_numbers and {n: roles[r] for r,n in symbol.single_pins().items()} != physical:
             raise ValueError(f"{ref}. Номера контактов не соответствуют библиотечному УГО {key}")
+        from ugo_shape import body
+        body(group, symbol, ref, editable=False)
 
 
 def _visible(obj, role, parents):

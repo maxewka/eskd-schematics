@@ -5,6 +5,6 @@
 <path data-port="IN" d="M-15 0 L-6 0"/>
 <path data-port="Y1" d="M15 0 L6 0"/>
 <path data-port="Y2" d="M15 5 L8 5"/>
-<rect x="-6" y="-9" width="12" height="18"/><path d="M-4 -7 V-4 L-1 -5.5 Z"/><text x="3" y="1.13514" font-family="osifont, Liberation Sans, sans-serif" font-size="3.38848" font-weight="normal" font-style="italic" fill="#111111" stroke="none" text-anchor="middle">2</text><text x="3" y="6.13514" font-family="osifont, Liberation Sans, sans-serif" font-size="3.38848" font-weight="normal" font-style="italic" fill="#111111" stroke="none" text-anchor="middle">3</text><circle cx="7" cy="5" r="1"/>
+<rect x="-6" y="-9" width="12" height="18"/><path d="M-4 -7 V-4 L-1 -5.5 Z"/><path d="M0.5 -9 L0.5 9" stroke-width="0.35" stroke="black"/><text x="3.25" y="1.13514" font-family="osifont, Liberation Sans, sans-serif" font-size="3.38848" font-weight="normal" font-style="italic" fill="#111111" stroke="none" text-anchor="middle">2</text><text x="3.25" y="6.13514" font-family="osifont, Liberation Sans, sans-serif" font-size="3.38848" font-weight="normal" font-style="italic" fill="#111111" stroke="none" text-anchor="middle">3</text><circle cx="7" cy="5" r="1"/>
 </g>
 </svg>

@@ -521,7 +521,7 @@ def sources():
                  amp + label(1.7, -5.5, "1") + ring(7, 0), fixed=True, size=(38, 28))
     yield Symbol("amp_dual", "Усилитель с двумя выходами", analog,
                  {"IN": (-15, 0, -6, 0), "Y1": (15, 0, 6, 0), "Y2": (15, 5, 8, 5)},
-                 amp + label(3, 0, "2") + label(3, 5, "3") + ring(7, 5),
+                 amp + line(.5, -9, .5, 9) + label(3.25, 0, "2") + label(3.25, 5, "3") + ring(7, 5),
                  fixed=True, size=(38, 28))
     for key, name, mark in [("sum", "Суммирование", "Σ"), ("multiply", "Умножение", "XY")]:
         yield Symbol(key, name, analog,

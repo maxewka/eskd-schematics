@@ -1,0 +1,105 @@
+symbol,basis,standard,cards,roles,connections,numbers
+r,обозначение,ГОСТ 2.728-74,U-R U-RSize,A B,-,-
+pot,обозначение,ГОСТ 2.728-74,U-RPot U-RPotOmit,A B W,-,-
+trim,обозначение,ГОСТ 2.728-74,U-RTrim U-RTrimSize,A B W,-,-
+shunt4,обозначение,ГОСТ 2.728-74,U-RShunt,I1 I2 V1 V2,-,-
+fuse,обозначение,ГОСТ 2.727-68,U-Fuse U-FuseSize,A B,-,-
+c,обозначение,ГОСТ 2.728-74,U-C U-CSize,A B,-,-
+c_pol,построение,ГОСТ 2.728-74,U-C U-CSize,P N,-,-
+c_el,обозначение,ГОСТ 2.728-74,U-CElectro U-CPlus U-CElectroSize,P N,-,-
+c_el_np,обозначение,ГОСТ 2.728-74,U-CBipolar U-CElectroSize,A B,-,-
+c_var,обозначение,ГОСТ 2.728-74,U-CVar U-CVarSize,A B,-,-
+l,обозначение,ГОСТ 2.723-68,U-L,A B,-,-
+l_core,обозначение,ГОСТ 2.723-68,U-LCore U-XCore,A B,-,-
+l_powder,обозначение,ГОСТ 2.723-68,U-LDust U-XDust,A B,-,-
+l_tap,обозначение,ГОСТ 2.723-68,U-LTap,A B TAP,-,-
+xfmr,построение,ГОСТ 2.723-68,U-Xmany U-Xform U-XStart U-XCore,P1 P2 S1 S2,-,-
+earth,обозначение,ГОСТ 2.721-74,U-Earth,E,-,-
+chassis,обозначение,ГОСТ 2.721-74,U-Chassis,CH,-,-
+tee,обозначение,ГОСТ 2.721-74,U-Branch U-BranchSingle,L R B,L+R+B,-
+cross,обозначение,ГОСТ 2.721-74,U-Cross,L R B T,L+R T+B,-
+test,обозначение,ГОСТ 2.721-74,U-Test,TP,-,-
+diode,пример,ГОСТ 2.730-73,U-Diode U-SemiGrid,A K,-,-
+zener,пример,ГОСТ 2.730-73,U-Zener U-SemiGrid,A K,-,-
+schottky,пример,ГОСТ 2.730-73,U-Schottky U-SemiGrid,A K,-,-
+led,пример,ГОСТ 2.730-73,U-LED U-SemiGrid,A K,-,-
+photo,пример,ГОСТ 2.730-73,U-PhotoD U-SemiGrid,A K,-,-
+npn,построение,ГОСТ 2.730-73,U-BjtParts U-BjtMirror U-SemiGrid,B C E,-,-
+pnp,пример,ГОСТ 2.730-73,U-Pnp U-BjtParts U-BjtMirror U-SemiGrid,B C E,-,-
+nmos,пример,ГОСТ 2.730-73,U-MosBond U-FetParts U-SemiGrid,G D S,-,-
+pmos,построение,ГОСТ 2.730-73,U-MosBond U-FetParts U-MosPE U-SemiGrid,G D S,-,-
+njfet,пример,ГОСТ 2.730-73,U-JfetN U-SemiGrid,G D S,-,-
+no,обозначение,ГОСТ 2.755-87,U-Switch U-AtRest U-Mirror,COM NO,-,-
+nc,обозначение,ГОСТ 2.755-87,U-Switch U-AtRest U-Mirror,COM NC,COM+NC,-
+spdt,обозначение,ГОСТ 2.755-87,U-Switch U-AtRest U-Mirror,COM NC NO,COM+NC,-
+pin,обозначение,ГОСТ 2.755-87,X-Contact,P,-,-
+socket,обозначение,ГОСТ 2.755-87,X-Contact,S,-,-
+and2,построение,ГОСТ 2.743-91,U-LogicMark U-DigitalBox U-DigitalField U-DigitalIO U-DigitalGrid U-DigitalPitch U-Input U-Output,A B Y,-,-
+nand2,построение,ГОСТ 2.743-91,U-LogicMark U-DigitalBox U-DigitalField U-DigitalIO U-DigitalGrid U-DigitalPitch U-Input U-OutputInv,A B Y,-,-
+not1,пример,ГОСТ 2.743-91,U-Not U-DigitalBox U-DigitalField U-DigitalIO U-DigitalGrid U-Repeat U-Input U-OutputInv U-LogicExample,A Y,-,-
+or2,построение,ГОСТ 2.743-91,U-LogicMark U-DigitalBox U-DigitalField U-DigitalIO U-DigitalGrid U-DigitalPitch U-Input U-Output,A B Y,-,-
+conn,таблица,ГОСТ 2.702-2011,E-Port,1 2,-,1=1 2=2
+pe,обозначение,ГОСТ 2.721-74,U-PE,PE,-,-
+quiet,обозначение,ГОСТ 2.721-74,U-Quiet,E,-,-
+equipotential,обозначение,ГОСТ 2.721-74,U-Equal,EQ,-,-
+removable,обозначение,ГОСТ 2.755-87,U-Removable,A B,A+B,-
+permanent,обозначение,ГОСТ 2.755-87,U-Fixed,A B,A+B,-
+zener_bi,пример,ГОСТ 2.730-73,U-ZenerBi U-SemiGrid,A B,-,-
+varicap,пример,ГОСТ 2.730-73,U-Varicap U-SemiGrid,A K,-,-
+pjfet,пример,ГОСТ 2.730-73,U-JfetP U-SemiGrid,G D S,-,-
+nmos_dep,пример,ГОСТ 2.730-73,U-MosND U-FetParts U-SemiGrid,G D S,-,-
+pmos_dep,пример,ГОСТ 2.730-73,U-MosPD U-FetParts U-SemiGrid,G D S,-,-
+nor2,построение,ГОСТ 2.743-91,U-LogicMark U-DigitalBox U-DigitalField U-DigitalIO U-DigitalGrid U-DigitalPitch U-Input U-OutputInv,A B Y,-,-
+xor2,построение,ГОСТ 2.743-91,U-LogicMark U-DigitalBox U-DigitalField U-DigitalIO U-DigitalGrid U-DigitalPitch U-Input U-Output,A B Y,-,-
+xnor2,построение,ГОСТ 2.743-91,U-LogicMark U-DigitalBox U-DigitalField U-DigitalIO U-DigitalGrid U-DigitalPitch U-Input U-OutputInv,A B Y,-,-
+nand3,пример,ГОСТ 2.743-91,U-Nand3 U-LogicMark U-DigitalBox U-DigitalField U-DigitalIO U-DigitalGrid U-DigitalPitch U-Input U-OutputInv U-LogicExample,A B C Y,-,-
+nor3,пример,ГОСТ 2.743-91,U-Nor3 U-LogicMark U-DigitalBox U-DigitalField U-DigitalIO U-DigitalGrid U-DigitalPitch U-Input U-OutputInv U-LogicExample,A B C Y,-,-
+i_source,обозначение,ГОСТ 2.721-74,U-Current,A B,-,-
+u_source,обозначение,ГОСТ 2.721-74,U-Voltage,A B,-,-
+ammeter,обозначение,ГОСТ 2.729-68,U-Meter U-MeterMark U-MeterSize,A B,-,-
+voltmeter,обозначение,ГОСТ 2.729-68,U-Meter U-MeterMark U-MeterSize,A B,-,-
+scope,обозначение,ГОСТ 2.729-68,U-Scope U-MeterSize,IN REF,-,-
+cell,обозначение,ГОСТ 2.768-90,U-Cell U-CellGrid,N P,-,-
+battery,обозначение,ГОСТ 2.768-90,U-Battery,N P,-,-
+thermocouple,обозначение,ГОСТ 2.768-90,U-Couple U-CoupleGrid,A B,-,-
+coil,обозначение,ГОСТ 2.756-76,U-Coil U-CoilSize,A1 A2,-,-
+piezo,обозначение,ГОСТ 2.736-68,U-Piezo U-PiezoGrid,A B,-,-
+lamp,пример,ГОСТ 2.732-68,U-Lamp U-LampSize,A B,-,-
+antenna,обозначение,ГОСТ 2.735-68,U-Antenna U-AntennaMode,RF,-,-
+ptc,обозначение,ГОСТ 2.728-74,U-RTherm,A B,-,-
+ntc,обозначение,ГОСТ 2.728-74,U-RTherm,A B,-,-
+varistor,обозначение,ГОСТ 2.728-74,U-RVaristor,A B,-,-
+photo_r,пример,ГОСТ 2.730-73,U-PhotoR,A B,-,-
+photo_npn,пример,ГОСТ 2.730-73,U-PhotoT U-BjtParts,E C,-,-
+opto_d,пример,ГОСТ 2.730-73,U-OptoD U-OptoSplit,A K A2 K2,-,-
+opto_npn,пример,ГОСТ 2.730-73,U-OptoT U-BjtParts U-OptoSplit,A K C E,-,-
+opto_r,пример,ГОСТ 2.730-73,U-OptoR U-OptoSplit,A K R1 R2,-,-
+opamp,пример,ГОСТ 2.759-82,U-OpAmp U-AnalogLink U-AnalogBox U-AnalogSize U-AnalogFunction U-AnalogIO U-AnalogLabel U-AnalogPort U-AnalogGain U-GainMark,INV IN OUT,-,-
+amp_inv,пример,ГОСТ 2.759-82,U-Inverting U-AnalogLink U-AnalogBox U-AnalogSize U-AnalogFunction U-AnalogIO U-AnalogLabel U-AnalogPort U-AnalogGain U-GainMark,IN OUT,-,-
+amp_dual,пример,ГОСТ 2.759-82,U-TwoOutput U-AnalogLink U-AnalogBox U-AnalogSize U-AnalogFunction U-AnalogIO U-AnalogLabel U-AnalogPort U-AnalogGain U-GainMark,IN Y1 Y2,-,-
+sum,построение,ГОСТ 2.759-82,U-AnalogSum U-AnalogLink U-AnalogBox U-AnalogSize U-AnalogFunction U-AnalogIO,A B Y,-,-
+multiply,построение,ГОСТ 2.759-82,U-AnalogProduct U-AnalogLink U-AnalogBox U-AnalogSize U-AnalogFunction U-AnalogIO,A B Y,-,-
+ucc27211d,корпус,ГОСТ 2.759-82,U-AnalogMarks U-AnalogLink U-AnalogBox U-AnalogSize U-AnalogFunction U-AnalogIO U-AnalogLabel U-AnalogPort U-AnalogSupply U-AnalogCommon U-PinNumber U-ProjectPin U-ProjectFunction,VDD HI LI VSS HB HO HS LO,-,VDD=1 HI=5 LI=6 VSS=7 HB=2 HO=3 HS=4 LO=8
+ry8310,корпус,ГОСТ 2.759-82,U-AnalogMarks U-AnalogLink U-AnalogBox U-AnalogSize U-AnalogFunction U-AnalogIO U-AnalogLabel U-AnalogPort U-AnalogSupply U-AnalogCommon U-Enable U-PinNumber U-ProjectPin U-ProjectFunction,IN EN FB GND BS SW,-,IN=5 EN=4 FB=3 GND=2 BS=1 SW=6
+sn74lvc125ad,корпус,ГОСТ 2.743-91,U-Buffer U-DigitalBox U-DigitalField U-DigitalZones U-DigitalIO U-DigitalSize U-DigitalGrid U-DigitalPitch U-LogicType U-Input U-Output U-InputInv U-NotLogic U-I U-ThreeState U-Enable U-EnableZ U-VCC U-GND U-LogicPower U-PinNumber,VCC 1A 1OE 2A 2OE 3A 3OE 4A 4OE GND 1Y 2Y 3Y 4Y,-,1OE=1 1A=2 1Y=3 2OE=4 2A=5 2Y=6 GND=7 3Y=8 3A=9 3OE=10 4Y=11 4A=12 4OE=13 VCC=14
+sir570dp,корпус,ГОСТ 2.730-73,U-MosBond U-FetParts U-Diode U-SemiGrid,D G S,-,G=4 S=1+2+3 D=5+6+7+8
+r_050mw,обозначение,ГОСТ 2.728-74,U-RPower U-RSize,A B,-,-
+r_125mw,обозначение,ГОСТ 2.728-74,U-RPower U-RSize,A B,-,-
+r_250mw,обозначение,ГОСТ 2.728-74,U-RPower U-RSize,A B,-,-
+r_500mw,обозначение,ГОСТ 2.728-74,U-RPower U-RSize,A B,-,-
+r_1w,обозначение,ГОСТ 2.728-74,U-RPower U-RSize,A B,-,-
+r_2w,обозначение,ГОСТ 2.728-74,U-RPower U-RSize,A B,-,-
+r_5w,обозначение,ГОСТ 2.728-74,U-RPower U-RSize,A B,-,-
+r_center,обозначение,ГОСТ 2.728-74,U-RTap1 U-RTapSize,A B T1,-,-
+r_offset,обозначение,ГОСТ 2.728-74,U-RTap2 U-RTapSize,A B T1,-,-
+r_taps,обозначение,ГОСТ 2.728-74,U-RTaps U-RTapSize,A B T1 T2,-,-
+r_opposite,обозначение,ГОСТ 2.728-74,U-RTaps U-RTapSize,A B T1 T2,-,-
+microamp,обозначение,ГОСТ 2.729-68,U-Meter U-MeterMark U-MeterSize,A B,-,-
+milliamp,обозначение,ГОСТ 2.729-68,U-Meter U-MeterMark U-MeterSize,A B,-,-
+millivolt,обозначение,ГОСТ 2.729-68,U-Meter U-MeterMark U-MeterSize,A B,-,-
+ohmmeter,обозначение,ГОСТ 2.729-68,U-Meter U-MeterMark U-MeterSize,A B,-,-
+megohm,обозначение,ГОСТ 2.729-68,U-Meter U-MeterMark U-MeterSize,A B,-,-
+frequency,обозначение,ГОСТ 2.729-68,U-Meter U-MeterMark U-MeterSize,A B,-,-
+rec_a,обозначение,ГОСТ 2.729-68,U-Recorder U-MeterMark,A B,-,-
+rec_v,обозначение,ГОСТ 2.729-68,U-Recorder U-MeterMark,A B,-,-
+rec_mv,обозначение,ГОСТ 2.729-68,U-Recorder U-MeterMark,A B,-,-
