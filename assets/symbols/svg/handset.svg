@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32mm" height="32mm" viewBox="-16 -16 32 32" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<title>Микротелефон</title>
+<desc>Учебный образец. Нормативная геометрия требует сверки.</desc>
+<g id="handset" data-symbol="handset" data-status="draft" data-pins-mm="{&quot;T1&quot;:[-12,-8],&quot;T2&quot;:[-12,-4],&quot;M1&quot;:[-12,3],&quot;M2&quot;:[-12,7]}" transform="translate(0 0) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="T1" d="M-12 -8 L-2.5 -8"/>
+<path data-port="T2" d="M-12 -4 L-2.5 -4"/>
+<path data-port="M1" d="M-12 3 L-4 3"/>
+<path data-port="M2" d="M-12 7 L-4 7"/>
+<rect x="-2.5" y="-8.5" width="5" height="5"/><path d="M2.5 -10 V-2"/><circle cx="0" cy="5" r="4.472136"/><path d="M4.472136 0.5 V9.5"/><path d="M-1 -3.5 V0.641101 M1 -3.5 V0.641101"/>
+</g>
+</svg>

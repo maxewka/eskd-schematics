@@ -113,7 +113,7 @@ class SymbolTests(unittest.TestCase):
             self.assertEqual(list(audit(pdf, describe(font))), [])
             self.assertEqual(list(height_audit(pdf, font)), [])
             with fitz.open(pdf) as doc:
-                self.assertEqual(len(doc), 6)
+                self.assertEqual(len(doc), 7)
                 for page in doc:
                     self.assertAlmostEqual(page.rect.width * 25.4/72, 420, delta=.1)
                     self.assertAlmostEqual(page.rect.height * 25.4/72, 297, delta=.1)
@@ -320,7 +320,7 @@ class SymbolTests(unittest.TestCase):
 
     def test_atlas_coverage(self):
         pages = atlas(self.library)
-        self.assertEqual(len(pages), 6)
+        self.assertEqual(len(pages), 7)
         shown = []
         for page in pages:
             root = ET.fromstring(page)
@@ -330,6 +330,31 @@ class SymbolTests(unittest.TestCase):
                 for x, y in json.loads(g.get("data-pins-mm")).values():
                     self.assertTrue(18 < x < 402 and 44 < y < 265)
         self.assertEqual(shown, list(self.library))
+
+    def test_device_port_roles_and_direct_connections(self):
+        for key, roles in {
+            "handset":"T1 T2 M1 M2","tube_direct":"A F1 F2","tube_diode":"A K H1 H2",
+            "tube_triode":"A K H1 H2 G","link_gain":"IN OUT","link_gain_alt":"IN OUT",
+            "link_mod":"A B C","stator_star":"U V W","stator_delta":"U V W",
+        }.items():
+            with self.subTest(key=key):
+                symbol=self.library[key]
+                self.assertEqual(list(symbol.leads),roles.split())
+                self.assertFalse(symbol.joins)
+                self.assertFalse(symbol.pin_numbers)
+        for key in ("stator_star","stator_delta"):
+            for x,y,a,b in self.library[key].leads.values():
+                self.assertAlmostEqual(math.hypot(a,b),6,places=5)
+        self.assertNotEqual(self.library["stator_star"].body,self.library["stator_delta"].body)
+
+    def test_forbidden_rotation_is_rejected(self):
+        for key in ("tele_tx","tele_rx","furnace"):
+            symbol=self.library[key]
+            self.assertEqual(symbol.metadata()["angles_deg"],[0])
+            for angle in (90,180,270):
+                with self.assertRaisesRegex(ValueError,"поворот"):
+                    symbol.place("A1",angle=angle)
+        self.assertNotEqual(self.library["tele_tx"].body,self.library["tele_rx"].body)
 
 
 def raster_gaps(library, px_per_mm=24):

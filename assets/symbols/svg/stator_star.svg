@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32mm" height="32mm" viewBox="-16 -16 32 32" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<title>Статор, звезда</title>
+<desc>Учебный образец. Нормативная геометрия требует сверки.</desc>
+<g id="stator_star" data-symbol="stator_star" data-status="draft" data-pins-mm="{&quot;U&quot;:[-3.5,-12],&quot;V&quot;:[0,-12],&quot;W&quot;:[3.5,-12]}" transform="translate(0 0) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="U" d="M-3.5 -12 L-3.5 -4.873397"/>
+<path data-port="V" d="M0 -12 L0 -6"/>
+<path data-port="W" d="M3.5 -12 L3.5 -4.873397"/>
+<circle cx="0" cy="0" r="6"/><path d="M-1.732 -3.5 L0 -2.5 L1.732 -3.5 M0 -2.5 V-0.5"/>
+</g>
+</svg>

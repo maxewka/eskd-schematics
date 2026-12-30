@@ -103,3 +103,23 @@ frequency,обозначение,ГОСТ 2.729-68,U-Meter U-MeterMark U-MeterSi
 rec_a,обозначение,ГОСТ 2.729-68,U-Recorder U-MeterMark,A B,-,-
 rec_v,обозначение,ГОСТ 2.729-68,U-Recorder U-MeterMark,A B,-,-
 rec_mv,обозначение,ГОСТ 2.729-68,U-Recorder U-MeterMark,A B,-,-
+earphone,обозначение,ГОСТ 2.741-68,U-Earphone,A B,-,-
+headphone,обозначение,ГОСТ 2.741-68,U-Headphone,A B,-,-
+microphone,обозначение,ГОСТ 2.741-68,U-Microphone,A B,-,-
+loudspeaker,обозначение,ГОСТ 2.741-68,U-Loudspeaker,A B,-,-
+handset,обозначение,ГОСТ 2.741-68,U-Handset U-Earphone U-Microphone,T1 T2 M1 M2,-,-
+link_gen,обозначение,ГОСТ 2.737-68,U-LinkGenerator,OUT,-,-
+link_convert,обозначение,ГОСТ 2.737-68,U-LinkConverter,A B,-,-
+link_gain,обозначение,ГОСТ 2.737-68,U-LinkAmplifier,IN OUT,-,-
+link_gain_alt,обозначение,ГОСТ 2.737-68,U-LinkAmplifier,IN OUT,-,-
+link_mod,обозначение,ГОСТ 2.737-68,U-LinkModulator,A B C,-,-
+tube_direct,обозначение,ГОСТ 2.731-81,U-TubeDirect,A F1 F2,-,-
+tube_diode,обозначение,ГОСТ 2.731-81,U-TubeIndirect,A K H1 H2,-,-
+tube_triode,обозначение,ГОСТ 2.731-81,U-TubeTriode,A K H1 H2 G,-,-
+neon,обозначение,ГОСТ 2.731-81,U-TubeNeon U-TubeGas,A B,-,-
+ion_chamber,обозначение,ГОСТ 2.733-68,U-IonCamera,A B,-,-
+stator_star,обозначение,ГОСТ 2.722-68,U-MachineStar U-MachineMulti U-MachineDiameter U-MachineLeads,U V W,-,-
+stator_delta,обозначение,ГОСТ 2.722-68,U-MachineDelta U-MachineMulti U-MachineDiameter U-MachineLeads,U V W,-,-
+furnace,обозначение,ГОСТ 2.745-68,U-HeatOven U-HeatLeads U-HeatRotation,A B,-,-
+tele_tx,обозначение,ГОСТ 2.752-71,U-TeleSend U-TeleDevice U-TeleSign,SIG,-,-
+tele_rx,обозначение,ГОСТ 2.752-71,U-TeleReceive U-TeleDevice U-TeleSign,SIG,-,-

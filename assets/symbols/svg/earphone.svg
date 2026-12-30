@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32mm" height="32mm" viewBox="-16 -16 32 32" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<title>Телефон</title>
+<desc>Учебный образец. Нормативная геометрия требует сверки.</desc>
+<g id="earphone" data-symbol="earphone" data-status="draft" data-pins-mm="{&quot;A&quot;:[-12,-2],&quot;B&quot;:[-12,2]}" transform="translate(0 0) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="A" d="M-12 -2 L-3 -2"/>
+<path data-port="B" d="M-12 2 L-3 2"/>
+<rect x="-3" y="-3" width="6" height="6"/><path d="M3 -5 V5"/>
+</g>
+</svg>

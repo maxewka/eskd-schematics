@@ -672,9 +672,104 @@ def variants():
                      box(-5, -5, 10, 10) + label(0, 0, unit, SMALL), fixed=True)
 
 
+CHECKS.update({
+    "earphone": "табл. 1, поз. 1, параллельные выводы",
+    "headphone": "табл. 1, поз. 2",
+    "microphone": "табл. 1, поз. 3, параллельные выводы",
+    "loudspeaker": "табл. 1, поз. 8, параллельные выводы",
+    "handset": "табл. 1, поз. 5",
+    "link_gen": "табл. 1, поз. 2",
+    "link_convert": "табл. 1, поз. 3, без указания направления",
+    "link_gain": "табл. 1, поз. 4, первый вариант",
+    "link_gain_alt": "табл. 1, поз. 4, второй вариант",
+    "link_mod": "табл. 1, поз. 7, прямоугольное исполнение",
+    "tube_direct": "табл. 2, поз. 1а",
+    "tube_diode": "табл. 2, поз. 1б",
+    "tube_triode": "табл. 2, поз. 2б",
+    "neon": "табл. 3, поз. 6 и табл. 1, поз. 1б",
+    "ion_chamber": "табл. 2, поз. 1",
+    "stator_star": "табл. 1, поз. 5б, форма I и табл. 3, поз. 2",
+    "stator_delta": "табл. 1, поз. 5а, форма I и табл. 3, поз. 2",
+    "furnace": "табл. 1, поз. 2 и пп. 1–2. Выводы для примера.",
+    "tele_tx": "табл. 1, поз. 1 и табл. 2, поз. 1а",
+    "tele_rx": "табл. 1, поз. 1 и табл. 2, поз. 1б",
+})
+
+
+def instruments():
+    """Roles are schematic endpoints, not inferred physical pin numbers."""
+    acoustic = "2.741-68"
+    def parallel(x, y=0, roles=("A", "B")):
+        return {name:(-12, v, x, v) for name,v in zip(roles,(y-2,y+2))}
+    receiver = box(-3, -3, 6, 6) + path("M3 -5 V5")
+    yield Symbol("earphone", "Телефон", acoustic, parallel(-3), receiver)
+    yield Symbol("headphone", "Головной телефон", acoustic, parallel(-3),
+                 receiver + path("M0 -3 A5 5 0 0 1 10 -3"))
+    # The leads meet the circumference at (-4, +/-2) for radius sqrt(20).
+    yield Symbol("microphone", "Микрофон", acoustic, parallel(-4),
+                 ring(0,0,4.472136) + path("M4.472136 -4.5 V4.5"))
+    yield Symbol("loudspeaker", "Громкоговоритель", acoustic, parallel(-5),
+                 box(-5,-3,5,6) + path("M0 -3 L6 -8 V8 L0 3"))
+    receiver = box(-2.5,-8.5,5,5) + path("M2.5 -10 V-2")
+    pickup = ring(0,5,4.472136) + path("M4.472136 0.5 V9.5")
+    leads = {**parallel(-2.5,-6,("T1","T2")), **parallel(-4,5,("M1","M2"))}
+    yield Symbol("handset", "Микротелефон", acoustic, leads,
+                 receiver + pickup + path("M-1 -3.5 V0.641101 M1 -3.5 V0.641101"))
+
+    comm = "2.737-68"
+    frame = box(-6,-6,12,12)
+    yield Symbol("link_gen", "Электронный генератор", comm, {"OUT":(12,0,6,0)},
+                 frame + label(0,0,"G",NORMAL), fixed=True)
+    yield Symbol("link_convert", "Преобразователь связи", comm, pair(6),
+                 frame + path("M-6 6 L6 -6"), fixed=True)
+    yield Symbol("link_gain", "Усилитель связи", comm, pair(6,("IN","OUT")),
+                 frame + path("M-3.1 -3.5 L3.2 0 L-3.1 3.5 Z"))
+    yield Symbol("link_gain_alt", "Усилитель без рамки", comm, pair(6,("IN","OUT")),
+                 path("M-6 -7 L6 0 L-6 7 Z"))
+    yield Symbol("link_mod", "Модулятор или демодулятор", comm, dict(pair(9), C=(0,12,0,4.5)),
+                 box(-9,-4.5,18,9) + path("M-9 4.5 L0 -4.5 L9 4.5"), fixed=True)
+
+    tubes = "2.731-81"
+    envelope = ring(0,0,8) + path("M-3 -3.5 H3")
+    direct = {"A":(0,-12,0,-3.5),"F1":(-3,12,-3,7),"F2":(3,12,3,7)}
+    yield Symbol("tube_direct", "Диод прямого накала", tubes, direct,
+                 envelope + path("M-3 7 A3 3 0 0 1 3 7"))
+    indirect = {"A":(0,-12,0,-3.5),"K":(-5,12,-5,6),"H1":(-1.5,12,-1.5,7),"H2":(3,12,3,7)}
+    cathode = path("M-5 6 Q-2 -0.5 4 4.5 M-1.5 7 A2.25 2.25 0 0 1 3 7")
+    yield Symbol("tube_diode", "Диод косвенного накала", tubes, indirect, envelope+cathode)
+    grid = path("M-5 0 H-2.8 M-1.1 0 H1.1 M2.8 0 H5")
+    yield Symbol("tube_triode", "Триод косвенного накала", tubes,
+                 dict(indirect, G=(-12,0,-5,0)), envelope+cathode+grid)
+    bulb = ring(0,0,7) + path("M-2 -4.5 H2 M-2 4.5 H2")
+    yield Symbol("neon", "Неоновая лампа", tubes, {"A":(0,-12,0,-4.5),"B":(0,12,0,4.5)},
+                 bulb+ring(0,-3.25,1.25)+ring(0,3.25,1.25)+dot(4.5,0,.8))
+    # Two distinct undulating rays. Leave a visible gap to the envelope.
+    rays = ""
+    for x,y in [(-13.5,-10.5),(-10.5,-13.5)]:
+        rays += path(f"M{x} {y} c2 -1 0 3 2 2 c2 -1 0 3 2 2")
+        rays += arrow(x+4,y+4,x+5.25,y+5.25,1.6)
+    yield Symbol("ion_chamber", "Ионизационная камера", "2.733-68", pair(3.2),
+                 box(-6,-6,12,12)+path("M-3.2 -3 V3 M3.2 -3 V3")+dot(-1.2,-3.8,.65)+rays)
+
+    electric = "2.722-68"
+    phases = {"U":(-3.5,-12,-3.5,-4.873397),"V":(0,-12,0,-6),"W":(3.5,-12,3.5,-4.873397)}
+    stator = ring(0,0,6)
+    yield Symbol("stator_star", "Статор, звезда", electric, phases,
+                 stator + path("M-1.732 -3.5 L0 -2.5 L1.732 -3.5 M0 -2.5 V-0.5"))
+    yield Symbol("stator_delta", "Статор, треугольник", electric, phases,
+                 stator + path("M0 -4 L1.732 -1 H-1.732 Z"))
+    yield Symbol("furnace", "Промышленная электропечь", "2.745-68", pair(6),
+                 path("M-6 7 V-4 Q0 -10 6 -4 V7 Z"), fixed=True)
+    frame = box(-6,-3,12,12)+path("M-6 0 H6")
+    for k,title,y in (("tx","Передача",-9.5),("rx","Приём",-6)):
+        base = y + (2 if k=="tx" else -2)
+        mark = path(f"M-1.5 {base} L0 {y} L1.5 {base}")
+        yield Symbol("tele_"+k,title+" телемеханики","2.752-71",{"SIG":(0,-12,0,-3)},frame+mark,fixed=True)
+
+
 def catalog():
     library = {}
-    for section in (passives, semiconductors, switching, additional, sources, components, variants):
+    for section in (passives, semiconductors, switching, additional, sources, components, variants, instruments):
         for entry in section():
             if entry.key in library:
                 raise ValueError(f"Повторный ключ {entry.key}")
@@ -704,7 +799,7 @@ def atlas_page(num, title, description, body):
         caption(18, 14, "ЭЛЕКТРОНИКА    /    СПРАВОЧНИК УГО", 3.8, color=TEAL, bold=True),
         caption(18, 26, title, 8.5, bold=True),
         caption(18, 36, description, 4.1, color=GRAY),
-        caption(402, 25, f"0{num}   /   06", 5, "end", TEAL, bold=True),
+        caption(402, 25, f"{num:02d}   /   07", 5, "end", TEAL, bold=True),
         line(18, 44, 402, 44, .6, INK),
     ]
     footer = [
@@ -790,7 +885,7 @@ def package_page(entries):
 def atlas(library):
     entries = list(library.values())
     end = 80 + len(NOTES)
-    if not 1 <= len(entries) - end <= 20 or list(library)[80:end] != list(NOTES):
+    if not 1 <= len(entries) - end - 20 <= 20 or list(library)[80:end] != list(NOTES):
         raise ValueError("Проверь разбивку страниц атласа и описания корпусов")
     return [
         gallery(1, "Пассивные элементы и цепи",
@@ -808,7 +903,10 @@ def atlas(library):
         package_page(entries[80:end]),
         gallery(6, "Резисторы и измерительные приборы",
                 "Штрихи указывают номинальную мощность рассеяния. Круг обозначает показывающий прибор, квадрат — регистрирующий.",
-                entries[end:]),
+                entries[end:end+20]),
+        gallery(7, "Связь, преобразователи и электрические машины",
+                "Роли у выводов условны. Сверь исполнение и распиновку по паспорту. Печь и устройства телемеханики сохраняют ориентацию.",
+                entries[end+20:]),
     ]
 
 

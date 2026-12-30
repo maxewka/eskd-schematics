@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32mm" height="32mm" viewBox="-16 -16 32 32" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<title>Передача телемеханики</title>
+<desc>Учебный образец. Нормативная геометрия требует сверки.</desc>
+<g id="tele_tx" data-symbol="tele_tx" data-status="draft" data-pins-mm="{&quot;SIG&quot;:[0,-12]}" transform="translate(0 0) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="SIG" d="M0 -12 L0 -3"/>
+<rect x="-6" y="-3" width="12" height="12"/><path d="M-6 0 H6"/><path d="M-1.5 -7.5 L0 -9.5 L1.5 -7.5"/>
+</g>
+</svg>

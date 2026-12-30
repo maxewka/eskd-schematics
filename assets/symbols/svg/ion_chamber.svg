@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32mm" height="32mm" viewBox="-16 -16 32 32" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<title>Ионизационная камера</title>
+<desc>Учебный образец. Нормативная геометрия требует сверки.</desc>
+<g id="ion_chamber" data-symbol="ion_chamber" data-status="draft" data-pins-mm="{&quot;A&quot;:[-12,0],&quot;B&quot;:[12,0]}" transform="translate(0 0) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="A" d="M-12 0 L-3.2 0"/>
+<path data-port="B" d="M12 0 L3.2 0"/>
+<rect x="-6" y="-6" width="12" height="12"/><path d="M-3.2 -3 V3 M3.2 -3 V3"/><circle cx="-1.2" cy="-3.8" r="0.65" fill="black" stroke="none"/><path d="M-13.5 -10.5 c2 -1 0 3 2 2 c2 -1 0 3 2 2"/><path d="M-9.5 -6.5 L-8.25 -5.25" stroke-width="0.35" stroke="black"/><path d="M0 0 L-1.6 -0.5599999999999999 V0.5599999999999999 Z" transform="translate(-8.25 -5.25) rotate(45)" fill="black" stroke="none"/><path d="M-10.5 -13.5 c2 -1 0 3 2 2 c2 -1 0 3 2 2"/><path d="M-6.5 -9.5 L-5.25 -8.25" stroke-width="0.35" stroke="black"/><path d="M0 0 L-1.6 -0.5599999999999999 V0.5599999999999999 Z" transform="translate(-5.25 -8.25) rotate(45)" fill="black" stroke="none"/>
+</g>
+</svg>

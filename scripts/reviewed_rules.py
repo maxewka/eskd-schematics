@@ -290,6 +290,7 @@ U-Microphone|!табл.1, п.3|3|Э3 УГО
 U-MicBalanced|!табл.1, п.4|3|Э3 УГО
 U-Loudspeaker|!табл.1, п.8|4|Э3 УГО
 U-AudioHead|!табл.1, п.9|4|Э3 УГО
+U-Handset|!табл.1, п.5|3|Э3 УГО
 """),
     "ГОСТ 2.743-91": ("b2b197ee4ddedd3ab530dc735503b0a5d46a0db7aac3917a01e55d522e2b6685", """
 U-DigitalBox|!2.1.1|5|Э3 УГО

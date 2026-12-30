@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32mm" height="32mm" viewBox="-16 -16 32 32" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<title>Электронный генератор</title>
+<desc>Учебный образец. Нормативная геометрия требует сверки.</desc>
+<g id="link_gen" data-symbol="link_gen" data-status="draft" data-pins-mm="{&quot;OUT&quot;:[12,0]}" transform="translate(0 0) rotate(0)" fill="none" stroke="black" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round">
+<path data-port="OUT" d="M12 0 L6 0"/>
+<rect x="-6" y="-6" width="12" height="12"/><text x="0" y="1.5892" font-family="osifont, Liberation Sans, sans-serif" font-size="4.74388" font-weight="normal" font-style="italic" fill="#111111" stroke="none" text-anchor="middle">G</text>
+</g>
+</svg>

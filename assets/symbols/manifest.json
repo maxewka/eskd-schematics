@@ -3487,6 +3487,640 @@
       "package": "",
       "pin_numbers": {},
       "pin_source": ""
+    },
+    "earphone": {
+      "title": "Телефон",
+      "file": "svg/earphone.svg",
+      "reference": "2.741-68",
+      "geometry": "Учебный образец. Нормативная геометрия требует сверки.",
+      "check": "табл. 1, поз. 1, параллельные выводы",
+      "pins_mm": {
+        "A": [
+          -12,
+          -2
+        ],
+        "B": [
+          -12,
+          2
+        ]
+      },
+      "size_mm": [
+        32,
+        32
+      ],
+      "angles_deg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "direct_connections": [],
+      "package": "",
+      "pin_numbers": {},
+      "pin_source": ""
+    },
+    "headphone": {
+      "title": "Головной телефон",
+      "file": "svg/headphone.svg",
+      "reference": "2.741-68",
+      "geometry": "Учебный образец. Нормативная геометрия требует сверки.",
+      "check": "табл. 1, поз. 2",
+      "pins_mm": {
+        "A": [
+          -12,
+          -2
+        ],
+        "B": [
+          -12,
+          2
+        ]
+      },
+      "size_mm": [
+        32,
+        32
+      ],
+      "angles_deg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "direct_connections": [],
+      "package": "",
+      "pin_numbers": {},
+      "pin_source": ""
+    },
+    "microphone": {
+      "title": "Микрофон",
+      "file": "svg/microphone.svg",
+      "reference": "2.741-68",
+      "geometry": "Учебный образец. Нормативная геометрия требует сверки.",
+      "check": "табл. 1, поз. 3, параллельные выводы",
+      "pins_mm": {
+        "A": [
+          -12,
+          -2
+        ],
+        "B": [
+          -12,
+          2
+        ]
+      },
+      "size_mm": [
+        32,
+        32
+      ],
+      "angles_deg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "direct_connections": [],
+      "package": "",
+      "pin_numbers": {},
+      "pin_source": ""
+    },
+    "loudspeaker": {
+      "title": "Громкоговоритель",
+      "file": "svg/loudspeaker.svg",
+      "reference": "2.741-68",
+      "geometry": "Учебный образец. Нормативная геометрия требует сверки.",
+      "check": "табл. 1, поз. 8, параллельные выводы",
+      "pins_mm": {
+        "A": [
+          -12,
+          -2
+        ],
+        "B": [
+          -12,
+          2
+        ]
+      },
+      "size_mm": [
+        32,
+        32
+      ],
+      "angles_deg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "direct_connections": [],
+      "package": "",
+      "pin_numbers": {},
+      "pin_source": ""
+    },
+    "handset": {
+      "title": "Микротелефон",
+      "file": "svg/handset.svg",
+      "reference": "2.741-68",
+      "geometry": "Учебный образец. Нормативная геометрия требует сверки.",
+      "check": "табл. 1, поз. 5",
+      "pins_mm": {
+        "T1": [
+          -12,
+          -8
+        ],
+        "T2": [
+          -12,
+          -4
+        ],
+        "M1": [
+          -12,
+          3
+        ],
+        "M2": [
+          -12,
+          7
+        ]
+      },
+      "size_mm": [
+        32,
+        32
+      ],
+      "angles_deg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "direct_connections": [],
+      "package": "",
+      "pin_numbers": {},
+      "pin_source": ""
+    },
+    "link_gen": {
+      "title": "Электронный генератор",
+      "file": "svg/link_gen.svg",
+      "reference": "2.737-68",
+      "geometry": "Учебный образец. Нормативная геометрия требует сверки.",
+      "check": "табл. 1, поз. 2",
+      "pins_mm": {
+        "OUT": [
+          12,
+          0
+        ]
+      },
+      "size_mm": [
+        32,
+        32
+      ],
+      "angles_deg": [
+        0
+      ],
+      "direct_connections": [],
+      "package": "",
+      "pin_numbers": {},
+      "pin_source": ""
+    },
+    "link_convert": {
+      "title": "Преобразователь связи",
+      "file": "svg/link_convert.svg",
+      "reference": "2.737-68",
+      "geometry": "Учебный образец. Нормативная геометрия требует сверки.",
+      "check": "табл. 1, поз. 3, без указания направления",
+      "pins_mm": {
+        "A": [
+          -12,
+          0
+        ],
+        "B": [
+          12,
+          0
+        ]
+      },
+      "size_mm": [
+        32,
+        32
+      ],
+      "angles_deg": [
+        0
+      ],
+      "direct_connections": [],
+      "package": "",
+      "pin_numbers": {},
+      "pin_source": ""
+    },
+    "link_gain": {
+      "title": "Усилитель связи",
+      "file": "svg/link_gain.svg",
+      "reference": "2.737-68",
+      "geometry": "Учебный образец. Нормативная геометрия требует сверки.",
+      "check": "табл. 1, поз. 4, первый вариант",
+      "pins_mm": {
+        "IN": [
+          -12,
+          0
+        ],
+        "OUT": [
+          12,
+          0
+        ]
+      },
+      "size_mm": [
+        32,
+        32
+      ],
+      "angles_deg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "direct_connections": [],
+      "package": "",
+      "pin_numbers": {},
+      "pin_source": ""
+    },
+    "link_gain_alt": {
+      "title": "Усилитель без рамки",
+      "file": "svg/link_gain_alt.svg",
+      "reference": "2.737-68",
+      "geometry": "Учебный образец. Нормативная геометрия требует сверки.",
+      "check": "табл. 1, поз. 4, второй вариант",
+      "pins_mm": {
+        "IN": [
+          -12,
+          0
+        ],
+        "OUT": [
+          12,
+          0
+        ]
+      },
+      "size_mm": [
+        32,
+        32
+      ],
+      "angles_deg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "direct_connections": [],
+      "package": "",
+      "pin_numbers": {},
+      "pin_source": ""
+    },
+    "link_mod": {
+      "title": "Модулятор или демодулятор",
+      "file": "svg/link_mod.svg",
+      "reference": "2.737-68",
+      "geometry": "Учебный образец. Нормативная геометрия требует сверки.",
+      "check": "табл. 1, поз. 7, прямоугольное исполнение",
+      "pins_mm": {
+        "A": [
+          -12,
+          0
+        ],
+        "B": [
+          12,
+          0
+        ],
+        "C": [
+          0,
+          12
+        ]
+      },
+      "size_mm": [
+        32,
+        32
+      ],
+      "angles_deg": [
+        0
+      ],
+      "direct_connections": [],
+      "package": "",
+      "pin_numbers": {},
+      "pin_source": ""
+    },
+    "tube_direct": {
+      "title": "Диод прямого накала",
+      "file": "svg/tube_direct.svg",
+      "reference": "2.731-81",
+      "geometry": "Учебный образец. Нормативная геометрия требует сверки.",
+      "check": "табл. 2, поз. 1а",
+      "pins_mm": {
+        "A": [
+          0,
+          -12
+        ],
+        "F1": [
+          -3,
+          12
+        ],
+        "F2": [
+          3,
+          12
+        ]
+      },
+      "size_mm": [
+        32,
+        32
+      ],
+      "angles_deg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "direct_connections": [],
+      "package": "",
+      "pin_numbers": {},
+      "pin_source": ""
+    },
+    "tube_diode": {
+      "title": "Диод косвенного накала",
+      "file": "svg/tube_diode.svg",
+      "reference": "2.731-81",
+      "geometry": "Учебный образец. Нормативная геометрия требует сверки.",
+      "check": "табл. 2, поз. 1б",
+      "pins_mm": {
+        "A": [
+          0,
+          -12
+        ],
+        "K": [
+          -5,
+          12
+        ],
+        "H1": [
+          -1.5,
+          12
+        ],
+        "H2": [
+          3,
+          12
+        ]
+      },
+      "size_mm": [
+        32,
+        32
+      ],
+      "angles_deg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "direct_connections": [],
+      "package": "",
+      "pin_numbers": {},
+      "pin_source": ""
+    },
+    "tube_triode": {
+      "title": "Триод косвенного накала",
+      "file": "svg/tube_triode.svg",
+      "reference": "2.731-81",
+      "geometry": "Учебный образец. Нормативная геометрия требует сверки.",
+      "check": "табл. 2, поз. 2б",
+      "pins_mm": {
+        "A": [
+          0,
+          -12
+        ],
+        "K": [
+          -5,
+          12
+        ],
+        "H1": [
+          -1.5,
+          12
+        ],
+        "H2": [
+          3,
+          12
+        ],
+        "G": [
+          -12,
+          0
+        ]
+      },
+      "size_mm": [
+        32,
+        32
+      ],
+      "angles_deg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "direct_connections": [],
+      "package": "",
+      "pin_numbers": {},
+      "pin_source": ""
+    },
+    "neon": {
+      "title": "Неоновая лампа",
+      "file": "svg/neon.svg",
+      "reference": "2.731-81",
+      "geometry": "Учебный образец. Нормативная геометрия требует сверки.",
+      "check": "табл. 3, поз. 6 и табл. 1, поз. 1б",
+      "pins_mm": {
+        "A": [
+          0,
+          -12
+        ],
+        "B": [
+          0,
+          12
+        ]
+      },
+      "size_mm": [
+        32,
+        32
+      ],
+      "angles_deg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "direct_connections": [],
+      "package": "",
+      "pin_numbers": {},
+      "pin_source": ""
+    },
+    "ion_chamber": {
+      "title": "Ионизационная камера",
+      "file": "svg/ion_chamber.svg",
+      "reference": "2.733-68",
+      "geometry": "Учебный образец. Нормативная геометрия требует сверки.",
+      "check": "табл. 2, поз. 1",
+      "pins_mm": {
+        "A": [
+          -12,
+          0
+        ],
+        "B": [
+          12,
+          0
+        ]
+      },
+      "size_mm": [
+        32,
+        32
+      ],
+      "angles_deg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "direct_connections": [],
+      "package": "",
+      "pin_numbers": {},
+      "pin_source": ""
+    },
+    "stator_star": {
+      "title": "Статор, звезда",
+      "file": "svg/stator_star.svg",
+      "reference": "2.722-68",
+      "geometry": "Учебный образец. Нормативная геометрия требует сверки.",
+      "check": "табл. 1, поз. 5б, форма I и табл. 3, поз. 2",
+      "pins_mm": {
+        "U": [
+          -3.5,
+          -12
+        ],
+        "V": [
+          0,
+          -12
+        ],
+        "W": [
+          3.5,
+          -12
+        ]
+      },
+      "size_mm": [
+        32,
+        32
+      ],
+      "angles_deg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "direct_connections": [],
+      "package": "",
+      "pin_numbers": {},
+      "pin_source": ""
+    },
+    "stator_delta": {
+      "title": "Статор, треугольник",
+      "file": "svg/stator_delta.svg",
+      "reference": "2.722-68",
+      "geometry": "Учебный образец. Нормативная геометрия требует сверки.",
+      "check": "табл. 1, поз. 5а, форма I и табл. 3, поз. 2",
+      "pins_mm": {
+        "U": [
+          -3.5,
+          -12
+        ],
+        "V": [
+          0,
+          -12
+        ],
+        "W": [
+          3.5,
+          -12
+        ]
+      },
+      "size_mm": [
+        32,
+        32
+      ],
+      "angles_deg": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "direct_connections": [],
+      "package": "",
+      "pin_numbers": {},
+      "pin_source": ""
+    },
+    "furnace": {
+      "title": "Промышленная электропечь",
+      "file": "svg/furnace.svg",
+      "reference": "2.745-68",
+      "geometry": "Учебный образец. Нормативная геометрия требует сверки.",
+      "check": "табл. 1, поз. 2 и пп. 1–2. Выводы для примера.",
+      "pins_mm": {
+        "A": [
+          -12,
+          0
+        ],
+        "B": [
+          12,
+          0
+        ]
+      },
+      "size_mm": [
+        32,
+        32
+      ],
+      "angles_deg": [
+        0
+      ],
+      "direct_connections": [],
+      "package": "",
+      "pin_numbers": {},
+      "pin_source": ""
+    },
+    "tele_tx": {
+      "title": "Передача телемеханики",
+      "file": "svg/tele_tx.svg",
+      "reference": "2.752-71",
+      "geometry": "Учебный образец. Нормативная геометрия требует сверки.",
+      "check": "табл. 1, поз. 1 и табл. 2, поз. 1а",
+      "pins_mm": {
+        "SIG": [
+          0,
+          -12
+        ]
+      },
+      "size_mm": [
+        32,
+        32
+      ],
+      "angles_deg": [
+        0
+      ],
+      "direct_connections": [],
+      "package": "",
+      "pin_numbers": {},
+      "pin_source": ""
+    },
+    "tele_rx": {
+      "title": "Приём телемеханики",
+      "file": "svg/tele_rx.svg",
+      "reference": "2.752-71",
+      "geometry": "Учебный образец. Нормативная геометрия требует сверки.",
+      "check": "табл. 1, поз. 1 и табл. 2, поз. 1б",
+      "pins_mm": {
+        "SIG": [
+          0,
+          -12
+        ]
+      },
+      "size_mm": [
+        32,
+        32
+      ],
+      "angles_deg": [
+        0
+      ],
+      "direct_connections": [],
+      "package": "",
+      "pin_numbers": {},
+      "pin_source": ""
     }
   }
 }

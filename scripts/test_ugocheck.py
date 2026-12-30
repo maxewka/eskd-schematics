@@ -31,9 +31,9 @@ class Origins(unittest.TestCase):
     def test_inventory(self):
         report = ugocheck.audit()
         self.assertEqual(len(self.library), report["symbols"])
-        self.assertGreaterEqual(report["symbols"],104)
-        self.assertGreaterEqual(report["links"],344)
-        self.assertGreaterEqual(len(report["editions"]),16)
+        self.assertGreaterEqual(report["symbols"],124)
+        self.assertGreaterEqual(report["links"],375)
+        self.assertGreaterEqual(len(report["editions"]),23)
         self.assertEqual(ugocheck.describe("lamp")["cards"][0]["id"],"U-Lamp")
         self.assertEqual(ugocheck.describe("conn")["basis"],"таблица")
         card = ugocheck.describe("ry8310")
@@ -75,6 +75,10 @@ class Origins(unittest.TestCase):
     def test_caveats_and_modes(self):
         for mark in ugocheck.MARKS:
             self.assertTrue(ugocheck.meanings(mark)["variants"])
+        self.assertEqual({v["id"] for v in ugocheck.meanings("G")["variants"]},
+                         {"U-MachineGeneric","U-LinkGenerator","U-LaserGen","U-IndicatorSeven"})
+        self.assertEqual({v["id"] for v in ugocheck.meanings("C")["variants"]},
+                         {"U-PcmClock","U-LinkModulator","U-IndicatorSeven","U-IndicatorRows"})
         self.assertEqual({v["id"] for v in ugocheck.meanings("NC")["variants"]},
                          {"U-Offset","U-Free","U-Switch"})
         with self.assertRaises(ValueError):
