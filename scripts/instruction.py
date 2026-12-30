@@ -103,6 +103,20 @@ def review(v):
                 f'Из {r["total"]} строк есть наблюдения по {r["observed"]}. '
                 f'Целиком в пределах или совпадают с критерием — {r["matching"]}. '
                 'Сводка приведена в `comparison.csv`. Пропуски не восстановлены по другим строкам.',""]
+        route=r["geometry"]["route"]
+        if route["checked"]:
+            state=("Для всех измерений трассы нашлось общее положение оси."
+                   if route["compatible"] else "По модели МЧ эти показания несовместимы.")
+        else:
+            state="Для общей проверки нужны пригодные показания по строкам "+", ".join(route["pending"])+"."
+        lines += ["**Совместность измерений.** "+state+" Для шпилек отдельно сопоставляют "
+                  "каждый измеренный выступ с размерами крепежа и панели. "
+                  "Совместность интервалов не удостоверяет реальную укладку и отсутствие натяга.",""]
+        if "contact_series" in r:
+            lines += ["**Сопротивления D07–D09.** Задана сверка одной серии при обеих нажатых кнопках. "
+                      "Условия применимости — неизменная компенсация, устойчивые контакты "
+                      "и отключение всех внешних цепей. Результат сверки — "+r["contact_series"]["status"]+". "
+                      "Программа не удостоверяет условия измерений.",""]
     elif "printing" in v:
         p=v["printing"]
         lines += [f'Для проверки печати подготовлены `IM.pdf` ({len(p["pages"])} л.) и '
@@ -117,7 +131,10 @@ def review(v):
     return "\n".join(lines)
 
 
-def build(source,destination,*,cable,check_only=False,records=None,measured=None,font_path=None,draft_osifont=False):
+def build(source,destination,*,cable,check_only=False,records=None,measured=None,font_path=None,
+          draft_osifont=False,contact_series=False):
+    require(type(contact_series) is bool and (not contact_series or records is not None),
+            "Для --contact-series нужен протокол --records")
     data,m=read_inputs(source,cable,measured)
     v=assess(data,m)
     v["check_only"]=check_only or records is not None
@@ -131,12 +148,19 @@ def build(source,destination,*,cable,check_only=False,records=None,measured=None
         if v["ok"]:
             pages,tables,groups=prepare(data,m,v)
             if records is not None:
-                result=reconcile(Path(records),groups,m,v["source_id"])
+                result=reconcile(Path(records),groups,m,v["source_id"],data=data,contact_series=contact_series)
                 v["issues"].extend(result.pop("issues"))
                 v.update(comparison=result,ok=not v["issues"])
                 points=numbered(groups)
-                write_csv(folder/"comparison.csv",("Код","Пункт ИМ","Что проверить","Сверка"),
-                          ([k,pt.clause,pt.where,result["outcomes"][k]] for k,pt in points.items()))
+                joint=result["geometry"]["outcomes"]
+                headings=["Код","Пункт ИМ","Что проверить","Отдельно","По модели МЧ"]
+                rows=[[k,pt.clause,pt.where,result["outcomes"][k],joint.get(k,"")] for k,pt in points.items()]
+                if contact_series:
+                    headings.append("При двух нажатых кнопках")
+                    series=result["contact_series"]
+                    for row in rows:
+                        row.append(series["status"] if row[0] in series["rows"] else "")
+                write_csv(folder/"comparison.csv",headings,rows)
             else:
                 blank(folder/"protocol.csv",groups,m,v["source_id"])
                 if not check_only:
@@ -157,6 +181,9 @@ def main():
     cli.add_argument("--check-only",action="store_true",help="Сверка и таблица без печати")
     cli.add_argument("--measured",type=Path,help="Отдельный протокол разметки щита для проверки МЧ")
     cli.add_argument("--records",type=Path,help="Сопоставить копию protocol.csv с записями без печати")
+    cli.add_argument("--contact-series",action="store_true",
+                     help="Для D07–D09 подтверждаю одну серию на отключённом датчике "
+                          "без нагрузки с устойчивыми контактами и неизменной компенсацией проводов")
     print_arguments(cli,svg=False)
     try:
         v=build(**vars(cli.parse_args()))

@@ -30,6 +30,7 @@ class Point:
     high: Decimal=None
     max_error: Decimal=None
     state: str=YES
+    relation: str=""
 
     @property
     def target(self):
@@ -46,14 +47,14 @@ class Point:
         return fmt(self.max_error) if self.max_error else ""
 
 
-def value(ref,where,unit,low=None,high=None,error=None):
+def value(ref,where,unit,low=None,high=None,error=None,*,relation=""):
     vals=[decimal(v) if v is not None else None for v in (low,high,error)]
-    return Point(ref,where,unit,*vals)
+    return Point(ref,where,unit,*vals,relation=relation)
 
 
-def symmetric(ref,where,pair):
+def symmetric(ref,where,pair,*,relation=""):
     n,t=map(decimal,pair)
-    return value(ref,where,"мм",n-t,n+t)
+    return value(ref,where,"мм",n-t,n+t,relation=relation)
 
 
 def ohms(t,ref,where,state,count=1):
@@ -95,11 +96,11 @@ def plan(data,m):
         symmetric("3.3","Толщина панели",p["size"][2]),
         symmetric("3.3","Глубина до задней стенки",p["rear_wall"]),
         value("3.3","Доступ спереди","мм",low=p["front_access_min"]),
-        symmetric("3.3","Глубина торца XS1",p["sensor_face"]),
+        symmetric("3.3","Глубина торца XS1",p["sensor_face"],relation="face"),
         value("3.3","Полуширина лотка, минимум","мм",low=p["tray_clear_half_width"]),
-        symmetric("3.3","Перепад осей XP1 и XS1",p["drop"]),
-        value("3.3","Боковое смещение осей","мм",high=p["lateral_offset_max"]),
-        symmetric("3.3","Длина кабеля между вводами",c["segments"][0]["length"]),
+        symmetric("3.3","Перепад осей XP1 и XS1",p["drop"],relation="drop"),
+        value("3.3","Боковое смещение осей","мм",high=p["lateral_offset_max"],relation="offset"),
+        symmetric("3.3","Длина кабеля между вводами",c["segments"][0]["length"],relation="length"),
         Point("3.4","Подготовка средств"),
         Point("3.4","Кабель и датчик отсоединены")
     ]
@@ -118,20 +119,20 @@ def plan(data,m):
                for i in nut["sequence"])
     fix.extend(symmetric("4.2",f'Центр фланца по {k}',[v,tol]) for k,v,tol in
                zip(("X","Y"),p["centre"],f["registration"]))
-    fix.extend(value("4.2",f'Выход шпильки {i}',"мм",low=d["min_stud_end_mm"]) for i in range(1,5))
+    fix.extend(value("4.2",f'Выход шпильки {i}',"мм",low=d["min_stud_end_mm"],relation=f"stud{i}") for i in range(1,5))
     fix.extend([
         Point("4.3","Ключи и контакты по Э5"),
         Point("4.3","XP4 с XS1, фиксация"),
         Point("4.3","XS5 с XP1, фиксация")
     ])
     route=[]
-    for end in r["ends"]:
+    for i,end in enumerate(r["ends"],1):
         label=end["opposite"]
-        route += [symmetric("4.4","Радиус по оси у "+label,r["radius"]),
-                  value("4.4","Прямой выход у "+label,"мм",low=end["min_straight"])]
+        route += [symmetric("4.4","Радиус по оси у "+label,r["radius"],relation=f"radius{i}"),
+                  value("4.4","Прямой выход у "+label,"мм",low=end["min_straight"],relation=f"straight{i}")]
     for i,offset in enumerate(p["guides"],1):
         route += [symmetric("4.4",f"Скоба {i} ниже оси XP1",offset),
-                  value("4.4",f"Глубина оси в скобе {i}","мм",*p["guide_adjustment"]),
+                  value("4.4",f"Глубина оси в скобе {i}","мм",*p["guide_adjustment"],relation=f"axis{i}"),
                   value("4.4",f"Момент скобы {i}","Н·м",*clip["torque_Nm"],clip["error_Nm"])]
     route.extend([
         value("4.4","Наименьший зазор","мм",low=r["min_gap"]),
@@ -216,9 +217,53 @@ def compare(point,actual,error,t,where):
     return PASS
 
 
-def reconcile(path,groups,m,key):
+CONTACT_ROWS=("D07","D08","D09")
+
+
+def contacts(required,results,series):
+    """For a stable passive star each measured resistance is the sum of two legs.
+
+    Feasibility over independent closed measurement intervals is equivalent to
+    three triangle inequalities on their bounds. Start at all upper endpoints.
+    If the largest exceeds the other two put together, only it must decrease,
+    and equality is feasible exactly when its lower endpoint allows it.
+    """
+    prep={"P02":"Участок безопасен","P03":"Отключение и блокировка",
+          "P04":"Напряжение отсутствует","P19":"Подготовка средств",
+          "P20":"Кабель и датчик отсоединены"}
+    require(all(required[k].where==v for k,v in prep.items()) and
+            all(required[k].unit=="Ом" and required[k].where.startswith("Обе нажаты, XS1 / ")
+                for k in CONTACT_ROWS),"ИМ. Проверь привязку точек обесточенного датчика")
+    pending=[k for k in (*prep,*CONTACT_ROWS) if results.get(k)!=PASS]
+    report=dict(rows=CONTACT_ROWS,checked=False,pending=pending)
+    if pending:
+        report["status"]="не подтверждены условия или показания"
+        return report,[]  # Existing missing-value or individual issues already block the report.
+    if len({series[k][:2] for k in CONTACT_ROWS})!=1:
+        report["status"]="разные средства или первичные записи"
+        return report,[dict(code="IM_CONTACT_SETUP",at=", ".join(CONTACT_ROWS),
+                            actual=report["status"],expected="проверь принадлежность к одной серии")]
+    report["checked"]=True
+    for k in CONTACT_ROWS:
+        lower=series[k][2]
+        upper_sum=sum(series[j][3] for j in CONTACT_ROWS if j!=k)
+        if lower>upper_sum:
+            report.update(compatible=False,status="повторить серию",conflict=k)
+            return report,[dict(code="IM_CONTACT_STAR",at=k,
+                                actual="нижняя граница больше суммы двух других верхних границ",
+                                expected="сверить компенсацию и устойчивость контактов, повторить три замера")]
+    report.update(compatible=True,status="совместимы по модели")
+    return report,[]
+
+
+def reconcile(path,groups,m,key,*,data,contact_series=False):
     """Compare every line. No output signatures, verdict of acceptance or inferred readings."""
+    from instruction_geometry import evaluate
     required=numbered(groups)
+    codes={point.relation:k for k,point in required.items() if point.relation}
+    require(len(codes)==sum(bool(p.relation) for p in required.values()),"Повтор привязки измерения")
+    values={}
+    series={}
     seen=set()
     results={}
     sample=None
@@ -243,11 +288,24 @@ def reconcile(path,groups,m,key):
             text(tool,where+". Укажи средство измерения")
         state=compare(point,raw,error,m["tester"],where)
         results[code]=state
+        if contact_series and state==PASS and code in CONTACT_ROWS:
+            x,u=reading(raw,where),reading(error,where)
+            series[code]=(tool,source,max(Decimal(0),x-u),x+u)
+        if state==PASS and point.relation:
+            x,u=reading(raw,where),reading(error,where)
+            values[point.relation]=(float(x-u),float(x+u))
         if state!=PASS:
             issues.append(dict(code="IM_READING",at=code+" "+point.where,actual=state,
                                expected=point.target+" "+point.unit))
     missing=[k for k in required if results.get(k,EMPTY)==EMPTY]
     if missing:
         issues.append(dict(code="IM_UNCHECKED",at="Протокол",actual=len(missing),expected="нет пропусков"))
-    return dict(total=len(required),observed=len(required)-len(missing),matching=list(results.values()).count(PASS),
+    contradictions,geometry=evaluate(data,codes,values)
+    issues.extend(contradictions)
+    extra={}
+    if contact_series:
+        report,findings=contacts(required,results,series)
+        issues.extend(findings)
+        extra["contact_series"]=report
+    return dict(**extra,geometry=geometry,total=len(required),observed=len(required)-len(missing),matching=list(results.values()).count(PASS),
                 missing=missing,outcomes={k:results.get(k,EMPTY) for k in required},issues=issues)

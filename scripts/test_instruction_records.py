@@ -17,6 +17,7 @@ class ManualRecords(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         data,cls.m=im.read_inputs(SOURCE,CABLE)
+        cls.data=data
         cls.groups=r.plan(data,cls.m)
         cls.points=r.numbered(cls.groups)
         tmp=tempfile.TemporaryDirectory()
@@ -38,7 +39,7 @@ class ManualRecords(unittest.TestCase):
 
     def read(self,lines):
         write_csv(self.file,self.header,lines)
-        return r.reconcile(self.file,self.groups,self.m,self.key)
+        return r.reconcile(self.file,self.groups,self.m,self.key,data=self.data)
 
     def compare(self,key,raw,error=""):
         return r.compare(self.points[key],raw,error,self.m["tester"],key)
@@ -47,6 +48,12 @@ class ManualRecords(unittest.TestCase):
     def observation(point):
         if not point.unit:
             return [point.state,""]
+        # Tangents and spine are linked by the installed route and the two exit planes.
+        related={"straight1":"54.16815","straight2":"60.16815","axis1":"182.16815","axis2":"182.16815"}
+        if point.relation in related:
+            return [related[point.relation],"0.01"]
+        if point.relation.startswith("stud"):
+            return ["6.00","0.01"]
         if point.low is None:
             v=point.high/2
         elif point.high is None:
@@ -139,6 +146,94 @@ class ManualRecords(unittest.TestCase):
             with self.subTest(field=field),self.assertRaises(ValueError):
                 self.read(rows.values())
             self.file.unlink()
+
+    def test_passes_alone_can_be_impossible_together(self):
+        for key,x,issue in (("T09","183.4","IM_ROUTE_AXIS"),("T02","29","IM_ROUTE_AXIS"),
+                            ("P18","499.5","IM_ROUTE_LENGTH"),("M09","10","IM_STUD_STACK")):
+            rows=self.sample()
+            rows[key][9]=x
+            with self.subTest(key=key):
+                write_csv(self.file,self.header,rows.values())
+                check=im.build(SOURCE,self.root/key,cable=CABLE,records=self.file)
+                self.assertFalse(check["ok"])
+                self.assertEqual([entry["code"] for entry in check["issues"]],[issue])
+                self.assertEqual(check["comparison"]["matching"],119)
+                self.assertEqual(check["comparison"]["geometry"]["outcomes"][key],"проверить совместность")
+                self.assertIn("проверить совместность",(self.root/key/"comparison.csv").read_text(encoding="utf-8-sig"))
+                self.file.unlink()
+
+    def test_partial_or_uncertain_route_is_not_reconstructed(self):
+        rows=self.sample()
+        rows.pop("T04")
+        rows["T03"][9:11]=["41","0.1"]
+        c=self.read(rows.values())
+        geometry=c["geometry"]
+        self.assertFalse(geometry["route"]["checked"])
+        self.assertEqual(set(geometry["route"]["pending"]),{"T03","T04"})
+        self.assertEqual(geometry["outcomes"]["T06"],"нужны проверенные показания")
+
+    def contact_check(self,rows,name):
+        write_csv(self.file,self.header,rows.values())
+        check=im.build(SOURCE,self.root/name,cable=CABLE,records=self.file,contact_series=True)
+        self.file.unlink()
+        return check
+
+    def test_optional_passive_contact_series(self):
+        with self.assertRaisesRegex(ValueError,"--records"):
+            im.build(SOURCE,self.out,cable=CABLE,contact_series=True)
+        rows=self.sample()
+        # One passive star can give 0.1+0.2, 0.2+0.2 and 0.1+0.2 ohm.
+        for key,x in zip(r.CONTACT_ROWS,("0.3","0.4","0.3")):
+            rows[key][9]=x
+        report=self.contact_check(rows,"passive")
+        self.assertTrue(report["ok"])
+        self.assertTrue(report["comparison"]["contact_series"]["compatible"])
+        # A nonzero resistance of the common leg is allowed.
+        rows["D09"][9]="0.73"
+        at_limit=self.contact_check(rows,"limit")
+        self.assertTrue(at_limit["ok"])
+        rows["D09"][9]="0.7300001"
+        conflict=self.contact_check(rows,"conflict")
+        self.assertEqual(conflict["comparison"]["matching"],119)
+        self.assertFalse(conflict["ok"])
+        self.assertEqual([x["code"] for x in conflict["issues"]],["IM_CONTACT_STAR"])
+        self.assertEqual(conflict["comparison"]["contact_series"]["conflict"],"D09")
+        self.assertEqual((self.root/"conflict"/"comparison.csv").read_text(
+            encoding="utf-8-sig").count("повторить серию"),3)
+        default=self.read(rows.values())
+        self.assertNotIn("contact_series",default)
+        self.assertEqual(default["issues"],[])
+
+    def test_same_fixture_all_three_permutations(self):
+        for key in r.CONTACT_ROWS:
+            rows=self.sample()
+            for other in r.CONTACT_ROWS:
+                rows[other][9]="0.8" if other==key else "0.1"
+            check=self.contact_check(rows,key)
+            self.assertEqual(check["comparison"]["contact_series"]["conflict"],key)
+            self.assertFalse(check["ok"])
+
+    def test_unsupported_contacts_cannot_be_compared(self):
+        for i,(code,index,x) in enumerate((("P02",9,"нет"),("P03",9,"нет"),("P04",9,"нет"),
+                                          ("P19",9,"нет"),("P20",9,"нет"),("D08",10,"0,06"),
+                                          ("D07",13,"Другой измеритель"),("D09",14,"Другая запись"))):
+            rows=self.sample()
+            rows[code][index]=x
+            with self.subTest(key=code):
+                report=self.contact_check(rows,"series-"+str(i))
+                self.assertFalse(report["ok"])
+                contact=report["comparison"]["contact_series"]
+                self.assertFalse(contact["checked"])
+                self.assertNotIn("compatible",contact)
+                if index>=13:
+                    self.assertEqual([f["code"] for f in report["issues"]],["IM_CONTACT_SETUP"])
+                else:
+                    self.assertEqual(contact["pending"],[code])
+        rows=self.sample()
+        rows.pop("D07")
+        report=self.contact_check(rows,"missing")
+        self.assertFalse(report["ok"])
+        self.assertEqual(report["comparison"]["contact_series"]["pending"],["D07"])
 
     def test_survey_changes_source_id(self):
         write_csv(self.file,self.header,self.blank)
