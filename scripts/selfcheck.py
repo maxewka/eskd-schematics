@@ -160,6 +160,15 @@ def run(out, native=False, clearance=False, office=False, font=None):
         execute("Placement","kicad-cli","pcb","export","pos","--format","csv","--units","mm",
                 "--side","both","--exclude-dnp","-o",out/"kicad.csv",board)
         extra=["--pth",drill/"board-PTH.drl","--npth",drill/"board-NPTH.drl","--positions",out/"kicad.csv"]
+        package=out/"pcb-package"
+        request=demo/"pcb/register.json"
+        script("pcbpackage","build",board,package,"--register",request,"--code","ПРИМЕР.001",
+               "--version","1","--font",face.resolve(),"--print-svg")
+        script("pcbpackage","check",board,package,"--register",request)
+        export=json.loads((package/"package.json").read_bytes())
+        if (export["release_approved"] or len(export["cam"]["files"])!=10 or
+                export["cam"]["drill_delta_mm"]!=0 or not export["cam"]["drc"]["unconnected_items"]):
+            raise ValueError("Раздели совпадение файлов CAM и нерешённые замечания DRC")
     paste=[]
     if native:
         folder=out/"paste"

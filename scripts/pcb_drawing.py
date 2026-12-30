@@ -165,7 +165,7 @@ def geometry(path):
     return bounds,thickness,sorted(holes,key=lambda h:(h.y,h.x))
 
 
-def parse_drill(path, plated):
+def parse_drill(path, plated, *, allow_empty=False):
     """Read only KiCad METRIC decimal absolute round drills. Reject other dialects."""
     lines=[line.strip() for line in path.read_text(encoding="utf-8-sig").splitlines() if line.strip()]
     # This profile covers through holes in two-layer boards. Never accept a second
@@ -199,7 +199,7 @@ def parse_drill(path, plated):
             hits.append((number(hit[1]),-number(hit[2]),current))
         else:
             raise ValueError(f"{path.name}. Неподдерживаемая строка Excellon {line[:64]}")
-    if not hits:
+    if not hits and not (allow_empty and not tools):
         raise ValueError("Excellon без отверстий")
     return hits
 
@@ -209,7 +209,7 @@ def verify_drills(holes,bounds,pth,npth):
     maximum=0
     for plated,path in [(True,pth),(False,npth)]:
         expected=[h for h in holes if h.plated==plated]
-        hits=parse_drill(path,plated) if path else []
+        hits=parse_drill(path,plated,allow_empty=not expected) if path else []
         if len(expected)!=len(hits):
             raise ValueError(f"Не совпало число отверстий Excellon. Металлизация {plated}")
         for h in expected:

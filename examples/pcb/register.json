@@ -1,0 +1,17 @@
+{
+  "drawing": "ПРИМЕР.001",
+  "version": "1",
+  "revision": "A",
+  "documents": [
+    {"code": "ПРИМЕР.001 Д1", "version": "1", "roles": ["F.Cu", "F.Mask", "F.Silkscreen"]},
+    {"code": "ПРИМЕР.001 Д2", "version": "1", "roles": ["B.Cu", "B.Mask", "B.Silkscreen"]},
+    {"code": "ПРИМЕР.001 Д3", "version": "1", "roles": ["PTH", "NPTH"]},
+    {"code": "ПРИМЕР.001 Д4", "version": "1", "roles": ["Edge.Cuts"]},
+    {"code": "ПРИМЕР.001 Д5", "version": "1", "roles": ["Job"]}
+  ],
+  "vn": {
+    "code": "ПРИМЕР.001 ВН",
+    "entries": ["ПРИМЕР.001 Д1", "ПРИМЕР.001 Д2", "ПРИМЕР.001 Д3", "ПРИМЕР.001 Д4", "ПРИМЕР.001 Д5"]
+  },
+  "documentation": ["ПРИМЕР.001 ВН"]
+}

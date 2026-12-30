@@ -120,6 +120,8 @@ python -B scripts/ugocheck.py --audit --json
 
 ## Монтаж и механика
 
+Для [сверки Gerber X2, Excellon, эскиза ДПП и ведомости](references/pcb-drawing.md#сверить-комплект-с-повторным-экспортом-kicad) есть команды `pcbpackage.py build`, `check` и `compare`.
+
 | Задание | Открой |
 |---|---|
 | Проверить установку прибора и ход кабеля | [Два листа МЧ, допуски, скобы, пример замеров и общий сдвиг четырёх шпилек](references/install-fit.md#запуск) |
