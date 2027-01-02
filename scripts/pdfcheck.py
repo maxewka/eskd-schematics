@@ -23,14 +23,14 @@ def reference_tolerance(length):
     return 1.5 if length <= 150 else 2 if length <= 600 else 3
 
 
-def inspect(page, required=None, tol=.5, *, visible_only=False, requested=(), matched=None):
+def inspect(page, required=None, tol=.5, *, visible_only=False, requested=(), matched=None, group_sp=False):
     problems = []
     w, h = page.rect.width * MM, page.rect.height * MM
     fmt = next((name for name, dims in FORMATS.items()
                 if all(abs(a-b) <= (reference_tolerance(b) if tol is None else tol) for a, b in zip(sorted((w, h)), dims))), None)
     if not fmt or required and fmt != required:
         problems.append("проверить размер листа")
-    if fmt == "A4" and w > h:
+    if fmt == "A4" and w > h and not group_sp:
         problems.append("А4 горизонтально, проверить применимость")
     media, crop = page.mediabox, page.cropbox
     if abs(media.width-crop.width) > 1 or abs(media.height-crop.height) > 1:
@@ -81,6 +81,9 @@ def read_version(page, form, first=True, *, visible_only=False):
 
 def check_frame(page, form, first=True, electronic=False, zones=False, grid=None):
     """Raster probes of an ordinary one-sided form. These are engineering checks."""
+    if form == "SP-B":
+        from printgrid import group_check
+        return group_check(page,first,electronic)
     # Keep the diagnostic bounded even if the page units are inappropriate for paper.
     if max(page.rect.width, page.rect.height) * MM > 1250:
         return ["размер вне поддерживаемых форматов А4–А0, рамка не проверена"]
@@ -157,13 +160,15 @@ if __name__ == "__main__":
     cli.add_argument("--visible-only", action="store_true",
                      help="Для меток и --version учитывать только видимые полные надписи")
     cli.add_argument("--paper-tolerance", action="store_true", help="Допуски сторон по таблице 3 ГОСТ 2.301-68")
-    cli.add_argument("--form", choices=["E3","PE3","TE4","SP"], help="Проверить рамку и часть граф, раздельные PDF")
+    cli.add_argument("--form", choices=["E3","PE3","TE4","SP","SP-B"], help="Проверить рамку и часть граф, SP-B для групповой СП, формы 1б и 1в")
     cli.add_argument("--electronic", action="store_true", help="Проверить линии графы 35 вместе с --form")
     cli.add_argument("--zones", action="store_true", help="ПЭ3 с дополнительной графой Зона")
     cli.add_argument("--version", help="Ожидаемая версия в графе 35, подразумевает --electronic")
     cli.add_argument("--form1-pages", type=int, nargs="+", default=[],
                      help="Последующие листы Э3 с формой 1 вместо 2а")
     args = cli.parse_args()
+    if args.form=="SP-B" and args.format not in (None,"A4"):
+        cli.error("Для СП формы Б нужен формат A4")
     if args.version:
         args.electronic = True
     if args.zones and args.form!="PE3":
@@ -194,8 +199,8 @@ if __name__ == "__main__":
             print(f"Ожидалось листов {args.pages}, найдено {len(doc)}")
             warnings += 1
         for i, page in enumerate(doc, 1):
-            size, refs, notes = inspect(page, args.format or ("A4" if args.form in ("PE3","TE4","SP") else None),
-                                        None if args.paper_tolerance else .5, visible_only=args.visible_only, requested=requested, matched=matched)
+            size, refs, notes = inspect(page, args.format or ("A4" if args.form in ("PE3","TE4","SP","SP-B") else None),
+                                        None if args.paper_tolerance else .5, visible_only=args.visible_only, requested=requested, matched=matched, group_sp=args.form=="SP-B")
             if args.form:
                 full = i == 1 or i in args.form1_pages
                 notes.extend(check_frame(page, args.form, full, args.electronic, args.zones, grids[i-1]))
